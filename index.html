@@ -175,6 +175,12 @@
               <span id="connText2">Yazıcı bağlı değil</span>
               <button type="button" id="btnConnect2">Bağlan</button>
             </div>
+            <p class="hint" id="printerInfo"></p>
+            <div id="savedPrinter" hidden>
+              <label class="field"><span>Bu yazıcıya verdiğiniz ad</span>
+                <input type="text" id="printerNick" maxlength="30" placeholder="ör. Mutfak yazıcısı" autocomplete="off" enterkeyhint="done"></label>
+              <button type="button" class="reset" id="btnOtherPrinter"><span>Başka bir yazıcı seç</span></button>
+            </div>
             <details class="more help" id="connectHelp">
               <summary>Yazıcı listede görünmüyorsa</summary>
               <ol>
@@ -185,8 +191,8 @@
                 <li>Chrome izin isterse "Yakındaki cihazlar"a izin verin. Eski Android sürümlerinde
                   konum izni ve açık konum gerekir.</li>
                 <li>"Bağlan"a dokunun ve birkaç saniye bekleyin; tarama biraz sürer.</li>
-                <li>Listede yazıcıyı adıyla seçin. Ad genellikle yazıcının altındaki etikette yazan
-                  seri numarasıdır.</li>
+                <li>Listede yazıcı "M108" diye değil, seri numarasıyla (harf ve rakamlardan oluşan uzun
+                  bir kod) görünür. Aynı kod yazıcının üzerindeki etikette yazar.</li>
               </ol>
               <p class="hint">Hâlâ görünmüyorsa yazıcıyı kapatıp açın ve yeniden deneyin.</p>
             </details>
@@ -203,6 +209,22 @@
               <input type="number" id="copies" min="1" max="50" step="1" inputmode="numeric" aria-label="Adet"></div>
             <button type="button" class="reset" id="resetPrint">
               <svg class="ic"><use href="#i-reset"/></svg><span>Baskı ayarlarını sıfırla</span></button>
+
+            <details class="more help" id="calibBox">
+              <summary>Baskı sağa ya da sola kayık çıkıyorsa</summary>
+              <ol>
+                <li>Kullandığınız etiket yazıcıda takılıyken test etiketini yazdırın.</li>
+                <li>Çıkan etiketin üstünde bir cetvel var. Etiketin <b>en sol kenarına</b> denk gelen
+                  çizginin değerini okuyun. Çift sayılar yazılıdır; aralarındaki kısa çizgiler tek sayılardır.</li>
+                <li>Değeri aşağıya yazıp "Uygula"ya dokunun.</li>
+              </ol>
+              <button type="button" id="btnCalibPrint">Hizalama testi yazdır</button>
+              <div class="field"><span>Sol kenardaki çizginin değeri (mm)</span>
+                <input type="number" id="calibLeft" min="-20" max="60" step="0.5" inputmode="decimal" aria-label="Sol kenardaki çizginin değeri (mm)"></div>
+              <p class="hint">"0" çizgisinin solunda boş yer kalıyorsa o boşluğu eksi sayı olarak yazın (ör. -2).</p>
+              <button type="button" id="btnCalibApply">Uygula</button>
+              <p class="hint note" id="calibInfo" hidden></p>
+            </details>
 
             <details class="more">
               <summary>Yazıcı ayarları</summary>

@@ -2,7 +2,7 @@
 
 import { Printer } from './printer.js';
 import { buildJob } from './protocol.js';
-import { packRows, leftMargin, countBlack } from './raster.js';
+import { packRows, leftMargin, countBlack, toGray, threshold } from './raster.js';
 import {
   renderLabel, renderPreview, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf,
   boundsOf, boxContains, normAngle,
@@ -85,6 +85,8 @@ function defaults() {
       smooth: true, // yalnızca ekrandaki önizlemeyi etkiler
       rulers: false, // milimetre cetvelleri
       iconText: false, // simge eklerken adını da metin olarak ekle
+      printerName: '', // son bağlanılan yazıcının yayınladığı Bluetooth adı (seri numarası)
+      printerNick: '', // kullanıcının yazıcıya verdiği ad
     },
   };
 }
@@ -415,6 +417,7 @@ function updateDeadZones() {
   $('stageNote').textContent = g.cutLeft + g.cutRight > 0
     ? `Yazıcı kafası ${(g.headDots / DPMM).toFixed(0)} mm: taralı kenar basılmaz`
     : '';
+  syncCalibInput();
 }
 
 // ---------- Seçim ve sürükleme ----------
@@ -1568,6 +1571,8 @@ function initSettings() {
   bind('delay', 'delay');
   bind('withResponse', 'withResponse');
   bind('smooth', 'smooth');
+  stepper($('calibLeft'));
+  $('printerNick').value = s.printerNick;
   $('smooth').addEventListener('input', applySmooth);
   syncSettingsInputs();
   applySmooth();
@@ -1681,8 +1686,16 @@ function updateConnection() {
   const ledState = busy ? 'busy' : on ? 'on' : 'off';
   $('led').dataset.state = ledState;
   $('led2').dataset.state = ledState;
-  $('connText').textContent = on ? printer.name : 'Yazıcıya bağlan';
-  $('connText2').textContent = on ? `${printer.name} bağlı` : 'Yazıcı bağlı değil';
+  const nick = state.settings.printerNick.trim() || 'Yazıcı';
+  $('connText').textContent = on ? `${nick} bağlı` : 'Yazıcıya bağlan';
+  $('connText2').textContent = on ? `${nick} bağlı` : 'Yazıcı bağlı değil';
+  // Yazıcı Bluetooth listesinde model adıyla değil seri numarasıyla görünür; bunu açıkla.
+  const saved = state.settings.printerName;
+  $('savedPrinter').hidden = !saved;
+  $('printerInfo').textContent = saved
+    ? `Kayıtlı yazıcının Bluetooth adı: ${saved}. "Bağlan"a basınca listede yalnızca bu yazıcı gösterilir.`
+    : 'Yazıcı listede "M108" gibi bir adla değil, seri numarasıyla (harf ve rakamlardan oluşan uzun bir kod) '
+      + 'görünür. Bu kod yazıcının üzerindeki etikette de yazar. Bir kez seçtikten sonra burada ona kendi adınızı verebilirsiniz.';
   $('btnConnect2').textContent = on ? 'Bağlantıyı kes' : 'Bağlan';
   const blocked = busy || !Printer.supported;
   $('btnConnect').disabled = blocked;
@@ -1751,14 +1764,26 @@ function showConnectHelp() {
   $('sheetBody').scrollTop = 0;
 }
 
-async function connect() {
+// Cihaz seçme penceresini açar. Daha önce bir yazıcıya bağlanıldıysa listede yalnızca
+// o gösterilir (all = true ise yine bütün cihazlar). Bağlanınca yazıcı hatırlanır.
+async function openPrinter(all = false) {
+  await printer.connect({ name: all ? '' : state.settings.printerName });
+  if (noticeKind === 'brave') hideNotice();
+  if (printer.advertisedName && printer.advertisedName !== state.settings.printerName) {
+    state.settings.printerName = printer.advertisedName;
+    state.settings.printerNick = '';
+    $('printerNick').value = '';
+  }
+  store();
+}
+
+async function connect(all = false) {
   busy = true;
   updateConnection();
-  setStatus('Listeden yazıcıyı seçin…');
+  setStatus(!all && state.settings.printerName ? 'Listeden kayıtlı yazıcıyı seçin…' : 'Listeden yazıcıyı seçin…');
   try {
-    await printer.connect();
-    if (noticeKind === 'brave') hideNotice();
-    setStatus(`${printer.name} bağlandı`, 'ok');
+    await openPrinter(all);
+    setStatus(`${state.settings.printerNick.trim() || 'Yazıcı'} bağlandı`, 'ok');
     $('connectHelp').open = false;
   } catch (err) {
     reportError(err);
@@ -1768,28 +1793,19 @@ async function connect() {
   }
 }
 
-async function print() {
-  draw();
-  if (!countBlack(rendered.mono)) {
-    setStatus('Etiket boş. Yazdırmadan önce bir öge ekleyin.', 'error');
-    return;
-  }
+// Bir işi yazıcıya gönderir: gerekirse önce bağlanır, ilerlemeyi gösterir.
+// makeJob: gönderilecek satır verisini ({ data, bytesPerLine, lines }) hazırlar.
+async function sendToPrinter(makeJob, copies, doneText) {
   busy = true;
   updateConnection();
   try {
     if (!printer.connected) {
-      setStatus('Listeden yazıcıyı seçin…');
-      await printer.connect();
-      if (noticeKind === 'brave') hideNotice();
+      setStatus(state.settings.printerName ? 'Listeden kayıtlı yazıcıyı seçin…' : 'Listeden yazıcıyı seçin…');
+      await openPrinter();
     }
-    // Yazı tipi dosyası henüz inmediyse bekle; yoksa yedek yazı tipiyle basılır.
-    await ensureFonts(state.doc);
-    draw();
     const s = state.settings;
-    const g = printGeometry();
-    const packed = packRows(rendered.mono, rendered.width, rendered.height, g.headDots, g.left);
+    const packed = await makeJob();
     const job = buildJob({ ...packed, speed: s.speed, density: s.density, media: state.doc.media });
-    const copies = Math.max(1, Math.min(50, Math.round(s.copies) || 1));
     log(`iş: ${packed.bytesPerLine} bayt × ${packed.lines} satır, toplam ${job.length} bayt, ${copies} adet`);
 
     $('progress').hidden = false;
@@ -1805,10 +1821,12 @@ async function print() {
       });
       if (i < copies - 1) await sleep(600);
     }
-    setStatus(copies > 1 ? `${copies} etiket yazıcıya gönderildi` : 'Etiket yazıcıya gönderildi', 'ok');
+    setStatus(doneText, 'ok');
     log('gönderim tamam');
+    return true;
   } catch (err) {
     reportError(err);
+    return false;
   } finally {
     busy = false;
     $('progress').hidden = true;
@@ -1816,6 +1834,107 @@ async function print() {
     updateConnection();
   }
 }
+
+async function print() {
+  draw();
+  if (!countBlack(rendered.mono)) {
+    setStatus('Etiket boş. Yazdırmadan önce bir öge ekleyin.', 'error');
+    return;
+  }
+  const copies = Math.max(1, Math.min(50, Math.round(state.settings.copies) || 1));
+  await sendToPrinter(async () => {
+    // Yazı tipi dosyası henüz inmediyse bekle; yoksa yedek yazı tipiyle basılır.
+    await ensureFonts(state.doc);
+    draw();
+    const g = printGeometry();
+    return packRows(rendered.mono, rendered.width, rendered.height, g.headDots, g.left);
+  }, copies, copies > 1 ? `${copies} etiket yazıcıya gönderildi` : 'Etiket yazıcıya gönderildi');
+}
+
+// ---------- Yatay hizalama testi ----------
+
+// Yazıcı kafasının tamamına bir cetvel basar: her milimetrede bir çizgi, çift sayılar
+// yazılı. Etiketin sol kenarına denk gelen değer, kağıdın kafanın neresinde durduğunu
+// gösterir. Kesikli dikey çizgi, uygulamanın o an etiketin ortası saydığı yerdir.
+async function calibrationJob() {
+  const head = state.settings.headDots;
+  const height = Math.max(96, Math.round(state.doc.height * DPMM));
+  const c = document.createElement('canvas');
+  c.width = head;
+  c.height = height;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  const font = `700 17px ${fontOf('inter').css}`;
+  await document.fonts.load(font, '0123456789').catch(() => {});
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, head, height);
+  ctx.fillStyle = '#000';
+  ctx.font = font;
+  ctx.textBaseline = 'top';
+  const top = 8;
+  ctx.textAlign = 'center';
+  for (let mm = 0; mm * DPMM < head; mm++) {
+    const x = mm * DPMM;
+    if (mm % 2) {
+      ctx.fillRect(x, top, 2, 8); // tek sayılar: kısa çizgi
+      continue;
+    }
+    // Çift sayılar çizginin altında, yan yana sığsın diye iki sıra hâlinde yazılır;
+    // alt sıradaki sayının çizgisi sayıya kadar iner.
+    const low = (mm / 2) % 2 === 1;
+    ctx.fillRect(x, top, 2, low ? 36 : 15);
+    const half = ctx.measureText(String(mm)).width / 2;
+    ctx.fillText(String(mm), Math.max(half, Math.min(head - half, x + 1)), top + (low ? 38 : 17));
+  }
+  ctx.textAlign = 'left';
+  const g = printGeometry();
+  const mid = g.left + g.labelDots / 2;
+  if (height > 150 && mid > 4 && mid < head - 4) {
+    for (let y = top + 66; y < height - 8; y += 12) ctx.fillRect(Math.round(mid) - 1, y, 3, 7);
+    ctx.fillText('orta', Math.round(mid) + 8, Math.min(height - 28, top + 72));
+  }
+  const image = ctx.getImageData(0, 0, head, height);
+  const mono = threshold(toGray(image.data, head, height), 150);
+  return packRows(mono, head, height, head, 0);
+}
+
+$('btnCalibPrint').addEventListener('click', async () => {
+  const ok = await sendToPrinter(calibrationJob, 1, 'Hizalama testi yazıcıya gönderildi');
+  if (ok) {
+    $('calibInfo').hidden = false;
+    $('calibInfo').textContent = 'Test etiketinin sol kenarındaki çizginin değerini yukarıya yazıp "Uygula"ya dokunun.';
+  }
+});
+
+// Sol kenardaki değerden kağıdın ortasını bulur ve yatay kaydırmayı ona göre ayarlar.
+// Rulo ortalanarak takıldığı için ayar bütün etiket genişliklerinde geçerlidir.
+$('btnCalibApply').addEventListener('click', () => {
+  const left = parseFloat($('calibLeft').value);
+  if (Number.isNaN(left)) return;
+  const s = state.settings;
+  s.align = 'center';
+  s.offsetMm = snap(left + state.doc.width / 2 - s.headDots / DPMM / 2);
+  syncSettingsInputs();
+  updateDeadZones();
+  store();
+  const g = printGeometry();
+  const cut = g.cutLeft + g.cutRight;
+  $('calibInfo').hidden = false;
+  $('calibInfo').textContent = `Ayarlandı: yatay kaydırma ${s.offsetMm} mm. `
+    + (cut ? `Etiketin ${(cut / DPMM).toFixed(1)} mm'lik kenarı yazıcı kafasının dışında kalıyor; orası basılamaz. ` : '')
+    + 'Testi yeniden yazdırın: kesikli "orta" çizgisi etiketin tam ortasından geçmeli. Azıcık kayıksa değeri 0,5 artırıp azaltın.';
+  setStatus('Yatay hizalama ayarlandı', 'ok');
+});
+
+function syncCalibInput() {
+  if (document.activeElement !== $('calibLeft')) $('calibLeft').value = printGeometry().left / DPMM;
+}
+
+$('printerNick').addEventListener('input', () => {
+  state.settings.printerNick = $('printerNick').value;
+  updateConnection();
+  store();
+});
+$('btnOtherPrinter').addEventListener('click', () => connect(true));
 
 printer.addEventListener('log', (e) => log(e.detail));
 printer.addEventListener('state', () => {

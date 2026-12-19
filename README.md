@@ -22,6 +22,18 @@ Bir kez açıldıktan sonra internet olmadan da çalışır. Safari ve Firefox W
 Brave'de Web Bluetooth varsayılan olarak kapalıdır: Chrome kullanın ya da `brave://flags` sayfasında
 "Web Bluetooth API"yi etkinleştirip Brave'i yeniden başlatın.
 
+Yazıcı, Bluetooth listesinde "M108" diye değil seri numarasıyla (harf ve rakamlardan oluşan uzun bir
+kod) görünür; bu adı yazıcı kendisi yayınlar ve listeyi tarayıcı çizdiği için uygulama değiştiremez.
+İlk bağlantıdan sonra uygulama yazıcıyı hatırlar: listede yalnızca o yazıcı gösterilir ve **Baskı**
+sekmesinden ona kendi adınızı verebilirsiniz.
+
+### Baskı sağa ya da sola kayık çıkıyorsa
+
+**Baskı › Baskı sağa ya da sola kayık çıkıyorsa** bölümünden **Hizalama testi yazdır**a dokunun.
+Çıkan etiketteki cetvelde, etiketin en sol kenarına denk gelen çizginin değerini okuyup aynı bölüme
+yazın ve **Uygula**ya dokunun. Uygulama kağıdın yazıcı kafasındaki yerini buna göre ayarlar; rulo
+ortalanarak takıldığı için ayar bütün etiket genişliklerinde geçerlidir.
+
 ### Kendi bilgisayarınızda çalıştırmak (geliştirme için)
 
 Web Bluetooth yalnızca `https://` ya da `http://localhost` adreslerinde çalışır, bu yüzden

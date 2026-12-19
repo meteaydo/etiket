@@ -34,6 +34,11 @@ export class Printer extends EventTarget {
     return this.device?.name || 'Adsız yazıcı';
   }
 
+  // Cihazın yayınladığı Bluetooth adı; ad yayınlamıyorsa boş.
+  get advertisedName() {
+    return this.device?.name || '';
+  }
+
   #log(text) {
     this.dispatchEvent(new CustomEvent('log', { detail: text }));
   }
@@ -43,7 +48,9 @@ export class Printer extends EventTarget {
   }
 
   // Tarayıcının cihaz seçme penceresini açar. Bir tıklama içinden çağrılmalıdır.
-  async connect() {
+  // name verilirse listede yalnızca o Bluetooth adını yayınlayan cihaz gösterilir;
+  // verilmezse yakındaki bütün cihazlar listelenir.
+  async connect({ name = '' } = {}) {
     if (!Printer.supported) throw new Error('Bu tarayıcı Web Bluetooth desteklemiyor');
     // Bluetooth kapalıysa cihaz penceresi boş kalır; önceden anlaşılır bir hata ver.
     const available = await navigator.bluetooth.getAvailability?.().catch(() => true);
@@ -52,10 +59,9 @@ export class Printer extends EventTarget {
       err.name = 'BluetoothOffError';
       throw err;
     }
-    const device = await navigator.bluetooth.requestDevice({
-      acceptAllDevices: true,
-      optionalServices: KNOWN_SERVICES,
-    });
+    const device = await navigator.bluetooth.requestDevice(name
+      ? { filters: [{ name }], optionalServices: KNOWN_SERVICES }
+      : { acceptAllDevices: true, optionalServices: KNOWN_SERVICES });
     if (this.device && this.device !== device) await this.disconnect();
     this.device = device;
     device.addEventListener('gattserverdisconnected', this.#onDisconnect);
