@@ -113,10 +113,24 @@ Metin ögelerinde on yedi yazı tipi vardır; aralarında etiketlere yakışan t
 örnekleyen bir liste açar; dokunduğunuz yazı tipi etikete hemen uygulanır.
 Geniş ekranda aynı sekmeler sağdaki panelde durur.
 
+### Şablonlar
+
+**Ekle › Şablon** hazır etiket tasarımlarını açar: Mutfak, Ev düzeni, Ofis ve okul, Satış, Kargo, Sağlık
+ve Özel gün başlıklarında 47 şablon (baharat kavanozu, saklama kutusu, kablo etiketi, Wi-Fi QR'ı, fiyat
+etiketi, ürün barkodu, alıcı adresi, kırılır, ilaç saati, hediye etiketi…). Şablonlar ölçüden bağımsız
+tarif edilmiştir: küçük resimler ve yerleşim, o an seçili etiket boyutuna göre hesaplanır; yazılar
+genişliğe sığacak boya indirilir. Dokunduğunuz şablon etiketteki ögelerin yerine geçer (geri al ile
+dönülür); sonra yazılara dokunup kendi metninizi yazarsınız. Tarih içeren şablonlar bugünün tarihiyle gelir.
+
+Çerçeve, simge ve şablonların türleri, Phomemo'nun Print Master uygulamasında öne çıkan kullanım
+alanlarına (ev, mutfak, ofis, satış, sağlık, özel günler) göre seçildi; çizimlerin hiçbiri o uygulamadan
+alınmadı. Çerçeveler ve şablonlar bu uygulama için çizildi, simgeler açık lisanslı setlerden geliyor.
+
 ### Çerçeveler
 
-**Ekle › Çerçeve** düğmesi 14 çerçeveyi listeler (düz, yuvarlak köşe, çift çizgi, kesikli, noktalı,
-dikişli, köşe işaretleri, bilet, dantel, zikzak, gölgeli, oval…). Eklenen çerçeve etiketin kenarlarına
+**Ekle › Çerçeve** düğmesi 28 çerçeveyi listeler: düz, yuvarlak köşe, çift çizgi, kesikli, noktalı,
+dikişli, köşe işaretleri, bilet, dantel, zikzak, gölgeli, oval; kupon, plaket, kesik köşe, askı etiketi,
+flama, köşeli parantez, üst alt çizgi, yan şerit, dalgalı, film şeridi, incili, yıldızlı, kalpli, süslü köşe. Eklenen çerçeve etiketin kenarlarına
 oturur ve diğer ögelerin arkasında kalır; biçimi, genişliği, yüksekliği ve çizgi kalınlığı **Düzenle**
 sekmesinden değişir. Çerçevenin içi boş sayılır: seçmek ya da taşımak için çizgisine dokunun.
 
@@ -151,13 +165,14 @@ saklanır; tarayıcı verileri silinirse onlar da silinir.
 
 ### Simge kütüphanesi
 
-**Ekle › Simge** düğmesi uygulamaya gömülü kütüphaneyi açar: 16 kategoride yaklaşık 2.400
+**Ekle › Simge** düğmesi uygulamaya gömülü kütüphaneyi açar: 20 kategoride yaklaşık 2.800
 tek renkli simge. Hepsi termal baskıda net çıkacak dolu siyah biçimlerdir.
 
 Yiyecek ve içecek · Mutfak ve saklama · Ev düzeni ve temizlik · Bahçe ve bitkiler ·
 Aletler ve hırdavat · Elektrik ve elektronik · Ofis ve kırtasiye · Kargo ve satış ·
 Çocuk ve bebek · Okul · Hayvanlar · Süsler ve özel günler · Uyarı ve tehlike ·
-Yasak ve zorunlu · Geri dönüşüm ve bakım · Sağlık, ilaç ve alerjen
+Yasak ve zorunlu · Geri dönüşüm ve bakım · Sağlık, ilaç ve alerjen · Giyim ve takı ·
+Oklar, sayılar ve işaretler · İfadeler ve el işaretleri · Spor, hobi ve seyahat
 
 Üstteki arama kutusu bütün kategorilerde Türkçe arar; "cekic" yazmak "çekiç"i de bulur.
 Pencere açıldığında klavye kendiliğinden açılmaz; aramak için kutuya dokunun.
@@ -227,6 +242,7 @@ css/app.css       görünüm
 js/app.js         arayüz: tasarım, seçim, ayarlar, yazdırma akışı
 js/render.js      etiketi 203 dpi canvas'a çizer (metin, QR, barkod, görsel, simge, çerçeve)
 js/raster.js      gri ton, eşik, dither ve bit paketleme (saf fonksiyonlar)
+js/templates.js   hazır şablonlar ve etiket boyutuna göre yerleşim
 js/protocol.js    yazıcı komutlarını üretir
 js/printer.js     Web Bluetooth bağlantısı ve paketli gönderim
 sw.js             çevrimdışı çalışma (service worker)

@@ -1,11 +1,11 @@
 // Çevrimdışı çalışma: önce ağı dener (güncel sürüm gelsin), ağ yoksa önbellekten verir.
-const CACHE = 'etiket-yazici-v30';
+const CACHE = 'etiket-yazici-v31';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/fonts.css',
-  'js/app.js', 'js/printer.js', 'js/protocol.js', 'js/raster.js', 'js/render.js',
+  'js/app.js', 'js/printer.js', 'js/protocol.js', 'js/raster.js', 'js/render.js', 'js/templates.js',
   'vendor/qrcode.js', 'vendor/JsBarcode.all.min.js',
   'icons/icon-192.png', 'icons/icon-512.png',
-  'icons/lib/index.json',
+  'icons/lib/index.json', 'icons/lib/sablon.json',
   // Varsayılan yazı tipi çevrimdışı da hazır olsun; diğerleri ilk kullanımda önbelleğe girer.
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-700-normal.woff2',
   'fonts/inter-latin-ext-400-normal.woff2', 'fonts/inter-latin-ext-700-normal.woff2',

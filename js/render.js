@@ -371,6 +371,20 @@ export const BORDER_STYLES = [
   { id: 'zigzag', name: 'Zikzak' },
   { id: 'shadow', name: 'Gölgeli' },
   { id: 'oval', name: 'Oval' },
+  { id: 'coupon', name: 'Kupon' },
+  { id: 'plaque', name: 'Plaket' },
+  { id: 'bevel', name: 'Kesik köşe' },
+  { id: 'tag', name: 'Askı etiketi' },
+  { id: 'banner', name: 'Flama' },
+  { id: 'bracket', name: 'Köşeli parantez' },
+  { id: 'bars', name: 'Üst alt çizgi' },
+  { id: 'side', name: 'Yan şerit' },
+  { id: 'wave', name: 'Dalgalı' },
+  { id: 'film', name: 'Film şeridi' },
+  { id: 'pearl', name: 'İncili' },
+  { id: 'stars', name: 'Yıldızlı' },
+  { id: 'hearts', name: 'Kalpli' },
+  { id: 'deco', name: 'Süslü köşe' },
 ];
 
 export const borderName = (id) => (BORDER_STYLES.find((b) => b.id === id) || BORDER_STYLES[0]).name;
@@ -550,6 +564,228 @@ export function paintBorder(ctx, style, x, y, w, h, t) {
     ctx.ellipse(x + w / 2, y + h / 2, (w - t) / 2, (h - t) / 2, 0, 0, Math.PI * 2);
     ctx.stroke();
     band = Math.min(w, h) * 0.15;
+  } else if (style === 'coupon') {
+    // Kesilip alınan kupon: yuvarlak köşeli kesikli çizgi.
+    ctx.lineCap = 'butt';
+    ctx.setLineDash([t * 3.5, t * 2.5]);
+    rounded(0, t, radius);
+    ctx.setLineDash([]);
+  } else if (style === 'plaque') {
+    // Plaket: köşeleri içe oyuk dış çizgi, içinde ince bir ikinci çizgi.
+    const a = t / 2;
+    const q = Math.min(radius * 0.8, Math.min(w, h) / 4);
+    const L = x + a, T = y + a, R = x + w - a, B = y + h - a;
+    const shape = (i, r0) => {
+      ctx.beginPath();
+      ctx.moveTo(L + i + r0, T + i);
+      ctx.lineTo(R - i - r0, T + i);
+      ctx.arc(R - i, T + i, r0, Math.PI, Math.PI / 2, true);
+      ctx.lineTo(R - i, B - i - r0);
+      ctx.arc(R - i, B - i, r0, -Math.PI / 2, Math.PI, true);
+      ctx.lineTo(L + i + r0, B - i);
+      ctx.arc(L + i, B - i, r0, 0, -Math.PI / 2, true);
+      ctx.lineTo(L + i, T + i + r0);
+      ctx.arc(L + i, T + i, r0, Math.PI / 2, 0, true);
+      ctx.closePath();
+      ctx.stroke();
+    };
+    ctx.lineWidth = t * 1.5;
+    shape(t * 0.25, q);
+    ctx.lineWidth = Math.max(1, t * 0.6);
+    shape(t * 2.6, q);
+    band = q + t * 2.6;
+  } else if (style === 'bevel') {
+    const a = t / 2;
+    const c = Math.min(radius, Math.min(w, h) / 3);
+    const L = x + a, T = y + a, R = x + w - a, B = y + h - a;
+    ctx.beginPath();
+    ctx.moveTo(L + c, T); ctx.lineTo(R - c, T); ctx.lineTo(R, T + c); ctx.lineTo(R, B - c);
+    ctx.lineTo(R - c, B); ctx.lineTo(L + c, B); ctx.lineTo(L, B - c); ctx.lineTo(L, T + c);
+    ctx.closePath();
+    ctx.stroke();
+    band = Math.max(t, c * 0.45);
+  } else if (style === 'tag') {
+    // Askı etiketi: sol tarafı sivrilen gövde ve ip deliği.
+    const a = t / 2;
+    const L = x + a, T = y + a, R = x + w - a, B = y + h - a;
+    const nose = Math.min(w * 0.22, (B - T) * 0.5);
+    const rr = Math.min(radius * 0.6, (B - T) / 4);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(L + nose, T);
+    ctx.lineTo(R - rr, T);
+    ctx.arcTo(R, T, R, T + rr, rr);
+    ctx.lineTo(R, B - rr);
+    ctx.arcTo(R, B, R - rr, B, rr);
+    ctx.lineTo(L + nose, B);
+    ctx.lineTo(L, (T + B) / 2);
+    ctx.closePath();
+    ctx.stroke();
+    const hole = Math.max(t * 1.6, Math.min(nose * 0.2, (B - T) * 0.09));
+    ctx.beginPath();
+    ctx.arc(L + nose * 0.82, (T + B) / 2, hole, 0, Math.PI * 2);
+    ctx.stroke();
+    band = t;
+  } else if (style === 'banner') {
+    // Flama: iki ucu kırlangıç kuyruğu gibi çentikli şerit.
+    const a = t / 2;
+    const L = x + a, T = y + a, R = x + w - a, B = y + h - a;
+    const notch = Math.min(w * 0.1, (B - T) * 0.4);
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    ctx.moveTo(L, T); ctx.lineTo(R, T); ctx.lineTo(R - notch, (T + B) / 2); ctx.lineTo(R, B);
+    ctx.lineTo(L, B); ctx.lineTo(L + notch, (T + B) / 2);
+    ctx.closePath();
+    ctx.stroke();
+    band = t;
+  } else if (style === 'bracket') {
+    // İki yanda köşeli parantez: [   ]
+    const lw = t * 1.5;
+    const a = lw / 2;
+    const arm = Math.max(lw * 3, Math.min(w * 0.12, h * 0.35));
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'butt';
+    for (const [bx, s] of [[x + a, 1], [x + w - a, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(bx + s * arm, y + a); ctx.lineTo(bx, y + a); ctx.lineTo(bx, y + h - a); ctx.lineTo(bx + s * arm, y + h - a);
+      ctx.stroke();
+    }
+    band = lw;
+  } else if (style === 'bars') {
+    // Üstte ve altta kalın, hemen içinde ince çizgi.
+    const thick = t * 2.5;
+    const thin = Math.max(1, Math.round(t * 0.7));
+    ctx.fillRect(x, y, w, thick);
+    ctx.fillRect(x, y + h - thick, w, thick);
+    ctx.fillRect(x, y + thick + t, w, thin);
+    ctx.fillRect(x, y + h - thick - t - thin, w, thin);
+    band = thick + t + thin;
+  } else if (style === 'side') {
+    // Solda dolu bir şerit, çevresinde ince çizgi.
+    rect(0);
+    const bar = Math.max(t * 3, Math.min(w * 0.07, 24));
+    ctx.fillRect(x, y, bar, h);
+    band = t;
+  } else if (style === 'wave') {
+    // Kenarlar boyunca yumuşak dalga.
+    const amp = Math.max(2, t * 1.6);
+    const a = t / 2 + amp;
+    const L = x + a, T = y + a, R = x + w - a, B = y + h - a;
+    const nx = stepsFor(R - L, amp * 7);
+    const ny = stepsFor(B - T, amp * 7);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(L, T);
+    const run = (x0, y0, x1, y1, n, ox, oy) => {
+      for (let i = 0; i < n; i++) {
+        const xa = x0 + ((x1 - x0) * i) / n, ya = y0 + ((y1 - y0) * i) / n;
+        const xb = x0 + ((x1 - x0) * (i + 1)) / n, yb = y0 + ((y1 - y0) * (i + 1)) / n;
+        const s = i % 2 ? 1 : -1;
+        ctx.quadraticCurveTo((xa + xb) / 2 + ox * amp * 2 * s, (ya + yb) / 2 + oy * amp * 2 * s, xb, yb);
+      }
+    };
+    run(L, T, R, T, nx, 0, 1);
+    run(R, T, R, B, ny, -1, 0);
+    run(R, B, L, B, nx, 0, -1);
+    run(L, B, L, T, ny, 1, 0);
+    ctx.closePath();
+    ctx.stroke();
+    band = amp * 2 + t;
+  } else if (style === 'film') {
+    // Film şeridi: üstte ve altta delikli dolu bant.
+    const bh = Math.max(t * 4, Math.min(h * 0.14, 30));
+    ctx.fillRect(x, y, w, bh);
+    ctx.fillRect(x, y + h - bh, w, bh);
+    const hw = bh * 0.5;
+    const n = stepsFor(w, hw * 2.2);
+    const step = w / n;
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < n; i++) {
+      const hx = x + step * i + (step - hw) / 2;
+      ctx.fillRect(Math.round(hx), Math.round(y + bh * 0.25), Math.round(hw), Math.round(bh * 0.5));
+      ctx.fillRect(Math.round(hx), Math.round(y + h - bh * 0.75), Math.round(hw), Math.round(bh * 0.5));
+    }
+    ctx.fillStyle = '#000';
+    band = bh;
+  } else if (style === 'pearl') {
+    // İnce çizginin içinde bir sıra inci.
+    rounded(0, Math.max(1, t * 0.8), radius);
+    const rr = Math.max(1.5, t * 0.9);
+    const inset = t * 0.8 + rr * 2.2;
+    const beads = (x0, y0, x1, y1) => {
+      const n = stepsFor(Math.hypot(x1 - x0, y1 - y0), rr * 3.6);
+      for (let i = 0; i < n; i++) {
+        ctx.beginPath();
+        ctx.arc(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, rr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    const L = x + inset, T = y + inset, R = x + w - inset, B = y + h - inset;
+    beads(L, T, R, T); beads(R, T, R, B); beads(R, B, L, B); beads(L, B, L, T);
+    band = inset + rr;
+  } else if (style === 'stars' || style === 'hearts') {
+    // İnce çerçeve; dört köşesinde yıldız ya da kalp.
+    const s = Math.max(t * 4, Math.min(Math.min(w, h) * 0.13, 30));
+    const m = s * 0.55;
+    const lw = Math.max(1, t);
+    const a = lw / 2;
+    const L = x + m, T = y + m, R = x + w - m, B = y + h - m;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'butt';
+    const gap = s * 0.85;
+    ctx.beginPath();
+    ctx.moveTo(L + gap, T); ctx.lineTo(R - gap, T);
+    ctx.moveTo(R, T + gap); ctx.lineTo(R, B - gap);
+    ctx.moveTo(R - gap, B); ctx.lineTo(L + gap, B);
+    ctx.moveTo(L, B - gap); ctx.lineTo(L, T + gap);
+    ctx.stroke();
+    const star = (cx, cy) => {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 ? s * 0.26 : s * 0.62;
+        const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+        ctx.lineTo(cx + rad * Math.cos(ang), cy + rad * Math.sin(ang));
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+    const heart = (cx, cy) => {
+      const k = s * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + k * 0.9);
+      ctx.bezierCurveTo(cx - k * 1.5, cy - k * 0.1, cx - k * 0.75, cy - k * 1.15, cx, cy - k * 0.35);
+      ctx.bezierCurveTo(cx + k * 0.75, cy - k * 1.15, cx + k * 1.5, cy - k * 0.1, cx, cy + k * 0.9);
+      ctx.closePath();
+      ctx.fill();
+    };
+    for (const [cx, cy] of [[L, T], [R, T], [R, B], [L, B]]) (style === 'stars' ? star : heart)(cx, cy);
+    band = m + s * 0.65;
+  } else if (style === 'deco') {
+    // Süslü köşe: ince çerçeve, köşelerde içe kıvrılan çeyrek daireler ve nokta.
+    const lw = Math.max(1, t);
+    const q = Math.max(t * 4, Math.min(Math.min(w, h) * 0.16, 34));
+    ctx.lineWidth = lw;
+    const a = lw / 2;
+    const L = x + a, T = y + a, R = x + w - a, B = y + h - a;
+    ctx.beginPath();
+    ctx.moveTo(L + q, T); ctx.lineTo(R - q, T);
+    ctx.moveTo(R, T + q); ctx.lineTo(R, B - q);
+    ctx.moveTo(R - q, B); ctx.lineTo(L + q, B);
+    ctx.moveTo(L, B - q); ctx.lineTo(L, T + q);
+    ctx.stroke();
+    for (const [cx, cy, a0] of [[L, T, 0], [R, T, Math.PI / 2], [R, B, Math.PI], [L, B, -Math.PI / 2]]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, q, a0, a0 + Math.PI / 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, q * 0.55, a0, a0 + Math.PI / 2);
+      ctx.stroke();
+      const mid = a0 + Math.PI / 4;
+      ctx.beginPath();
+      ctx.arc(cx + q * 1.35 * Math.cos(mid), cy + q * 1.35 * Math.sin(mid), Math.max(1.5, lw * 1.1), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    band = q * 1.1;
   } else {
     rect(0);
   }

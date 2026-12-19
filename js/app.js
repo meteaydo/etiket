@@ -1,6 +1,7 @@
 // Arayüz: etiket tasarımı, önizleme, yazıcı bağlantısı ve yazdırma.
 
 import { Printer } from './printer.js';
+import { TEMPLATES, TEMPLATE_CATS, buildTemplate } from './templates.js';
 import { buildJob } from './protocol.js';
 import { packRows, leftMargin, countBlack, toGray, threshold } from './raster.js';
 import {
@@ -1283,6 +1284,8 @@ function addByType(type) {
     addElement({ type, x: snap((width - size) / 2), y: snap((height - size) / 2), size, text: 'https://example.com' });
   } else if (type === 'barcode') {
     addElement({ type, x: 3, y, h: Math.min(10, height - 8), module: 2, format: 'CODE128', showText: true, text: '12345678' });
+  } else if (type === 'template') {
+    openTemplates();
   } else if (type === 'image') {
     $('fileImage').click();
   } else if (type === 'icon') {
@@ -1318,6 +1321,81 @@ document.querySelectorAll('[data-add]').forEach((btn) => {
     addByType(btn.dataset.add);
   });
 });
+
+// ---------- Şablonlar ----------
+// Şablon, seçili etiket boyutuna göre yerleştirilir; küçük resimler de o boyutta çizilir.
+
+const tpl = { icons: null, cat: TEMPLATE_CATS[0][0], token: 0, built: new Map() };
+
+async function templateIcons() {
+  if (!tpl.icons) tpl.icons = await (await fetch('icons/lib/sablon.json')).json();
+  return tpl.icons;
+}
+
+// Aynı şablon aynı boyut için bir kez yerleştirilir (tarih içerdiği için gün de anahtardadır).
+async function builtTemplate(t) {
+  const { width, height } = state.doc;
+  const key = `${t.id}|${width}x${height}|${new Date().toDateString()}`;
+  if (!tpl.built.has(key)) tpl.built.set(key, await buildTemplate(t, width, height, await templateIcons()));
+  return tpl.built.get(key);
+}
+
+async function showTemplates(cat) {
+  tpl.cat = cat;
+  const token = ++tpl.token;
+  document.querySelectorAll('#tplCats button')
+    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
+  const { width, height } = state.doc;
+  $('tplInfo').textContent = state.doc.elements.length
+    ? 'Şablon etiketteki ögelerin yerine geçer; geri al ile eski etikete dönersiniz.'
+    : '';
+  const cells = TEMPLATES.filter((t) => t.cat === cat).map((t) => {
+    const thumb = h('canvas', { width: Math.round(width * DPMM), height: Math.round(height * DPMM), 'aria-hidden': 'true' });
+    const cell = h('button', { type: 'button', 'data-tpl': t.id, onclick: () => applyTemplate(t) }, thumb, h('span', {}, t.name));
+    builtTemplate(t).then((elements) => {
+      if (token !== tpl.token) return;
+      const doc = { width, height, elements };
+      renderLabel(thumb, doc, () => renderLabel(thumb, doc, null));
+      cell.dataset.ready = '1';
+    }).catch(() => { cell.dataset.ready = '0'; });
+    return cell;
+  });
+  $('tplGrid').replaceChildren(...cells);
+  $('tplGrid').scrollTop = 0;
+}
+
+function openTemplates() {
+  if (!$('tplCats').childElementCount) {
+    $('tplCats').replaceChildren(...TEMPLATE_CATS.map(([id, name]) =>
+      h('button', { type: 'button', 'data-cat': id, onclick: () => showTemplates(id) }, name)));
+  }
+  $('tplDialog').showModal();
+  showTemplates(tpl.cat);
+}
+
+async function applyTemplate(t) {
+  let elements;
+  try {
+    elements = await builtTemplate(t);
+  } catch {
+    setStatus('Şablon yüklenemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.', 'error');
+    return;
+  }
+  $('tplDialog').close();
+  stopEditing();
+  state.doc.elements = elements.map((el) => ({ ...structuredClone(el), id: newId() }));
+  state.design = null; // kayıtlı bir tasarımın üzerine yanlışlıkla kaydedilmesin
+  selection = [];
+  enteredGroup = null;
+  Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
+  refreshAll();
+  commit(); // geri al ile önceki etiket geri gelir
+  syncDesigns();
+  setStatus(`"${t.name}" şablonu hazır; yazılara dokunup kendinize göre değiştirin`, 'ok');
+}
+
+$('tplClose').addEventListener('click', () => $('tplDialog').close());
+$('tplDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 // ---------- Görsel ekleme ve kırpma ----------
 
