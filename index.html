@@ -78,6 +78,10 @@
           <div class="dead dead-right" id="deadRight" hidden></div>
           <div class="overlay" id="overlay" tabindex="0"
                aria-label="Etiket tasarım alanı. Ögeye dokunup sürükleyerek taşıyın.">
+            <button type="button" class="label-close" id="btnCloseLabel"
+                    aria-label="Etiketi kapat ve yeni boş etiketle başla" title="Etiketi kapat">
+              <svg class="ic"><use href="#i-close"/></svg>
+            </button>
             <div class="outlines" id="outlines"></div>
             <div class="guides" id="guides" hidden><i></i><i></i></div>
             <textarea class="inline-edit" id="inlineEdit" hidden aria-label="Metni düzenle"
@@ -274,6 +278,20 @@
       <button type="button" class="primary" id="fontDone">Tamam</button>
     </header>
     <ul id="fontList"></ul>
+  </dialog>
+
+  <dialog class="picker ask" id="closeDialog" aria-labelledby="closeTitle">
+    <div class="calib-body">
+      <h2 id="closeTitle">Etiketi kapatmadan önce kaydedeyim mi?</h2>
+      <label class="field"><span>Tasarımın adı</span>
+        <input type="text" id="closeName" maxlength="40" autocomplete="off" enterkeyhint="done"></label>
+      <p class="hint note" id="closeStatus" hidden></p>
+      <div class="ask-buttons">
+        <button type="button" class="primary" id="closeSave" autofocus>Kaydet ve kapat</button>
+        <button type="button" class="danger" id="closeDiscard">Kaydetmeden kapat</button>
+        <button type="button" id="closeCancel">Vazgeç</button>
+      </div>
+    </div>
   </dialog>
 
   <dialog class="picker calib" id="designDialog" aria-labelledby="designTitle">

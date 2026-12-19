@@ -1588,8 +1588,9 @@ function syncDesigns() {
   }));
 }
 
-function saveDesign(asNew) {
-  const name = $('designName').value.trim() || defaultDesignName();
+// Ekrandaki etiketi verilen adla saklar. Bağlı bir kayıt varsa onu günceller
+// (asNew ise ayrı bir kopya oluşturur). Başarılıysa true döner.
+function storeDesign(name, asNew = false) {
   const linked = asNew ? null : linkedDesign();
   const entry = {
     id: linked ? linked.id : newId(),
@@ -1599,17 +1600,77 @@ function saveDesign(asNew) {
     updated: Date.now(),
   };
   const next = [entry, ...designs.filter((d) => d.id !== entry.id)];
-  if (!writeDesigns(next)) {
-    designNote('Kaydedilemedi: bu cihazda tarayıcıya ayrılan depolama doldu. Eski tasarımlardan birini silip yeniden deneyin.');
-    return;
-  }
+  if (!writeDesigns(next)) return false;
   designs = next;
   state.design = { id: entry.id, name };
   store();
-  $('designName').value = name;
   syncDesigns();
+  return true;
+}
+
+const STORAGE_FULL = 'Kaydedilemedi: bu cihazda tarayıcıya ayrılan depolama doldu. Eski tasarımlardan birini silip yeniden deneyin.';
+
+function saveDesign(asNew) {
+  const name = $('designName').value.trim() || defaultDesignName();
+  if (!storeDesign(name, asNew)) {
+    designNote(STORAGE_FULL);
+    return;
+  }
+  $('designName').value = name;
   designNote(`"${name}" kaydedildi.`);
 }
+
+// Etiketi boşaltır (boyutu ve kağıt türü kalır) ve kayıtlı tasarımla bağını koparır.
+function newBlankLabel(message) {
+  stopEditing();
+  state.doc.elements = [];
+  state.design = null;
+  selection = [];
+  enteredGroup = null;
+  Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
+  refreshAll();
+  commit(); // geri al ile eski etiket geri gelir
+  syncDesigns();
+  setStatus(message, 'ok');
+}
+
+// Etiketin köşesindeki çarpı: kaydedilmemiş değişiklik varsa önce kaydetmeyi sorar.
+function closeLabel() {
+  stopEditing();
+  if (!state.doc.elements.length) {
+    newBlankLabel('Etiket zaten boş');
+    return;
+  }
+  const linked = linkedDesign();
+  if (linked && JSON.stringify(linked.doc) === JSON.stringify(state.doc)) {
+    newBlankLabel(`"${linked.name}" kapatıldı; boş etiketle başlandı`);
+    return;
+  }
+  $('closeName').value = linked?.name || defaultDesignName();
+  $('closeStatus').hidden = true;
+  $('closeDialog').showModal();
+}
+
+$('btnCloseLabel').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('btnCloseLabel').addEventListener('click', closeLabel);
+$('closeCancel').addEventListener('click', () => $('closeDialog').close());
+$('closeDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+$('closeDiscard').addEventListener('click', () => {
+  $('closeDialog').close();
+  newBlankLabel('Etiket kaydedilmeden kapatıldı; geri al ile dönebilirsiniz');
+});
+function saveAndClose() {
+  const name = $('closeName').value.trim() || defaultDesignName();
+  if (!storeDesign(name)) {
+    $('closeStatus').hidden = false;
+    $('closeStatus').textContent = STORAGE_FULL;
+    return;
+  }
+  $('closeDialog').close();
+  newBlankLabel(`"${name}" kaydedildi; boş etiketle başlandı`);
+}
+$('closeSave').addEventListener('click', saveAndClose);
+$('closeName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveAndClose(); });
 
 function openDesign(d) {
   state.doc = structuredClone(d.doc);
@@ -1654,15 +1715,8 @@ $('designSave').addEventListener('click', () => saveDesign(false));
 $('designSaveNew').addEventListener('click', () => saveDesign(true));
 $('designName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveDesign(false); });
 confirmable($('designNew'), () => {
-  state.doc.elements = [];
-  state.design = null;
-  selection = [];
-  enteredGroup = null;
-  refreshAll();
-  commit(); // geri al ile eski etiket geri gelir
-  syncDesigns();
   $('designDialog').close();
-  setStatus('Boş etiketle başlandı', 'ok');
+  newBlankLabel('Boş etiketle başlandı');
 });
 
 // ---------- Öge listesi ----------

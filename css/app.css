@@ -605,3 +605,25 @@ body.typing.editing-text .dock { display: none; }
 }
 .add-menu button:active { background: var(--liner); }
 #props > button:first-child { margin-top: 10px; }
+
+/* Etiketin sağ üst köşesindeki kapatma çarpısı: etiketi kapatıp boş etiketle başlatır.
+   Seçim rozetlerinin altında kalır; köşeye yakın bir öge seçiliyken rozetler öndedir. */
+.label-close {
+  position: absolute; top: -18px; right: -18px;
+  width: 40px; height: 40px; min-height: 0; padding: 0;
+  display: grid; place-items: center;
+  border: 0; background: none; color: var(--muted);
+  touch-action: none;
+}
+/* 40 px dokunma alanının içinde 26 px'lik görünen daire */
+.label-close .ic {
+  width: 26px; height: 26px; padding: 5px; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 50%;
+  background: var(--paper); box-shadow: 0 1px 3px rgba(18, 24, 28, 0.18);
+}
+.label-close:active .ic { background: var(--ink); color: #fff; }
+body.typing .label-close { display: none; }
+/* Kısa onay penceresi */
+.picker.ask { height: auto; }
+.picker.ask h2 { margin: 14px 0 0; font-size: 17px; }
+.ask-buttons { display: grid; gap: 8px; margin-top: 16px; }
