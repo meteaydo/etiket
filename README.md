@@ -264,8 +264,6 @@ js/app.js         arayüz: tasarım, seçim, ayarlar, yazdırma akışı
 js/render.js      etiketi 203 dpi canvas'a çizer (metin, QR, barkod, görsel, simge, çerçeve)
 js/raster.js      gri ton, eşik, dither ve bit paketleme (saf fonksiyonlar)
 js/templates.js   hazır şablonlar ve etiket boyutuna göre yerleşim
-tests/            mantık testleri (logic.test.mjs) ve tarayıcı testleri (tests/browser/README.md)
-tools/icons/      simge kütüphanesini üreten betikler (tools/icons/README.md)
 js/protocol.js    yazıcı komutlarını üretir
 js/printer.js     Web Bluetooth bağlantısı ve paketli gönderim
 sw.js             çevrimdışı çalışma (service worker)
@@ -273,7 +271,9 @@ manifest.webmanifest, icons/   kurulabilir uygulama bilgileri ve simgeler
 icons/lib/        simge kütüphanesi (kategori başına bir JSON; icons/lib/LISANSLAR.md)
 css/fonts.css, fonts/   etiket yazı tipleri (açık lisanslı; fonts/LISANSLAR.md)
 vendor/           qrcode-generator 2.0.4 ve JsBarcode 3.12.3 (ikisi de MIT)
-tests/            Node ile çalışan mantık testleri
+tests/            mantık testleri (logic.test.mjs) ve tarayıcı testleri (tests/browser/)
+tools/icons/      simge kütüphanesini üreten betikler
 ```
 
-Testler: `node tests/logic.test.mjs`
+Testler: `node tests/logic.test.mjs` (mantık) ve `tests/browser/run_all.sh` (tarayıcı; kurulum için
+`tests/browser/README.md`). Simge kütüphanesini yeniden üretmek için `tools/icons/README.md`.
