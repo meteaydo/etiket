@@ -305,12 +305,230 @@ function drawIconEl(ctx, el) {
   return { x, y, w: size, h: size };
 }
 
+// ---------- Çerçeveler ----------
+// Etiketin çevresine ya da bir bölümüne çizilen süs çerçeveleri. Çizim nokta
+// birimleriyle yapılır; istenen genişlik ve yüksekliğe göre yeniden hesaplanır,
+// bu yüzden çerçeve uzatılınca köşeleri ve desenleri bozulmaz.
+
+export const BORDER_STYLES = [
+  { id: 'line', name: 'Düz çizgi' },
+  { id: 'round', name: 'Yuvarlak köşe' },
+  { id: 'double', name: 'Çift çizgi' },
+  { id: 'rdouble', name: 'Çift çizgi, yuvarlak' },
+  { id: 'thick', name: 'Kalın ve ince' },
+  { id: 'dashed', name: 'Kesikli' },
+  { id: 'dotted', name: 'Noktalı' },
+  { id: 'stitch', name: 'Dikişli' },
+  { id: 'corners', name: 'Köşe işaretleri' },
+  { id: 'ticket', name: 'Bilet' },
+  { id: 'scallop', name: 'Dantel' },
+  { id: 'zigzag', name: 'Zikzak' },
+  { id: 'shadow', name: 'Gölgeli' },
+  { id: 'oval', name: 'Oval' },
+];
+
+export const borderName = (id) => (BORDER_STYLES.find((b) => b.id === id) || BORDER_STYLES[0]).name;
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const q = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + q, y);
+  ctx.arcTo(x + w, y, x + w, y + h, q);
+  ctx.arcTo(x + w, y + h, x, y + h, q);
+  ctx.arcTo(x, y + h, x, y, q);
+  ctx.arcTo(x, y, x + w, y, q);
+  ctx.closePath();
+}
+
+// Bir kenar boyunca eşit aralıklı n adım: desen köşelerde yarım kalmasın diye
+// adım sayısı kenar uzunluğuna göre tam sayıya yuvarlanır.
+const stepsFor = (len, step) => Math.max(1, Math.round(len / step));
+
+// Çerçeveyi (x, y, w, h) dikdörtgeninin içine çizer. t: çizgi kalınlığı (nokta).
+// Dönen değer çerçevenin kenardan içeri doğru kapladığı bant kalınlığıdır.
+export function paintBorder(ctx, style, x, y, w, h, t) {
+  ctx.save();
+  ctx.strokeStyle = '#000';
+  ctx.fillStyle = '#000';
+  ctx.lineJoin = 'miter';
+  ctx.lineWidth = t;
+  const rect = (inset, lw = t) => {
+    ctx.lineWidth = lw;
+    ctx.strokeRect(x + inset + lw / 2, y + inset + lw / 2, w - 2 * inset - lw, h - 2 * inset - lw);
+  };
+  const rounded = (inset, lw, r) => {
+    ctx.lineWidth = lw;
+    roundRectPath(ctx, x + inset + lw / 2, y + inset + lw / 2, w - 2 * inset - lw, h - 2 * inset - lw, r);
+    ctx.stroke();
+  };
+  const radius = Math.min(Math.min(w, h) * 0.18, 28);
+  let band = t;
+
+  if (style === 'round') {
+    rounded(0, t, radius);
+  } else if (style === 'double') {
+    rect(0);
+    rect(t * 2);
+    band = t * 3;
+  } else if (style === 'rdouble') {
+    rounded(0, t, radius);
+    rounded(t * 2, t, Math.max(2, radius - t * 2));
+    band = t * 3;
+  } else if (style === 'thick') {
+    rect(0, t * 3);
+    rect(t * 4.5, Math.max(1, t));
+    band = t * 5.5;
+  } else if (style === 'dashed') {
+    // Her kenarda tam sayıda çizgi olsun diye aralık kenara göre ayarlanır.
+    const lw = t;
+    const side = (x0, y0, x1, y1) => {
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      const n = stepsFor(len, t * 7);
+      const unit = len / (n * 7 - 3); // 4 birim çizgi, 3 birim boşluk; iki uç çizgiyle biter
+      ctx.setLineDash([unit * 4, unit * 3]);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    };
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'butt';
+    const a = lw / 2;
+    side(x, y + a, x + w, y + a);
+    side(x + w - a, y, x + w - a, y + h);
+    side(x + w, y + h - a, x, y + h - a);
+    side(x + a, y + h, x + a, y);
+    ctx.setLineDash([]);
+  } else if (style === 'dotted') {
+    const r = Math.max(1.5, t * 1.1);
+    const dots = (x0, y0, x1, y1) => {
+      const n = stepsFor(Math.hypot(x1 - x0, y1 - y0), r * 4);
+      for (let i = 0; i < n; i++) {
+        ctx.beginPath();
+        ctx.arc(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    dots(x + r, y + r, x + w - r, y + r);
+    dots(x + w - r, y + r, x + w - r, y + h - r);
+    dots(x + w - r, y + h - r, x + r, y + h - r);
+    dots(x + r, y + h - r, x + r, y + r);
+    band = r * 2;
+  } else if (style === 'stitch') {
+    rounded(0, t, radius);
+    ctx.setLineDash([t * 3, t * 2.5]);
+    rounded(t * 2.5, Math.max(1, t * 0.75), Math.max(2, radius - t * 2.5));
+    ctx.setLineDash([]);
+    band = t * 3.5;
+  } else if (style === 'corners') {
+    const lw = t * 1.5;
+    const arm = Math.max(lw * 3, Math.min(w, h) * 0.24);
+    const a = lw / 2;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'butt';
+    for (const [cx, cy, sx, sy] of [[x + a, y + a, 1, 1], [x + w - a, y + a, -1, 1], [x + w - a, y + h - a, -1, -1], [x + a, y + h - a, 1, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * arm, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + sy * arm);
+      ctx.stroke();
+    }
+    band = lw;
+  } else if (style === 'ticket') {
+    // Köşeleri içe doğru oyulmuş bilet biçimi.
+    const a = t / 2;
+    const r = Math.min(radius, Math.min(w, h) / 3);
+    const L = x + a, T = y + a, R = x + w - a, B = y + h - a;
+    ctx.beginPath();
+    ctx.moveTo(L + r, T);
+    ctx.lineTo(R - r, T);
+    ctx.arc(R, T, r, Math.PI, Math.PI / 2, true);
+    ctx.lineTo(R, B - r);
+    ctx.arc(R, B, r, -Math.PI / 2, Math.PI, true);
+    ctx.lineTo(L + r, B);
+    ctx.arc(L, B, r, 0, -Math.PI / 2, true);
+    ctx.lineTo(L, T + r);
+    ctx.arc(L, T, r, Math.PI / 2, 0, true);
+    ctx.closePath();
+    ctx.stroke();
+    band = r;
+  } else if (style === 'scallop') {
+    // Kenarlar boyunca dışa bakan yarım daireler.
+    const R0 = Math.max(4, t * 3.5);
+    const nx = stepsFor(w - 2 * R0, 2 * R0);
+    const ny = stepsFor(h - 2 * R0, 2 * R0);
+    const rx = (w - t) / (2 * (nx + 1));
+    const ry = (h - t) / (2 * (ny + 1));
+    const a = t / 2;
+    ctx.beginPath();
+    for (let i = 0; i < nx; i++) {
+      const cx = x + a + rx * (2 * i + 2);
+      ctx.moveTo(cx - rx, y + a + rx);
+      ctx.arc(cx, y + a + rx, rx, Math.PI, 0);
+      ctx.moveTo(cx + rx, y + h - a - rx);
+      ctx.arc(cx, y + h - a - rx, rx, 0, Math.PI);
+    }
+    for (let i = 0; i < ny; i++) {
+      const cy = y + a + ry * (2 * i + 2);
+      ctx.moveTo(x + a + ry, cy + ry);
+      ctx.arc(x + a + ry, cy, ry, Math.PI / 2, -Math.PI / 2);
+      ctx.moveTo(x + w - a - ry, cy - ry);
+      ctx.arc(x + w - a - ry, cy, ry, -Math.PI / 2, Math.PI / 2);
+    }
+    ctx.stroke();
+    band = Math.max(rx, ry) + t;
+  } else if (style === 'zigzag') {
+    const amp = Math.max(3, t * 2.5);
+    const a = t / 2;
+    const nx = stepsFor(w - 2 * amp, amp * 2) * 2;
+    const ny = stepsFor(h - 2 * amp, amp * 2) * 2;
+    const L = x + a, T = y + a, R = x + w - a, B = y + h - a;
+    ctx.beginPath();
+    ctx.moveTo(L + amp, T + amp);
+    for (let i = 1; i <= nx; i++) ctx.lineTo(L + amp + ((R - L - 2 * amp) * i) / nx, T + (i % 2 ? 0 : amp));
+    for (let i = 1; i <= ny; i++) ctx.lineTo(R - (i % 2 ? 0 : amp), T + amp + ((B - T - 2 * amp) * i) / ny);
+    for (let i = 1; i <= nx; i++) ctx.lineTo(R - amp - ((R - L - 2 * amp) * i) / nx, B - (i % 2 ? 0 : amp));
+    for (let i = 1; i <= ny; i++) ctx.lineTo(L + (i % 2 ? 0 : amp), B - amp - ((B - T - 2 * amp) * i) / ny);
+    ctx.closePath();
+    ctx.stroke();
+    band = amp + t;
+  } else if (style === 'shadow') {
+    const sh = Math.max(2, Math.round(t * 2.5));
+    ctx.lineWidth = t;
+    ctx.strokeRect(x + t / 2, y + t / 2, w - sh - t, h - sh - t);
+    ctx.fillRect(x + sh, y + h - sh, w - sh, sh);
+    ctx.fillRect(x + w - sh, y + sh, sh, h - sh);
+    band = sh + t;
+  } else if (style === 'oval') {
+    ctx.beginPath();
+    ctx.ellipse(x + w / 2, y + h / 2, (w - t) / 2, (h - t) / 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    band = Math.min(w, h) * 0.15;
+  } else {
+    rect(0);
+  }
+  ctx.restore();
+  return band;
+}
+
+function drawBorderEl(ctx, el) {
+  const x = dots(el.x);
+  const y = dots(el.y);
+  const w = Math.max(16, dots(el.w));
+  const h = Math.max(16, dots(el.h));
+  const t = Math.max(1, Math.round((el.thickness || 0.5) * DPMM));
+  // band: çerçevenin kenardan içeri kapladığı kalınlık; yalnızca bu banda dokunmak ögeyi seçer.
+  const band = paintBorder(ctx, el.style, x, y, w, h, t);
+  return { x, y, w, h, band };
+}
+
 function drawElement(ctx, el, onAssetReady, smooth) {
   if (el.type === 'text') return drawText(ctx, el, onAssetReady);
   if (el.type === 'qr') return drawQr(ctx, el);
   if (el.type === 'barcode') return drawBarcode(ctx, el);
   if (el.type === 'image') return drawImageEl(ctx, el, onAssetReady, smooth);
   if (el.type === 'icon') return drawIconEl(ctx, el);
+  if (el.type === 'border') return drawBorderEl(ctx, el);
   return null;
 }
 

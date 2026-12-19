@@ -429,11 +429,23 @@ body.typing .dock.collapsed .sheet { display: flex; }
   display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); grid-auto-rows: max-content; gap: 6px; align-content: start;
   padding: 8px 12px calc(14px + env(safe-area-inset-bottom));
 }
-.icon-grid button {
-  min-height: 0; padding: 8px 3px 6px;
+.icon-grid .cell { position: relative; display: flex; }
+.icon-grid .pick {
+  flex: 1; min-width: 0; min-height: 0; padding: 8px 3px 6px;
   display: flex; flex-direction: column; align-items: center; gap: 5px;
   background: var(--paper);
 }
+/* Favori yıldızı: hücrenin sağ üst köşesinde. Simgenin ortasına dokunan parmak yıldıza
+   denk gelmesin diye dokunma alanı 32 px tutuldu. */
+.icon-grid .fav {
+  position: absolute; top: 0; right: 0;
+  width: 32px; height: 32px; min-width: 0; min-height: 0; padding: 4px;
+  display: grid; place-items: start end;
+  border: 0; background: none; color: #b4bec4;
+}
+.icon-grid .fav .ic { width: 17px; height: 17px; }
+.icon-grid .fav[aria-pressed="true"] { color: var(--led); }
+.icon-grid .fav[aria-pressed="true"] .ic { fill: currentColor; }
 .icon-grid canvas { width: 44px; height: 44px; }
 .icon-grid span {
   max-width: 100%; font-size: 11px; line-height: 1.2; color: var(--muted); text-align: center;

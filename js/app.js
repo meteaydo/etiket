@@ -5,13 +5,13 @@ import { buildJob } from './protocol.js';
 import { packRows, leftMargin, countBlack, toGray, threshold } from './raster.js';
 import {
   renderLabel, renderPreview, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf,
-  boundsOf, boxContains, normAngle,
+  boundsOf, boxContains, normAngle, paintBorder, BORDER_STYLES, borderName,
 } from './render.js';
 
 const STORE_KEY = 'etiket-yazici.v1';
 const PRESETS = [[40, 30], [50, 30], [50, 80], [30, 20], [40, 20], [50, 50]];
-const TYPE_NAMES = { text: 'Metin', qr: 'QR kod', barcode: 'Barkod', image: 'Görsel', icon: 'Simge' };
-const TYPE_ICONS = { text: 'i-text', qr: 'i-qr', barcode: 'i-barcode', image: 'i-image', icon: 'i-shapes' };
+const TYPE_NAMES = { text: 'Metin', qr: 'QR kod', barcode: 'Barkod', image: 'Görsel', icon: 'Simge', border: 'Çerçeve' };
+const TYPE_ICONS = { text: 'i-text', qr: 'i-qr', barcode: 'i-barcode', image: 'i-image', icon: 'i-shapes', border: 'i-frame' };
 const FRAME_NAMES = { none: 'Yok', ban: 'Yasak', tri: 'Uyarı', disc: 'Zorunlu', dia: 'Karo' };
 const TAB_TITLES = { items: 'Ögeler', edit: 'Düzenle', label: 'Etiket', print: 'Baskı' };
 const MEDIA_NAMES = { gap: 'Aralıklı', continuous: 'Sürekli rulo', mark: 'Siyah işaretli' };
@@ -526,7 +526,15 @@ function hitTest(pt, touch, only = null) {
     const el = state.doc.elements[i];
     if (only && !only.includes(el.id)) continue;
     const b = rendered.boxes.get(el.id);
-    if (b && boxContains(b, pt, pad)) return el;
+    if (!b || !boxContains(b, pt, pad)) continue;
+    // Çerçevenin içi boştur: yalnızca kenarına dokunmak onu seçer, içindeki ögelere
+    // ve boş alana dokunmak çerçeveyi tutmaz.
+    if (b.band != null) {
+      const inset = b.band + pad;
+      const inner = { ...b, x: b.x + inset, y: b.y + inset, w: b.w - 2 * inset, h: b.h - 2 * inset };
+      if (inner.w > 0 && inner.h > 0 && boxContains(inner, pt, 0)) continue;
+    }
+    return el;
   }
   return null;
 }
@@ -754,6 +762,9 @@ function resizeOne(el, orig, dx, dy) {
   } else if (el.type === 'image') {
     el.w = Math.max(3, snap(orig.w + lx));
     el.h = Math.round(el.w * (orig.h / orig.w) * 8) / 8;
+  } else if (el.type === 'border') {
+    el.w = Math.max(3, snap(orig.w + lx));
+    el.h = Math.max(3, snap(orig.h + ly));
   }
 }
 
@@ -777,6 +788,9 @@ function scaleSelection(dx, dy) {
     } else if (el.type === 'image') {
       el.w = q(orig.w, 3);
       el.h = Math.round(el.w * (orig.h / orig.w) * 8) / 8;
+    } else if (el.type === 'border') {
+      el.w = q(orig.w, 3);
+      el.h = q(orig.h, 3);
     }
     // Ögenin merkezi, seçimin sol üst köşesine göre aynı oranda uzaklaşır.
     const cx = bounds.x + (b.x + b.w / 2 - bounds.x) * f;
@@ -1001,12 +1015,14 @@ document.addEventListener('keydown', (e) => {
 // ---------- Öge ekleme, silme ----------
 
 // Ögeleri ekler ve seçer (birden çoksa hepsi birlikte seçilir).
-function addElements(list) {
+// back: en arkaya ekler (çerçeveler diğer ögelerin altında kalsın diye).
+function addElements(list, { back = false } = {}) {
   for (const el of list) {
     el.id = newId();
     el.rot ??= 0;
   }
-  state.doc.elements.push(...list);
+  if (back) state.doc.elements.unshift(...list);
+  else state.doc.elements.push(...list);
   enteredGroup = null;
   selection = idsOf(list);
   draw();
@@ -1105,11 +1121,55 @@ async function loadIconCategory(id) {
   return iconLib.cats.get(id);
 }
 
+// Çerçeveler kütüphane dosyasında değil, uygulamanın içindedir; seçicide simge gibi listelenir.
+const BORDER_ENTRIES = BORDER_STYLES.map((b) => ({ k: `border:${b.id}`, l: b.name, border: b.id, s: fold(`${b.name} cerceve`) }));
+
+// Favoriler: yıldızlanan simge ve çerçeveler bu cihazda saklanır ve seçicinin başında listelenir.
+const FAV_KEY = 'etiket-yazici.favoriler';
+let favs = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(FAV_KEY));
+  if (Array.isArray(saved)) favs = saved.filter((e) => e && e.k && e.l);
+} catch { /* kayıt bozuksa favoriler boş başlar */ }
+
+const isFav = (k) => favs.some((e) => e.k === k);
+
+function toggleFav(entry) {
+  if (isFav(entry.k)) {
+    favs = favs.filter((e) => e.k !== entry.k);
+  } else {
+    // Kategori dosyası inmeden de çizilebilsin diye simgenin çizimi de saklanır.
+    const { k, l, n, v, d, f, border } = entry;
+    favs.unshift({ k, l, n, v, d, f, border });
+  }
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify(favs));
+  } catch { /* depolama doluysa favori yalnızca bu oturumda kalır */ }
+}
+
 function iconCell(entry) {
-  const px = 44 * Math.min(3, window.devicePixelRatio || 1);
-  const c = h('canvas', { width: px, height: px });
-  paintIcon(c.getContext('2d'), entry, 0, 0, px, entry.f || 'none');
-  return h('button', { type: 'button', title: entry.l, onclick: () => pickIcon(entry) }, c, h('span', {}, entry.l));
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const c = h('canvas', { width: 44 * dpr, height: 44 * dpr });
+  const ctx = c.getContext('2d');
+  if (entry.border) {
+    // Çerçeve örneği: küçük bir etiket oranında.
+    paintBorder(ctx, entry.border, 2 * dpr, 7 * dpr, 40 * dpr, 30 * dpr, 1.6 * dpr);
+  } else {
+    paintIcon(ctx, entry, 0, 0, 44 * dpr, entry.f || 'none');
+  }
+  const star = h('button', {
+    type: 'button', class: 'fav', 'aria-pressed': String(isFav(entry.k)),
+    'aria-label': `${entry.l}: favorilere ekle ya da çıkar`, title: 'Favori',
+    onclick: () => {
+      toggleFav(entry);
+      star.setAttribute('aria-pressed', String(isFav(entry.k)));
+      // Favoriler listesindeyken çıkarılan öge listeden de kalkar.
+      if (iconLib.current === 'fav' && !$('iconSearch').value.trim()) showFavorites();
+    },
+  }, icon('i-shapes'));
+  return h('div', { class: 'cell' },
+    h('button', { type: 'button', class: 'pick', title: entry.l, onclick: () => pickIcon(entry) }, c, h('span', {}, entry.l)),
+    star);
 }
 
 function showIcons(entries, info) {
@@ -1118,10 +1178,32 @@ function showIcons(entries, info) {
   $('iconGrid').scrollTop = 0;
 }
 
+const markCategory = (id) => document.querySelectorAll('#iconCats button')
+  .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === id)));
+
+function showFavorites() {
+  iconLib.current = 'fav';
+  iconLib.token += 1;
+  markCategory('fav');
+  const list = iconLib.target ? favs.filter((e) => !!e.border === (iconLib.target.type === 'border')) : favs;
+  showIcons(list, list.length
+    ? `${list.length} favori`
+    : 'Henüz favori yok. Sık kullandığınız simge ya da çerçevenin köşesindeki yıldıza dokunun; burada listelenir.');
+}
+
+function showBorders() {
+  iconLib.current = 'border';
+  iconLib.token += 1;
+  markCategory('border');
+  showIcons(BORDER_ENTRIES, `${BORDER_ENTRIES.length} çerçeve. Eklenen çerçeve etiketin kenarlarına oturur; sonra boyutu ve çizgi kalınlığı değiştirilebilir.`);
+}
+
 async function showIconCategory(id) {
+  if (id === 'fav') return showFavorites();
+  if (id === 'border') return showBorders();
   iconLib.current = id;
   const token = ++iconLib.token;
-  document.querySelectorAll('#iconCats button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === id)));
+  markCategory(id);
   $('iconInfo').textContent = 'Yükleniyor…';
   try {
     const entries = await loadIconCategory(id);
@@ -1135,7 +1217,7 @@ async function searchIcons(query) {
   const q = fold(query.trim());
   if (q.length < 2) return showIconCategory(iconLib.current || iconLib.index[0].id);
   const token = ++iconLib.token;
-  document.querySelectorAll('#iconCats button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  markCategory('');
   $('iconInfo').textContent = 'Aranıyor…';
   try {
     const lists = await Promise.all(iconLib.index.map((c) => loadIconCategory(c.id)));
@@ -1143,6 +1225,8 @@ async function searchIcons(query) {
     const words = q.split(/\s+/);
     const seen = new Set();
     const hits = [];
+    // Simge değiştirilirken çerçeveler aramaya katılmaz.
+    if (!iconLib.target) lists.unshift(BORDER_ENTRIES);
     for (const list of lists) {
       for (const e of list) {
         if (seen.has(e.k) || !words.every((w) => e.s.includes(w))) continue;
@@ -1151,37 +1235,67 @@ async function searchIcons(query) {
       }
     }
     showIcons(hits.slice(0, 240), hits.length
-      ? `"${query.trim()}" için ${hits.length} simge${hits.length > 240 ? ' (ilk 240 gösteriliyor)' : ''}`
+      ? `"${query.trim()}" için ${hits.length} sonuç${hits.length > 240 ? ' (ilk 240 gösteriliyor)' : ''}`
       : `"${query.trim()}" için simge bulunamadı. Başka bir sözcük deneyin ya da kategorilere göz atın.`);
   } catch {
     if (token === iconLib.token) showIcons([], 'Arama yapılamadı. İnternet bağlantınızı kontrol edin.');
   }
 }
 
-// target verilirse o simge ögesi değiştirilir; verilmezse etikete yeni simge eklenir.
+// target verilirse o simge ya da çerçeve ögesi değiştirilir; verilmezse etikete yenisi eklenir.
 async function openIconPicker(target = null) {
   iconLib.target = target;
-  $('iconTitle').textContent = target ? 'Simgeyi değiştir' : 'Simge ekle';
+  const forBorder = target?.type === 'border';
+  $('iconTitle').textContent = forBorder ? 'Çerçeveyi değiştir' : target ? 'Simgeyi değiştir' : 'Simge ya da çerçeve ekle';
   $('iconSearch').value = '';
   $('iconMode').hidden = !!target; // değiştirirken yalnızca simge değişir
+  // Çerçeve değiştirilirken yalnızca çerçeveler, simge değiştirilirken yalnızca simgeler seçilebilir.
+  document.querySelector('#iconDialog .icon-search').hidden = forBorder;
   syncIconMode();
   $('iconDialog').showModal();
   try {
     const index = await loadIconIndex();
     if (!$('iconCats').childElementCount) {
-      $('iconCats').replaceChildren(...index.map((c) =>
-        h('button', { type: 'button', 'data-cat': c.id, onclick: () => { $('iconSearch').value = ''; showIconCategory(c.id); } }, c.name)));
+      const chip = (id, name) => h('button', {
+        type: 'button', 'data-cat': id, onclick: () => { $('iconSearch').value = ''; showIconCategory(id); },
+      }, name);
+      $('iconCats').replaceChildren(chip('fav', '★ Favoriler'), chip('border', 'Çerçeveler'), ...index.map((c) => chip(c.id, c.name)));
     }
-    showIconCategory(iconLib.current || index[0].id);
+    for (const btn of $('iconCats').children) {
+      const kind = btn.dataset.cat === 'fav' ? 'fav' : btn.dataset.cat === 'border' ? 'border' : 'icon';
+      btn.hidden = !!target && kind !== 'fav' && (kind === 'border') !== forBorder;
+    }
+    if (forBorder) showBorders();
+    else if (target && iconLib.current === 'border') showIconCategory(index[0].id);
+    // İlk açılışta favori varsa onlar, yoksa ilk kategori gösterilir.
+    else showIconCategory(iconLib.current || (favs.length ? 'fav' : index[0].id));
   } catch {
     showIcons([], 'Simge kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.');
   }
 }
 
+// Çerçeveyi etiketin kenarlarına 1 mm payla oturtur.
+function fitBorder(el) {
+  const { width, height } = state.doc;
+  Object.assign(el, { x: 1, y: 1, w: Math.max(3, width - 2), h: Math.max(3, height - 2), rot: 0 });
+}
+
 function pickIcon(entry) {
-  const data = { key: entry.k, label: entry.l, v: entry.v, d: entry.d };
   const target = iconLib.target;
   $('iconDialog').close();
+  if (entry.border) {
+    if (target) {
+      target.style = entry.border;
+      renderProps();
+      changed();
+      return;
+    }
+    const el = { type: 'border', style: entry.border, thickness: 0.5 };
+    fitBorder(el);
+    addElements([el], { back: true });
+    return;
+  }
+  const data = { key: entry.k, label: entry.l, v: entry.v, d: entry.d };
   if (target) {
     Object.assign(target, data);
     if (entry.f) target.frame = entry.f;
@@ -1260,6 +1374,7 @@ async function warmIconLibrary() {
 function summary(el) {
   if (el.type === 'image') return `${el.w} × ${el.h} mm`;
   if (el.type === 'icon') return el.label || 'Simge';
+  if (el.type === 'border') return `${borderName(el.style)}, ${el.w} × ${el.h} mm`;
   return (el.text || '(boş)').replace(/\s+/g, ' ');
 }
 
@@ -1468,6 +1583,20 @@ function renderProps() {
       segField('İşaret çerçevesi', FRAME_NAMES, () => el.frame || 'none', (v) => { el.frame = v; changed(); }),
       h('p', { class: 'hint' }, 'Çerçeve, simgeyi yasak, uyarı ya da zorunluluk işaretine çevirir.'),
     );
+  } else if (el.type === 'border') {
+    rows.push(
+      h('button', { type: 'button', class: 'font-btn', onclick: () => openIconPicker(el) },
+        h('span', {}, borderName(el.style)), icon('i-down')),
+      numField(el, 'thickness', 'Çizgi kalınlığı (mm)', { min: 0.25, max: 4, step: 0.25 }),
+      h('div', { class: 'row' },
+        numField(el, 'w', 'Genişlik (mm)', { min: 3, max: 300 }),
+        numField(el, 'h', 'Yükseklik (mm)', { min: 3, max: 300 })),
+      h('button', {
+        type: 'button', class: 'calib-open',
+        onclick: () => { fitBorder(el); renderProps(); changed(); },
+      }, icon('i-fit'), h('span', {}, 'Etikete sığdır')),
+      h('p', { class: 'hint' }, 'Çerçeveyi seçmek ya da taşımak için çizgisine dokunun; içi boş sayılır.'),
+    );
   } else if (el.type === 'image') {
     const ratio = el.h / el.w;
     const wField = numField(el, 'w', 'Genişlik (mm)', { min: 3, max: 300 });
@@ -1654,6 +1783,7 @@ const STYLE_DEFAULTS = {
   barcode: { h: 10, module: 2, format: 'CODE128', showText: true },
   image: { mode: 'dither', level: 128 },
   icon: { size: 12, frame: 'none' },
+  border: { thickness: 0.5 },
 };
 
 function resetElementStyle(el) {

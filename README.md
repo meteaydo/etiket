@@ -112,6 +112,15 @@ Simgeyi ekledikten sonra **Düzenle** sekmesindeki **İşaret çerçevesi** onu 
 uyarı (üçgen), zorunlu (dolu daire) ya da karo işaretine çevirir. "Çocuklardan uzak tutun",
 "Sigara içilmez", "Yüksek gerilim" gibi sık kullanılan işaretler kütüphanede hazır da bulunur.
 
+**Favoriler:** her simgenin sağ üst köşesindeki yıldız onu favorilere ekler. Favoriler seçicinin
+başındaki "★ Favoriler" kategorisinde listelenir ve bu cihazda saklanır.
+
+**Çerçeveler:** aynı seçicideki "Çerçeveler" kategorisinde 14 çerçeve vardır (düz, yuvarlak köşe,
+çift çizgi, kesikli, noktalı, dikişli, köşe işaretleri, bilet, dantel, zikzak, gölgeli, oval…).
+Eklenen çerçeve etiketin kenarlarına oturur ve diğer ögelerin arkasında kalır; genişliği, yüksekliği
+ve çizgi kalınlığı **Düzenle** sekmesinden değişir. Çerçevenin içi boş sayılır: seçmek ya da taşımak
+için çizgisine dokunun.
+
 Kütüphane ilk açılışta arka planda indirilir; sonrasında internetsiz de çalışır.
 
 Yazıcı 203 dpi (8 nokta/mm) basar ve her nokta ya siyah ya beyazdır. **Etiket** sekmesindeki
@@ -166,7 +175,7 @@ M108 üzerinde henüz denenmedi.
 index.html        sayfa iskeleti
 css/app.css       görünüm
 js/app.js         arayüz: tasarım, seçim, ayarlar, yazdırma akışı
-js/render.js      etiketi 203 dpi canvas'a çizer (metin, QR, barkod, görsel, simge)
+js/render.js      etiketi 203 dpi canvas'a çizer (metin, QR, barkod, görsel, simge, çerçeve)
 js/raster.js      gri ton, eşik, dither ve bit paketleme (saf fonksiyonlar)
 js/protocol.js    yazıcı komutlarını üretir
 js/printer.js     Web Bluetooth bağlantısı ve paketli gönderim
