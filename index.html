@@ -23,6 +23,8 @@
     <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><rect x="8.5" y="9.5" width="7" height="5" rx="1"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5.5 13a6.5 6.5 0 1 0 1.9-5.6L5 9.5"/><path d="M5 4.5v5h5"/></symbol>
+    <symbol id="i-shapes" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
     <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol>
@@ -94,6 +96,7 @@
               <button type="button" data-add="qr"><svg class="ic"><use href="#i-qr"/></svg>QR kod</button>
               <button type="button" data-add="barcode"><svg class="ic"><use href="#i-barcode"/></svg>Barkod</button>
               <button type="button" data-add="image"><svg class="ic"><use href="#i-image"/></svg>Görsel</button>
+              <button type="button" data-add="icon"><svg class="ic"><use href="#i-shapes"/></svg>Simge</button>
             </div>
             <input type="file" id="fileImage" accept="image/*" hidden>
             <ul class="layers" id="layers"></ul>
@@ -211,6 +214,20 @@
       <button type="button" class="primary" id="fontDone">Tamam</button>
     </header>
     <ul id="fontList"></ul>
+  </dialog>
+
+  <dialog class="picker icons" id="iconDialog" aria-labelledby="iconTitle">
+    <header>
+      <h2 id="iconTitle">Simge ekle</h2>
+      <button type="button" id="iconClose">Kapat</button>
+    </header>
+    <div class="icon-search">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input type="search" id="iconSearch" placeholder="Ara: çekiç, elma, dikkat…" aria-label="Simge ara" enterkeyhint="search" autocomplete="off">
+    </div>
+    <div class="chips" id="iconCats" role="group" aria-label="Kategoriler"></div>
+    <p class="hint" id="iconInfo"></p>
+    <div class="icon-grid" id="iconGrid"></div>
   </dialog>
 
   <script src="vendor/qrcode.js"></script>

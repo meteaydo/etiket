@@ -43,7 +43,7 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
    yazıcı aynı anda tek cihaza bağlanır.
 2. Üstteki **Yazıcıya bağlan**'a dokunun, listeden yazıcıyı seçin (adı genellikle `M108…` ile başlar).
 3. **Etiket** sekmesinden boyutu ve kağıt türünü seçin. **Ögeler** sekmesinden metin, QR kod,
-   barkod ya da görsel ekleyin.
+   barkod, görsel ya da simge ekleyin.
 4. Etiketteki bir ögeye dokununca **Düzenle** sekmesi açılır. Ögeyi sürükleyerek taşıyın,
    köşedeki yuvarlak tutamaçla boyutlandırın, − / + düğmeleriyle ince ayar yapın.
    Yazı yazarken klavye açıldığında ekranda yalnızca etiket ve yazdığınız alan kalır.
@@ -58,6 +58,23 @@ simge etiketi yeniden ekrana sığdırır.
 Metin ögelerinde on yedi yazı tipi vardır; aralarında etiketlere yakışan tombul, sevimli ve içi boş olanlar da bulunur. **Yazı tipi** düğmesi, her birini kendi metninizle
 örnekleyen bir liste açar; dokunduğunuz yazı tipi etikete hemen uygulanır.
 Geniş ekranda aynı sekmeler sağdaki panelde durur.
+
+### Simge kütüphanesi
+
+**Ögeler › Simge** düğmesi uygulamaya gömülü kütüphaneyi açar: 16 kategoride yaklaşık 2.400
+tek renkli simge. Hepsi termal baskıda net çıkacak dolu siyah biçimlerdir.
+
+Yiyecek ve içecek · Mutfak ve saklama · Ev düzeni ve temizlik · Bahçe ve bitkiler ·
+Aletler ve hırdavat · Elektrik ve elektronik · Ofis ve kırtasiye · Kargo ve satış ·
+Çocuk ve bebek · Okul · Hayvanlar · Süsler ve özel günler · Uyarı ve tehlike ·
+Yasak ve zorunlu · Geri dönüşüm ve bakım · Sağlık, ilaç ve alerjen
+
+Üstteki arama kutusu bütün kategorilerde Türkçe arar; "cekic" yazmak "çekiç"i de bulur.
+Simgeyi ekledikten sonra **Düzenle** sekmesindeki **İşaret çerçevesi** onu yasak (çizgili daire),
+uyarı (üçgen), zorunlu (dolu daire) ya da karo işaretine çevirir. "Çocuklardan uzak tutun",
+"Sigara içilmez", "Yüksek gerilim" gibi sık kullanılan işaretler kütüphanede hazır da bulunur.
+
+Kütüphane ilk açılışta arka planda indirilir; sonrasında internetsiz de çalışır.
 
 Yazıcı 203 dpi (8 nokta/mm) basar ve her nokta ya siyah ya beyazdır. **Etiket** sekmesindeki
 **Yumuşak önizleme** açıkken (varsayılan) ekran, etiketi kağıtta göründüğü gibi pürüzsüz gösterir.
@@ -111,12 +128,13 @@ M108 üzerinde henüz denenmedi.
 index.html        sayfa iskeleti
 css/app.css       görünüm
 js/app.js         arayüz: tasarım, seçim, ayarlar, yazdırma akışı
-js/render.js      etiketi 203 dpi canvas'a çizer (metin, QR, barkod, görsel)
+js/render.js      etiketi 203 dpi canvas'a çizer (metin, QR, barkod, görsel, simge)
 js/raster.js      gri ton, eşik, dither ve bit paketleme (saf fonksiyonlar)
 js/protocol.js    yazıcı komutlarını üretir
 js/printer.js     Web Bluetooth bağlantısı ve paketli gönderim
 sw.js             çevrimdışı çalışma (service worker)
 manifest.webmanifest, icons/   kurulabilir uygulama bilgileri ve simgeler
+icons/lib/        simge kütüphanesi (kategori başına bir JSON; icons/lib/LISANSLAR.md)
 css/fonts.css, fonts/   etiket yazı tipleri (açık lisanslı; fonts/LISANSLAR.md)
 vendor/           qrcode-generator 2.0.4 ve JsBarcode 3.12.3 (ikisi de MIT)
 tests/            Node ile çalışan mantık testleri

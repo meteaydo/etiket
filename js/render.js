@@ -219,6 +219,85 @@ function drawImageEl(ctx, el, onReady, smooth) {
   return { x, y, w, h };
 }
 
+// ---------- Simgeler ----------
+// Simgenin yol verisi (d) ögenin içinde saklanır; kütüphane yüklenmeden de çizilir.
+// "!" ile başlayan yollar çift-tek (evenodd) kuralıyla doldurulur.
+const pathCache = new Map();
+function iconPath(d) {
+  let p = pathCache.get(d);
+  if (!p) {
+    const evenodd = d[0] === '!';
+    p = { path: new Path2D(evenodd ? d.slice(1) : d), rule: evenodd ? 'evenodd' : 'nonzero' };
+    if (pathCache.size > 4000) pathCache.clear();
+    pathCache.set(d, p);
+  }
+  return p;
+}
+
+function fillIcon(ctx, icon, x, y, size, color) {
+  const k = size / (icon.v || 24);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.fillStyle = color;
+  for (const d of icon.d || []) {
+    const p = iconPath(d);
+    ctx.fill(p.path, p.rule);
+  }
+  ctx.restore();
+}
+
+// Simgeyi, istenirse bir işaret çerçevesiyle çizer:
+//   ban  - yasak (halka ve çapraz şerit)     tri  - uyarı üçgeni
+//   disc - zorunluluk (dolu daire, beyaz simge)  dia - tehlike karosu
+export function paintIcon(ctx, icon, x, y, s, frame = 'none') {
+  const cx = x + s / 2;
+  const cy = y + s / 2;
+  ctx.save();
+  ctx.strokeStyle = '#000';
+  ctx.lineJoin = 'round';
+  if (frame === 'ban') {
+    const r = s * 0.455;
+    const lw = s * 0.085;
+    fillIcon(ctx, icon, x + s * 0.21, y + s * 0.21, s * 0.58, '#000');
+    const o = r * Math.SQRT1_2;
+    ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(cx - o, cy - o); ctx.lineTo(cx + o, cy + o);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 2.1; ctx.stroke(); // şeridin çevresinde beyaz pay
+    ctx.strokeStyle = '#000'; ctx.lineWidth = lw; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  } else if (frame === 'tri') {
+    ctx.lineWidth = s * 0.085;
+    ctx.beginPath();
+    ctx.moveTo(cx, y + s * 0.09); ctx.lineTo(x + s * 0.95, y + s * 0.9); ctx.lineTo(x + s * 0.05, y + s * 0.9);
+    ctx.closePath(); ctx.stroke();
+    fillIcon(ctx, icon, cx - s * 0.2, y + s * 0.4, s * 0.4, '#000');
+  } else if (frame === 'disc') {
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(cx, cy, s * 0.5, 0, Math.PI * 2); ctx.fill();
+    fillIcon(ctx, icon, x + s * 0.2, y + s * 0.2, s * 0.6, '#fff');
+  } else if (frame === 'dia') {
+    ctx.lineWidth = s * 0.07;
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    ctx.moveTo(cx, y + s * 0.05); ctx.lineTo(x + s * 0.95, cy); ctx.lineTo(cx, y + s * 0.95); ctx.lineTo(x + s * 0.05, cy);
+    ctx.closePath(); ctx.stroke();
+    fillIcon(ctx, icon, x + s * 0.28, y + s * 0.28, s * 0.44, '#000');
+  } else {
+    fillIcon(ctx, icon, x, y, s, '#000');
+  }
+  ctx.restore();
+}
+
+function drawIconEl(ctx, el) {
+  const size = Math.max(8, dots(el.size));
+  const x = dots(el.x);
+  const y = dots(el.y);
+  if (!el.d?.length) return drawPlaceholder(ctx, { x, y, w: size, h: size }, 'simge');
+  paintIcon(ctx, el, x, y, size, el.frame);
+  return { x, y, w: size, h: size };
+}
+
 // Ögeleri nokta birimleriyle çizer; kutularını (tıklama ve seçim için) döndürür.
 function paint(ctx, doc, onAssetReady, smooth) {
   ctx.fillStyle = '#fff';
@@ -231,6 +310,7 @@ function paint(ctx, doc, onAssetReady, smooth) {
     else if (el.type === 'qr') box = drawQr(ctx, el);
     else if (el.type === 'barcode') box = drawBarcode(ctx, el);
     else if (el.type === 'image') box = drawImageEl(ctx, el, onAssetReady, smooth);
+    else if (el.type === 'icon') box = drawIconEl(ctx, el);
     ctx.restore();
     if (box) boxes.set(el.id, box);
   }

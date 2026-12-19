@@ -3,12 +3,13 @@
 import { Printer } from './printer.js';
 import { buildJob } from './protocol.js';
 import { packRows, leftMargin, countBlack } from './raster.js';
-import { renderLabel, renderPreview, ensureFonts, DPMM, FONT_LIST, fontOf } from './render.js';
+import { renderLabel, renderPreview, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf } from './render.js';
 
 const STORE_KEY = 'etiket-yazici.v1';
 const PRESETS = [[40, 30], [50, 30], [50, 80], [30, 20], [40, 20], [50, 50]];
-const TYPE_NAMES = { text: 'Metin', qr: 'QR kod', barcode: 'Barkod', image: 'Görsel' };
-const TYPE_ICONS = { text: 'i-text', qr: 'i-qr', barcode: 'i-barcode', image: 'i-image' };
+const TYPE_NAMES = { text: 'Metin', qr: 'QR kod', barcode: 'Barkod', image: 'Görsel', icon: 'Simge' };
+const TYPE_ICONS = { text: 'i-text', qr: 'i-qr', barcode: 'i-barcode', image: 'i-image', icon: 'i-shapes' };
+const FRAME_NAMES = { none: 'Yok', ban: 'Yasak', tri: 'Uyarı', disc: 'Zorunlu', dia: 'Karo' };
 const TAB_TITLES = { items: 'Ögeler', edit: 'Düzenle', label: 'Etiket', print: 'Baskı' };
 const MEDIA_NAMES = { gap: 'Aralıklı', continuous: 'Sürekli rulo', mark: 'Siyah işaretli' };
 
@@ -385,8 +386,8 @@ overlay.addEventListener('pointermove', (e) => {
     el.y = Math.min(state.doc.height - 1, Math.max(1 - box.h / DPMM, snap(orig.y + dy)));
   } else if (el.type === 'text') {
     el.w = Math.max(4, snap(orig.w + dx));
-  } else if (el.type === 'qr') {
-    el.size = Math.max(5, snap(orig.size + Math.max(dx, dy)));
+  } else if (el.type === 'qr' || el.type === 'icon') {
+    el.size = Math.max(el.type === 'icon' ? 3 : 5, snap(orig.size + Math.max(dx, dy)));
   } else if (el.type === 'barcode') {
     el.h = Math.max(3, snap(orig.h + dy));
   } else if (el.type === 'image') {
@@ -585,6 +586,8 @@ function addByType(type) {
     addElement({ type, x: 3, y, h: Math.min(10, height - 8), module: 2, format: 'CODE128', showText: true, text: '12345678' });
   } else if (type === 'image') {
     $('fileImage').click();
+  } else if (type === 'icon') {
+    openIconPicker();
   }
 }
 
@@ -621,10 +624,147 @@ $('fileImage').addEventListener('change', async (e) => {
   }
 });
 
+// ---------- Simge kütüphanesi ----------
+// Simgeler icons/lib/ altında kategori başına bir JSON dosyasıdır; kategori açılınca indirilir.
+
+const iconLib = { index: null, cats: new Map(), current: null, target: null, token: 0 };
+
+const fold = (text) => String(text).toLocaleLowerCase('tr')
+  .replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u');
+
+async function loadIconIndex() {
+  if (!iconLib.index) iconLib.index = await (await fetch('icons/lib/index.json')).json();
+  return iconLib.index;
+}
+
+async function loadIconCategory(id) {
+  if (!iconLib.cats.has(id)) {
+    const data = await (await fetch(`icons/lib/${id}.json`)).json();
+    for (const e of data.icons) e.s = fold(`${e.l} ${e.n}`); // arama metni
+    iconLib.cats.set(id, data.icons);
+  }
+  return iconLib.cats.get(id);
+}
+
+function iconCell(entry) {
+  const px = 44 * Math.min(3, window.devicePixelRatio || 1);
+  const c = h('canvas', { width: px, height: px });
+  paintIcon(c.getContext('2d'), entry, 0, 0, px, entry.f || 'none');
+  return h('button', { type: 'button', title: entry.l, onclick: () => pickIcon(entry) }, c, h('span', {}, entry.l));
+}
+
+function showIcons(entries, info) {
+  $('iconInfo').textContent = info;
+  $('iconGrid').replaceChildren(...entries.map(iconCell));
+  $('iconGrid').scrollTop = 0;
+}
+
+async function showIconCategory(id) {
+  iconLib.current = id;
+  const token = ++iconLib.token;
+  document.querySelectorAll('#iconCats button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === id)));
+  $('iconInfo').textContent = 'Yükleniyor…';
+  try {
+    const entries = await loadIconCategory(id);
+    if (token === iconLib.token) showIcons(entries, `${entries.length} simge`);
+  } catch {
+    if (token === iconLib.token) showIcons([], 'Simgeler yüklenemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.');
+  }
+}
+
+async function searchIcons(query) {
+  const q = fold(query.trim());
+  if (q.length < 2) return showIconCategory(iconLib.current || iconLib.index[0].id);
+  const token = ++iconLib.token;
+  document.querySelectorAll('#iconCats button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  $('iconInfo').textContent = 'Aranıyor…';
+  try {
+    const lists = await Promise.all(iconLib.index.map((c) => loadIconCategory(c.id)));
+    if (token !== iconLib.token) return;
+    const words = q.split(/\s+/);
+    const seen = new Set();
+    const hits = [];
+    for (const list of lists) {
+      for (const e of list) {
+        if (seen.has(e.k) || !words.every((w) => e.s.includes(w))) continue;
+        seen.add(e.k);
+        hits.push(e);
+      }
+    }
+    showIcons(hits.slice(0, 240), hits.length
+      ? `"${query.trim()}" için ${hits.length} simge${hits.length > 240 ? ' (ilk 240 gösteriliyor)' : ''}`
+      : `"${query.trim()}" için simge bulunamadı. Başka bir sözcük deneyin ya da kategorilere göz atın.`);
+  } catch {
+    if (token === iconLib.token) showIcons([], 'Arama yapılamadı. İnternet bağlantınızı kontrol edin.');
+  }
+}
+
+// target verilirse o simge ögesi değiştirilir; verilmezse etikete yeni simge eklenir.
+async function openIconPicker(target = null) {
+  iconLib.target = target;
+  $('iconTitle').textContent = target ? 'Simgeyi değiştir' : 'Simge ekle';
+  $('iconSearch').value = '';
+  $('iconDialog').showModal();
+  try {
+    const index = await loadIconIndex();
+    if (!$('iconCats').childElementCount) {
+      $('iconCats').replaceChildren(...index.map((c) =>
+        h('button', { type: 'button', 'data-cat': c.id, onclick: () => { $('iconSearch').value = ''; showIconCategory(c.id); } }, c.name)));
+    }
+    showIconCategory(iconLib.current || index[0].id);
+  } catch {
+    showIcons([], 'Simge kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.');
+  }
+}
+
+function pickIcon(entry) {
+  const data = { key: entry.k, label: entry.l, v: entry.v, d: entry.d };
+  const target = iconLib.target;
+  $('iconDialog').close();
+  if (target) {
+    Object.assign(target, data);
+    if (entry.f) target.frame = entry.f;
+    renderProps();
+    changed();
+    return;
+  }
+  const { width, height } = state.doc;
+  const size = Math.max(3, Math.min(14, width - 4, height - 4));
+  addElement({ type: 'icon', x: snap((width - size) / 2), y: snap((height - size) / 2), size, frame: entry.f || 'none', ...data });
+}
+
+let iconSearchTimer = 0;
+$('iconSearch').addEventListener('input', () => {
+  clearTimeout(iconSearchTimer);
+  iconSearchTimer = setTimeout(() => searchIcons($('iconSearch').value), 180);
+});
+$('iconClose').addEventListener('click', () => $('iconDialog').close());
+$('iconDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+// Kütüphaneyi arka planda önbelleğe al: sonraki açılışlarda internetsiz de çalışsın.
+// Önbellekte eksik dosya varsa (ilk kurulum ya da sürüm yenilemesi) yalnızca onlar indirilir.
+async function warmIconLibrary() {
+  if (!navigator.onLine || !('caches' in window)) return;
+  try {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      // İlk açılış: istekler henüz servis çalışanından geçmiyor, geçmeye başlayınca yeniden dene.
+      navigator.serviceWorker.addEventListener('controllerchange', warmIconLibrary, { once: true });
+      return;
+    }
+    const index = await loadIconIndex();
+    for (const c of index) {
+      const url = `icons/lib/${c.id}.json`;
+      if (!(await caches.match(url))) await fetch(url);
+    }
+  } catch { /* bir sonraki açılışta yeniden denenir */ }
+}
+
 // ---------- Öge listesi ----------
 
 function summary(el) {
   if (el.type === 'image') return `${el.w} × ${el.h} mm`;
+  if (el.type === 'icon') return el.label || 'Simge';
   return (el.text || '(boş)').replace(/\s+/g, ' ');
 }
 
@@ -781,6 +921,14 @@ function renderProps() {
         numField(el, 'h', 'Yükseklik (mm)', { min: 3, max: 100 }),
         numField(el, 'module', 'Çizgi kalınlığı', { min: 1, max: 4, step: 1 })),
       checkField(el, 'showText', 'Altına rakamları yaz'),
+    );
+  } else if (el.type === 'icon') {
+    rows.push(
+      h('button', { type: 'button', class: 'font-btn', onclick: () => openIconPicker(el) },
+        h('span', {}, el.label || 'Simge'), icon('i-down')),
+      numField(el, 'size', 'Boyut (mm)', { min: 3, max: 100 }),
+      segField('İşaret çerçevesi', FRAME_NAMES, () => el.frame || 'none', (v) => { el.frame = v; changed(); }),
+      h('p', { class: 'hint' }, 'Çerçeve, simgeyi yasak, uyarı ya da zorunluluk işaretine çevirir.'),
     );
   } else if (el.type === 'image') {
     const ratio = el.h / el.w;
@@ -966,6 +1114,7 @@ const STYLE_DEFAULTS = {
   qr: { size: 20 },
   barcode: { h: 10, module: 2, format: 'CODE128', showText: true },
   image: { mode: 'dither', level: 128 },
+  icon: { size: 12, frame: 'none' },
 };
 
 function resetElementStyle(el) {
@@ -1155,5 +1304,7 @@ document.fonts?.ready.then(scheduleDraw);
 
 // Kurulabilir uygulama: dosyaları önbelleğe alıp çevrimdışı da açılmasını sağlar.
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(() => {
+    setTimeout(warmIconLibrary, 3000);
+  }).catch(() => {});
 }
