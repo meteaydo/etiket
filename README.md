@@ -61,8 +61,8 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
 1. Yazıcıyı açın. Telefondaki Print Master uygulamasına bağlıysa oradan bağlantıyı kesin;
    yazıcı aynı anda tek cihaza bağlanır.
 2. Üstteki **Yazıcıya bağlan**'a dokunun, listeden yazıcıyı seçin (adı genellikle `M108…` ile başlar).
-3. **Etiket** sekmesinden boyutu ve kağıt türünü seçin. **Ögeler** sekmesinden metin, QR kod,
-   barkod, görsel ya da simge ekleyin.
+3. **Etiket** sekmesinden boyutu ve kağıt türünü seçin. alttaki **Ekle** düğmesinden metin, QR kod,
+   barkod, görsel, simge ya da çerçeve ekleyin.
 4. Etiketteki bir ögeye dokununca **Düzenle** sekmesi açılır. Ögeyi sürükleyerek taşıyın,
    köşedeki yuvarlak tutamaçla boyutlandırın, − / + düğmeleriyle ince ayar yapın.
    Yazı yazarken klavye açıldığında ekranda yalnızca etiket ve yazdığınız alan kalır.
@@ -107,7 +107,7 @@ Geniş ekranda aynı sekmeler sağdaki panelde durur.
 
 ### Çerçeveler
 
-**Ögeler › Çerçeve** düğmesi 14 çerçeveyi listeler (düz, yuvarlak köşe, çift çizgi, kesikli, noktalı,
+**Ekle › Çerçeve** düğmesi 14 çerçeveyi listeler (düz, yuvarlak köşe, çift çizgi, kesikli, noktalı,
 dikişli, köşe işaretleri, bilet, dantel, zikzak, gölgeli, oval…). Eklenen çerçeve etiketin kenarlarına
 oturur ve diğer ögelerin arkasında kalır; biçimi, genişliği, yüksekliği ve çizgi kalınlığı **Düzenle**
 sekmesinden değişir. Çerçevenin içi boş sayılır: seçmek ya da taşımak için çizgisine dokunun.
@@ -122,7 +122,7 @@ saklanır; tarayıcı verileri silinirse onlar da silinir.
 
 ### Simge kütüphanesi
 
-**Ögeler › Simge** düğmesi uygulamaya gömülü kütüphaneyi açar: 16 kategoride yaklaşık 2.400
+**Ekle › Simge** düğmesi uygulamaya gömülü kütüphaneyi açar: 16 kategoride yaklaşık 2.400
 tek renkli simge. Hepsi termal baskıda net çıkacak dolu siyah biçimlerdir.
 
 Yiyecek ve içecek · Mutfak ve saklama · Ev düzeni ve temizlik · Bahçe ve bitkiler ·

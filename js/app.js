@@ -13,7 +13,7 @@ const PRESETS = [[40, 30], [50, 30], [50, 80], [30, 20], [40, 20], [50, 50]];
 const TYPE_NAMES = { text: 'Metin', qr: 'QR kod', barcode: 'Barkod', image: 'Görsel', icon: 'Simge', border: 'Çerçeve' };
 const TYPE_ICONS = { text: 'i-text', qr: 'i-qr', barcode: 'i-barcode', image: 'i-image', icon: 'i-shapes', border: 'i-frame' };
 const FRAME_NAMES = { none: 'Yok', ban: 'Yasak', tri: 'Uyarı', disc: 'Zorunlu', dia: 'Karo' };
-const TAB_TITLES = { items: 'Ögeler', edit: 'Düzenle', label: 'Etiket', print: 'Baskı' };
+const TAB_TITLES = { edit: 'Düzenle', label: 'Etiket', print: 'Baskı' };
 const MEDIA_NAMES = { gap: 'Aralıklı', continuous: 'Sürekli rulo', mark: 'Siyah işaretli' };
 
 const $ = (id) => document.getElementById(id);
@@ -120,7 +120,7 @@ let enteredGroup = null; // içine girilen grup: üyeleri tek tek seçilir
 let multiMode = false;   // çoklu seçim düğmesi açık mı
 let rendered = null;
 let busy = false;
-let activeTab = 'items';
+let activeTab = 'edit';
 
 const printer = new Printer();
 const canvas = $('label');
@@ -236,7 +236,6 @@ function insertCopies(list, offset) {
   enteredGroup = null;
   selection = copies.map((el) => el.id);
   draw();
-  renderLayers();
   renderProps();
   persist();
 }
@@ -347,14 +346,12 @@ function draw() {
 
 function changed() {
   scheduleDraw();
-  renderLayers();
   persist();
 }
 
 function refreshAll() {
   layoutStage();
   draw();
-  renderLayers();
   renderProps();
 }
 
@@ -511,7 +508,6 @@ function placeBadges() {
 function setSelection(ids) {
   selection = ids;
   positionSelection();
-  renderLayers();
   renderProps();
 }
 
@@ -637,7 +633,6 @@ function normalizeGroups() {
 function afterGroupChange(message) {
   enteredGroup = null;
   positionSelection();
-  renderLayers();
   renderProps();
   persist();
   setStatus(message, 'ok');
@@ -1154,7 +1149,6 @@ function addElements(list, { back = false, center = true } = {}) {
     centerStack(list); // yerleşim ögelerin çizilmiş boyutuna göre hesaplanır
     draw();
   }
-  renderLayers();
   renderProps();
   setTab('edit');
   persist();
@@ -1172,9 +1166,7 @@ function removeElements(ids) {
   state.doc.elements = state.doc.elements.filter((e) => !ids.includes(e.id));
   normalizeGroups();
   selection = selection.filter((id) => !ids.includes(id));
-  if (hadSelection && !selection.length && activeTab === 'edit') setTab('items');
   draw();
-  renderLayers();
   renderProps();
   persist();
 }
@@ -1203,8 +1195,14 @@ function addByType(type) {
   }
 }
 
+// Ekle menüsü: alt çubuktaki düğmeden açılır; seçilen öge sayfa değişmeden eklenir.
+$('btnAdd').addEventListener('click', () => $('addDialog').showModal());
+$('addDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 document.querySelectorAll('[data-add]').forEach((btn) => {
-  btn.addEventListener('click', () => addByType(btn.dataset.add));
+  btn.addEventListener('click', () => {
+    $('addDialog').close();
+    addByType(btn.dataset.add);
+  });
 });
 
 $('fileImage').addEventListener('change', async (e) => {
@@ -1669,7 +1667,8 @@ function summary(el) {
   return (el.text || '(boş)').replace(/\s+/g, ' ');
 }
 
-// Öge listesi satırı: dokununca yalnızca o öge seçilir (gruptaysa grubun içine girilir).
+// Grup ve çoklu seçim panelindeki üye satırı: dokununca yalnızca o öge seçilir
+// (gruptaysa grubun içine girilir).
 function memberButton(el, note = '') {
   return h('button', {
     type: 'button', class: 'pick', 'aria-pressed': String(isSelected(el.id)),
@@ -1679,19 +1678,6 @@ function memberButton(el, note = '') {
       setTab('edit');
     },
   }, icon(TYPE_ICONS[el.type]), h('span', {}, TYPE_NAMES[el.type] + note, h('small', {}, summary(el))));
-}
-
-function renderLayers() {
-  const items = state.doc.elements.map((el) =>
-    h('li', {},
-      memberButton(el, el.group ? ' · grupta' : ''),
-      h('button', {
-        type: 'button', class: 'del', 'aria-label': `${TYPE_NAMES[el.type]} ögesini sil`,
-        onclick: () => removeElement(el.id),
-      }, icon('i-close')),
-    ));
-  $('layers').replaceChildren(...items);
-  $('layersEmpty').hidden = items.length > 0;
 }
 
 // ---------- Seçili öge paneli ----------
@@ -1706,9 +1692,10 @@ function syncPropInputs() {
   }
 }
 
-function numField(el, key, label, { min = 0, max = 500, step = 0.5 } = {}) {
+// label: alanın üstünde görünen kısa ad. aria: ekran okuyucular için tam ad (verilmezse label).
+function numField(el, key, label, { min = 0, max = 500, step = 0.5, aria = label } = {}) {
   const input = h('input', {
-    type: 'number', min, max, step, value: el[key], inputMode: 'decimal', 'aria-label': label,
+    type: 'number', min, max, step, value: el[key], inputMode: 'decimal', 'aria-label': aria,
     oninput: () => {
       const v = parseFloat(input.value);
       if (Number.isNaN(v)) return;
@@ -1785,6 +1772,18 @@ function segField(label, names, get, set) {
   return h('div', { class: 'field' }, h('span', {}, label), group);
 }
 
+// Bölmeli seçim, yazı yerine simgelerle. options: { değer: [simge adı, açıklama] }
+function iconSegField(label, options, get, set) {
+  const group = h('div', { class: 'seg icons', role: 'group', 'aria-label': label });
+  const paint = () => group.replaceChildren(...Object.entries(options).map(([value, [name, title]]) =>
+    h('button', {
+      type: 'button', title, 'aria-label': title, 'aria-pressed': String(get() === value),
+      onclick: () => { set(value); paint(); },
+    }, icon(name))));
+  paint();
+  return h('div', { class: 'field' }, h('span', {}, label), group);
+}
+
 function centerElement(el, axis) {
   const box = rendered.boxes.get(el.id);
   if (!box) return;
@@ -1825,7 +1824,9 @@ function renderProps() {
   const el = selected();
   if (!el) {
     root.replaceChildren(h('p', { class: 'hint' },
-      'Düzenlemek için etiketteki bir ögeye dokunun. Sürükleyerek taşıyın; köşelerdeki rozetlerle silin, döndürün, boyutlandırın. Birkaç ögeyi birlikte seçmek için etiketin altındaki çoklu seçim düğmesini açın.'));
+      state.doc.elements.length
+        ? 'Düzenlemek için etiketteki bir ögeye dokunun. Sürükleyerek taşıyın; köşelerdeki rozetlerle silin, döndürün, boyutlandırın. Yeni öge için alttaki "Ekle"ye dokunun.'
+        : 'Etiket boş. Alttaki "Ekle" düğmesiyle yazı, QR kod, barkod, görsel, simge ya da çerçeve ekleyin.'));
     return;
   }
   const rows = [];
@@ -1838,53 +1839,62 @@ function renderProps() {
   const W = state.doc.width;
   const H = state.doc.height;
 
+  // Sayı alanları tek tek satır kaplamaz: nums listesine toplanır ve sığdığı kadar yan yana dizilir.
+  const nums = [];
+
   if (el.type === 'text') {
-    rows.push(
-      h('button', { type: 'button', class: 'calib-open', onclick: () => startEditing(el) },
-        icon('i-edit'), h('span', {}, 'Yazıyı düzenle')),
-      h('p', { class: 'hint' }, 'Yazıyı değiştirmek için etikette ona bir kez daha dokunun; imleç yazının içinde belirir.'),
-      h('div', { class: 'row' },
-        numField(el, 'size', 'Yazı boyu (mm)', { min: 1, max: 60 }),
-        fontField(el)),
-      segField('Hizalama', { left: 'Sola', center: 'Ortaya', right: 'Sağa' }, () => el.align, (v) => { el.align = v; changed(); }),
-      checkField(el, 'bold', 'Kalın yaz'),
-      numField(el, 'w', 'Kutu genişliği (mm)', { min: 4, max: 300 }),
+    const bold = h('button', {
+      type: 'button', class: 'toggle bold', 'aria-pressed': String(!!el.bold), title: 'Kalın yazı',
+      onclick: () => {
+        el.bold = !el.bold;
+        bold.setAttribute('aria-pressed', String(el.bold));
+        changed();
+      },
+    }, 'Kalın');
+    rows.push(h('div', { class: 'type-row' },
+      numField(el, 'size', 'Yazı boyu (mm)', { min: 1, max: 60 }),
+      fontField(el),
+      bold));
+    nums.push(
+      iconSegField('Hizalama', {
+        left: ['i-align-left', 'Sola hizala'], center: ['i-align-center', 'Ortaya hizala'], right: ['i-align-right', 'Sağa hizala'],
+      }, () => el.align, (v) => { el.align = v; changed(); }),
+      numField(el, 'w', 'Genişlik (mm)', { min: 4, max: 300, aria: 'Kutu genişliği (mm)' }),
     );
   } else if (el.type === 'qr') {
-    rows.push(
-      textField(el, 'text', 'İçerik (bağlantı ya da metin)', true),
-      numField(el, 'size', 'Boyut (mm)', { min: 5, max: 100 }),
-    );
+    rows.push(textField(el, 'text', 'İçerik (bağlantı ya da metin)', true));
+    nums.push(numField(el, 'size', 'Boyut (mm)', { min: 5, max: 100 }));
   } else if (el.type === 'barcode') {
     rows.push(
       textField(el, 'text', 'İçerik', false),
       selectField(el, 'format', 'Tür', { CODE128: 'Code 128', EAN13: 'EAN-13', CODE39: 'Code 39', ITF14: 'ITF-14' }),
-      h('div', { class: 'row' },
-        numField(el, 'h', 'Yükseklik (mm)', { min: 3, max: 100 }),
-        numField(el, 'module', 'Çizgi kalınlığı', { min: 1, max: 4, step: 1 })),
       checkField(el, 'showText', 'Altına rakamları yaz'),
+    );
+    nums.push(
+      numField(el, 'h', 'Yükseklik (mm)', { min: 3, max: 100 }),
+      numField(el, 'module', 'Çizgi', { min: 1, max: 4, step: 1, aria: 'Çizgi kalınlığı' }),
     );
   } else if (el.type === 'icon') {
     rows.push(
       h('button', { type: 'button', class: 'font-btn', onclick: () => openIconPicker(el) },
         h('span', {}, el.label || 'Simge'), icon('i-down')),
-      numField(el, 'size', 'Boyut (mm)', { min: 3, max: 100 }),
       segField('İşaret çerçevesi', FRAME_NAMES, () => el.frame || 'none', (v) => { el.frame = v; changed(); }),
-      h('p', { class: 'hint' }, 'Çerçeve, simgeyi yasak, uyarı ya da zorunluluk işaretine çevirir.'),
     );
+    nums.push(numField(el, 'size', 'Boyut (mm)', { min: 3, max: 100 }));
   } else if (el.type === 'border') {
     rows.push(
       h('button', { type: 'button', class: 'font-btn', onclick: () => openIconPicker(el) },
         h('span', {}, borderName(el.style)), icon('i-down')),
-      numField(el, 'thickness', 'Çizgi kalınlığı (mm)', { min: 0.25, max: 4, step: 0.25 }),
-      h('div', { class: 'row' },
-        numField(el, 'w', 'Genişlik (mm)', { min: 3, max: 300 }),
-        numField(el, 'h', 'Yükseklik (mm)', { min: 3, max: 300 })),
       h('button', {
         type: 'button', class: 'calib-open',
         onclick: () => { fitBorder(el); renderProps(); changed(); },
       }, icon('i-fit'), h('span', {}, 'Etikete sığdır')),
       h('p', { class: 'hint' }, 'Çerçeveyi seçmek ya da taşımak için çizgisine dokunun; içi boş sayılır.'),
+    );
+    nums.push(
+      numField(el, 'thickness', 'Çizgi (mm)', { min: 0.25, max: 4, step: 0.25, aria: 'Çizgi kalınlığı (mm)' }),
+      numField(el, 'w', 'Genişlik (mm)', { min: 3, max: 300 }),
+      numField(el, 'h', 'Yükseklik (mm)', { min: 3, max: 300 }),
     );
   } else if (el.type === 'image') {
     const ratio = el.h / el.w;
@@ -1893,7 +1903,6 @@ function renderProps() {
       el.h = Math.round(el.w * ratio * 8) / 8;
     });
     rows.push(
-      wField,
       segField('Siyah-beyaza çevirme', { dither: 'Noktalı (fotoğraf)', sharp: 'Keskin (logo)' },
         () => el.mode, (v) => { el.mode = v; changed(); }),
       (() => {
@@ -1901,9 +1910,16 @@ function renderProps() {
         return h('label', { class: 'field' }, h('span', {}, 'Koyuluk eşiği'), input);
       })(),
     );
+    nums.push(wField);
   }
 
+  nums.push(
+    numField(el, 'x', 'Soldan (mm)', { min: -W, max: W }),
+    numField(el, 'y', 'Üstten (mm)', { min: -H, max: H }),
+    numField(el, 'rot', 'Açı (°)', { min: -360, max: 360, step: 15, aria: 'Döndürme (°)' }),
+  );
   rows.push(
+    h('div', { class: 'fields' }, nums),
     h('div', { class: 'actions' },
       h('button', { type: 'button', onclick: () => centerElement(el, 'x') }, 'Yatayda ortala'),
       h('button', { type: 'button', onclick: () => centerElement(el, 'y') }, 'Dikeyde ortala'),
@@ -1912,10 +1928,6 @@ function renderProps() {
         onclick: () => insertCopies([el], 2),
       }, 'Çoğalt'),
       h('button', { type: 'button', class: 'danger', onclick: () => removeElement(el.id) }, 'Sil')),
-    h('div', { class: 'row' },
-      numField(el, 'x', 'Soldan (mm)', { min: -W, max: W }),
-      numField(el, 'y', 'Üstten (mm)', { min: -H, max: H })),
-    numField(el, 'rot', 'Döndürme (°)', { min: -360, max: 360, step: 15 }),
     confirmable(
       h('button', { type: 'button', class: 'reset' }, icon('i-reset'), h('span', {}, 'Biçimi sıfırla')),
       () => resetElementStyle(el)),
@@ -2459,7 +2471,7 @@ if (!Printer.supported) {
 initSettings();
 syncDesigns();
 syncEditButtons();
-setTab('items');
+setTab('edit');
 new ResizeObserver(() => { layoutStage(); positionSelection(); scheduleDraw(); }).observe($('stage'));
 wide.addEventListener('change', () => setTab(activeTab));
 refreshAll();

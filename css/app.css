@@ -566,3 +566,27 @@ body.editing-text .outlines i { border-style: dashed; }
 .sel-done .ic { background: var(--led); border-color: var(--led); }
 /* Klavye açıkken alt panel gizlenir; etiket ekranın kalanını kaplar. */
 body.typing.editing-text .dock { display: none; }
+
+/* Öge paneli: sıkışık yerleşim */
+/* Yazı boyu, yazı tipi ve kalın düğmesi tek satırda */
+.type-row { display: flex; align-items: flex-end; gap: 8px; }
+.type-row > .field:first-child { flex: 0 0 118px; }
+.type-row > .field { flex: 1; min-width: 0; }
+.type-row .font-btn { padding: 0 6px 0 10px; }
+.toggle { flex: none; min-height: var(--touch); padding: 0 13px; }
+.toggle.bold { font-weight: 700; }
+.toggle[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+/* Sayı alanları sığdığı kadar yan yana */
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(106px, 1fr)); gap: 0 8px; }
+.fields .field > span, .type-row .field > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fields .stepper, .type-row .stepper { grid-template-columns: 38px minmax(0, 1fr) 38px; }
+.fields .stepper input, .type-row .stepper input { padding: 8px 0; font-size: 15px; }
+.seg.icons button { padding: 0; display: grid; place-items: center; min-height: var(--touch); }
+
+/* Ekle menüsü: alt çubuktaki "Ekle" düğmesinden açılır, sayfa değişmez */
+.picker.add-menu { height: auto; }
+.add-menu .add-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+}
+.add-menu .add-grid button { min-height: 72px; font-size: 14px; }

@@ -33,6 +33,9 @@
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M5.5 4h10.5l4 4v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z"/><path d="M8 4v4.5h7V4M8 20v-6h8v6"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-align-left" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></symbol>
+    <symbol id="i-align-center" viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></symbol>
+    <symbol id="i-align-right" viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></symbol>
     <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><rect x="8.5" y="9.5" width="7" height="5" rx="1"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5.5 13a6.5 6.5 0 1 0 1.9-5.6L5 9.5"/><path d="M5 4.5v5h5"/></symbol>
@@ -143,21 +146,7 @@
         </header>
         <div class="sheet-body" id="sheetBody">
 
-          <div class="pane" id="pane-items">
-            <div class="add-grid">
-              <button type="button" data-add="text"><svg class="ic"><use href="#i-text"/></svg>Metin</button>
-              <button type="button" data-add="qr"><svg class="ic"><use href="#i-qr"/></svg>QR kod</button>
-              <button type="button" data-add="barcode"><svg class="ic"><use href="#i-barcode"/></svg>Barkod</button>
-              <button type="button" data-add="image"><svg class="ic"><use href="#i-image"/></svg>Görsel</button>
-              <button type="button" data-add="icon"><svg class="ic"><use href="#i-shapes"/></svg>Simge</button>
-              <button type="button" data-add="border"><svg class="ic"><use href="#i-frame"/></svg>Çerçeve</button>
-            </div>
-            <input type="file" id="fileImage" accept="image/*" hidden>
-            <ul class="layers" id="layers"></ul>
-            <p class="hint" id="layersEmpty" hidden>Etiket boş. Yukarıdan bir öge ekleyin.</p>
-          </div>
-
-          <div class="pane" id="pane-edit" hidden>
+          <div class="pane" id="pane-edit">
             <div id="props"></div>
           </div>
 
@@ -260,7 +249,7 @@
       </section>
 
       <nav class="tabs" id="tabs" role="tablist" aria-label="Bölümler">
-        <button type="button" role="tab" data-tab="items"><svg class="ic"><use href="#i-items"/></svg>Ögeler</button>
+        <button type="button" id="btnAdd" aria-haspopup="dialog"><svg class="ic"><use href="#i-items"/></svg>Ekle</button>
         <button type="button" role="tab" data-tab="edit"><svg class="ic"><use href="#i-edit"/></svg>Düzenle</button>
         <button type="button" role="tab" data-tab="label"><svg class="ic"><use href="#i-label"/></svg>Etiket</button>
         <button type="button" role="tab" data-tab="print"><svg class="ic"><use href="#i-tune"/></svg>Baskı</button>
@@ -268,6 +257,18 @@
       </nav>
     </div>
   </main>
+
+  <input type="file" id="fileImage" accept="image/*" hidden>
+  <dialog class="picker add-menu" id="addDialog" aria-label="Etikete öge ekle">
+    <div class="add-grid">
+      <button type="button" data-add="text"><svg class="ic"><use href="#i-text"/></svg>Metin</button>
+      <button type="button" data-add="qr"><svg class="ic"><use href="#i-qr"/></svg>QR kod</button>
+      <button type="button" data-add="barcode"><svg class="ic"><use href="#i-barcode"/></svg>Barkod</button>
+      <button type="button" data-add="image"><svg class="ic"><use href="#i-image"/></svg>Görsel</button>
+      <button type="button" data-add="icon"><svg class="ic"><use href="#i-shapes"/></svg>Simge</button>
+      <button type="button" data-add="border"><svg class="ic"><use href="#i-frame"/></svg>Çerçeve</button>
+    </div>
+  </dialog>
 
   <dialog class="picker" id="fontDialog" aria-labelledby="fontTitle">
     <header>
