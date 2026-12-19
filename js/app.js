@@ -1329,13 +1329,13 @@ function showFavorites() {
   iconLib.token += 1;
   markCategory('fav');
   showIcons(favs, favs.length
-    ? `${favs.length} favori`
+    ? ''
     : 'Henüz favori yok. Sık kullandığınız simgenin köşesindeki yıldıza dokunun; burada listelenir.');
 }
 
 function showBorders() {
   iconLib.token += 1;
-  showIcons(BORDER_ENTRIES, 'Çerçeve etiketin kenarlarına oturur; sonra boyutu ve çizgi kalınlığı değiştirilebilir.');
+  showIcons(BORDER_ENTRIES, '');
 }
 
 async function showIconCategory(id) {
@@ -1346,7 +1346,7 @@ async function showIconCategory(id) {
   $('iconInfo').textContent = 'Yükleniyor…';
   try {
     const entries = await loadIconCategory(id);
-    if (token === iconLib.token) showIcons(entries, `${entries.length} simge`);
+    if (token === iconLib.token) showIcons(entries, '');
   } catch {
     if (token === iconLib.token) showIcons([], 'Simgeler yüklenemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.');
   }
@@ -1371,9 +1371,10 @@ async function searchIcons(query) {
         hits.push(e);
       }
     }
-    showIcons(hits.slice(0, 240), hits.length
-      ? `"${query.trim()}" için ${hits.length} simge${hits.length > 240 ? ' (ilk 240 gösteriliyor)' : ''}`
-      : `"${query.trim()}" için simge bulunamadı. Başka bir sözcük deneyin ya da kategorilere göz atın.`);
+    // Sayı yazılmaz, yer kazanılır; yalnızca sonuç yoksa ya da liste kırpıldıysa bilgi verilir.
+    showIcons(hits.slice(0, 240), !hits.length
+      ? `"${query.trim()}" için simge bulunamadı. Başka bir sözcük deneyin ya da kategorilere göz atın.`
+      : hits.length > 240 ? `${hits.length} sonucun ilk 240'ı gösteriliyor; aramayı daraltın.` : '');
   } catch {
     if (token === iconLib.token) showIcons([], 'Arama yapılamadı. İnternet bağlantınızı kontrol edin.');
   }
@@ -1389,6 +1390,7 @@ async function openIconPicker(target = null, borders = target?.type === 'border'
   $('iconSearch').value = '';
   // Çerçeve kipinde arama, kategoriler ve "simge + yazı" seçeneği yoktur.
   document.querySelector('#iconDialog .icon-search').hidden = borders;
+  $('iconDialog').classList.toggle('borders', borders);
   $('iconCats').hidden = borders;
   $('iconMode').hidden = borders || !!target; // değiştirirken yalnızca simge değişir
   syncIconMode();
@@ -1468,17 +1470,15 @@ function pickIcon(entry) {
   ]);
 }
 
+// "+ Yazı" düğmesi: açıkken simgeyle birlikte adı da metin kutusu olarak eklenir.
 function syncIconMode() {
-  const mode = state.settings.iconText ? 'text' : 'plain';
-  for (const btn of $('iconMode').children) btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
+  $('iconMode').setAttribute('aria-pressed', String(!!state.settings.iconText));
 }
-for (const btn of $('iconMode').children) {
-  btn.addEventListener('click', () => {
-    state.settings.iconText = btn.dataset.mode === 'text';
-    syncIconMode();
-    store();
-  });
-}
+$('iconMode').addEventListener('click', () => {
+  state.settings.iconText = !state.settings.iconText;
+  syncIconMode();
+  store();
+});
 
 let iconSearchTimer = 0;
 $('iconSearch').addEventListener('input', () => {

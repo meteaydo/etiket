@@ -345,17 +345,17 @@
   </dialog>
 
   <dialog class="picker icons" id="iconDialog" aria-labelledby="iconTitle">
-    <header>
+    <div class="icon-top">
       <h2 id="iconTitle">Simge ekle</h2>
-      <button type="button" id="iconClose">Kapat</button>
-    </header>
-    <div class="icon-search">
-      <svg class="ic"><use href="#i-search"/></svg>
-      <input type="search" id="iconSearch" placeholder="Ara: çekiç, elma, dikkat…" aria-label="Simge ara" enterkeyhint="search" autocomplete="off">
-    </div>
-    <div class="seg icon-mode" id="iconMode" role="group" aria-label="Ekleme biçimi">
-      <button type="button" data-mode="plain" aria-pressed="true">Yalnızca simge</button>
-      <button type="button" data-mode="text" aria-pressed="false">Simge + yazı</button>
+      <div class="icon-search">
+        <svg class="ic"><use href="#i-search"/></svg>
+        <input type="search" id="iconSearch" placeholder="Simge ara" aria-label="Simge ara" enterkeyhint="search" autocomplete="off">
+      </div>
+      <button type="button" class="toggle" id="iconMode" aria-pressed="false"
+              aria-label="Simgenin adını da yazı olarak ekle" title="Simgenin adını da yazı olarak ekle">+ Yazı</button>
+      <button type="button" class="icon-btn" id="iconClose" aria-label="Kapat" title="Kapat">
+        <svg class="ic"><use href="#i-close"/></svg>
+      </button>
     </div>
     <div class="chips" id="iconCats" role="group" aria-label="Kategoriler"></div>
     <p class="hint" id="iconInfo"></p>

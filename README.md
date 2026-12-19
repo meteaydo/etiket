@@ -88,7 +88,7 @@ boyutlandırma tutamacı, birden çok öge seçiliyken sol altta grupla / grubu 
 - **Grup:** gruplanan ögeler tek dokunuşla birlikte seçilir. Gruptaki bir ögeye ikinci kez dokunmak
   yalnızca onu seçer; paneldeki **Gruba dön** grubun tamamına geri götürür.
 
-Simge eklerken **Simge + yazı** seçilirse simgenin altına adı sıradan bir metin kutusu olarak
+Simge eklerken arama kutusunun yanındaki **+ Yazı** düğmesi açıksa simgenin altına adı sıradan bir metin kutusu olarak
 eklenir ve ikisi gruplanır; yazı panelden düzeltilir.
 
 Şeritteki diğer düğmeler geri al, ileri al, kopyala ve yapıştırdır; yapıştırılan kopya asıl ögenin
