@@ -49,6 +49,10 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
    Yazı yazarken klavye açıldığında ekranda yalnızca etiket ve yazdığınız alan kalır.
 5. **Yazdır**'a dokunun.
 
+Seçili ögenin sol üst köşesindeki çöp kutusu rozeti ögeyi siler. Etiketin altındaki şeritte
+geri al, ileri al, kopyala ve yapıştır düğmeleri durur; yapıştırılan kopya asıl ögenin biraz
+sağ altına eklenir. Bilgisayarda Ctrl/⌘ + Z, Shift + Z, C ve V kısayolları da çalışır.
+
 Aktif sekmeye ya da paneldeki oka tekrar dokunmak paneli kapatır ve etiketi büyütür.
 Etiketin altındaki cetvel simgesi milimetre cetvellerini açıp kapatır (varsayılan kapalı).
 Etiketi iki parmakla yakınlaştırabilirsiniz (bilgisayarda izleme dörtgeninde sıkıştırma ya da

@@ -100,10 +100,12 @@ button.danger { color: var(--danger); }
 .led[data-state="busy"] { background: #e39a12; }
 
 .notice {
-  flex: none; margin: 0; padding: 8px 14px;
+  flex: none; display: flex; align-items: flex-start;
   background: #fff3dc; border-bottom: 1px solid #e6c98f;
   color: var(--warn); font-size: 13px;
 }
+.notice p { flex: 1; min-width: 0; margin: 0; padding: 9px 0 9px 14px; }
+.notice .icon-btn { flex: none; width: 40px; min-height: 40px; height: 40px; color: inherit; }
 
 /* ---------- Yerleşim ---------- */
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -160,6 +162,21 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* Parmakla tutmak kolay olsun diye görünmez dokunma alanı */
 .handle::after { content: ""; position: absolute; inset: -14px; }
 
+/* Seçili ögenin sol üst köşesindeki silme düğmesi: 40 px dokunma alanı, içinde 28 px rozet.
+   Yeri (--dx, --dy) seçim kutusuna göre hesaplanır, etiket alanının dışına taşmaz. */
+.sel-delete {
+  position: absolute; left: var(--dx, -30px); top: var(--dy, -30px);
+  width: 40px; height: 40px; min-height: 0; padding: 0;
+  display: grid; place-items: center;
+  border: 0; background: none; color: var(--danger);
+  touch-action: none;
+}
+.sel-delete .ic {
+  width: 28px; height: 28px; padding: 5px; box-sizing: border-box;
+  background: var(--paper); border: 2px solid var(--danger); border-radius: 50%;
+}
+.sel-delete:active .ic { background: var(--danger); color: #fff; }
+
 /* Yazıcı kafasının ulaşamadığı kenar */
 .dead {
   position: absolute; top: 0; bottom: 0; pointer-events: none;
@@ -189,18 +206,21 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 .stage-foot {
   flex: none;
-  display: flex; align-items: center;
+  display: flex; flex-wrap: wrap; align-items: center;
   min-height: 40px;
-  padding: 0 0 0 14px;
   background: var(--paper);
   border-top: 1px solid var(--line);
   font-size: 13px; color: var(--muted);
 }
-.foot-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 6px 0; }
-.stage-foot .icon-btn { min-height: 40px; height: 40px; border-radius: 0; color: var(--muted); }
+#stageInfo { flex: 1; min-width: 0; padding-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foot-tools { flex: none; display: flex; align-items: center; }
+.foot-sep { width: 1px; height: 20px; margin: 0 2px; background: var(--line); }
+.stage-foot .icon-btn { width: 40px; min-height: 40px; height: 40px; border-radius: 0; color: var(--ink); }
 .stage-foot .icon-btn[aria-pressed="true"] { color: var(--led); background: #e8edfc; }
-#status { color: var(--ink); margin-left: auto; }
-#status:empty { display: none; }
+/* Not ve durum iletisi kendi satırlarında: düğmelerle yer kavgası etmez */
+.foot-line { flex: 0 0 100%; box-sizing: border-box; padding: 0 12px 7px; }
+.foot-line:empty { display: none; }
+#status { color: var(--ink); }
 #status[data-kind="error"] { color: var(--danger); font-weight: 600; }
 #status[data-kind="ok"] { color: var(--led-dark); font-weight: 600; }
 

@@ -20,6 +20,10 @@
     <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6L4.5 10.5 9 15"/><path d="M5 10.5h9a4.5 4.5 0 0 1 0 9h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 6l4.5 4.5L15 15"/><path d="M19 10.5h-9a4.5 4.5 0 0 0 0 9h3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5.5A1.5 1.5 0 0 1 4 13.5v-8A1.5 1.5 0 0 1 5.5 4h8A1.5 1.5 0 0 1 15 5.5V6"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 5H7.5A1.5 1.5 0 0 0 6 6.5v12A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5v-12A1.5 1.5 0 0 0 16.5 5H15"/><rect x="9" y="3.5" width="6" height="3.5" rx="1"/><path d="M9.5 12h5M9.5 15.5h5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l.8 11.6A1.5 1.5 0 0 0 8.8 20h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7M10 11v5M14 11v5"/></symbol>
     <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><rect x="8.5" y="9.5" width="7" height="5" rx="1"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5.5 13a6.5 6.5 0 1 0 1.9-5.6L5 9.5"/><path d="M5 4.5v5h5"/></symbol>
@@ -39,13 +43,15 @@
       <span class="led" id="led" data-state="off"></span>
       <span id="connText">Yazıcıya bağlan</span>
     </button>
-    <button type="button" class="icon-btn" id="btnUndo" aria-label="Geri al" title="Geri al">
-      <svg class="ic"><use href="#i-undo"/></svg>
-    </button>
     <button type="button" class="primary print-top" id="btnPrintTop">Yazdır</button>
   </header>
 
-  <p class="notice" id="notice" hidden></p>
+  <div class="notice" id="notice" role="status" hidden>
+    <p id="noticeText"></p>
+    <button type="button" class="icon-btn" id="noticeClose" aria-label="Uyarıyı kapat" title="Kapat">
+      <svg class="ic"><use href="#i-close"/></svg>
+    </button>
+  </div>
 
   <main>
     <section class="stage" id="stage" aria-label="Etiket önizlemesi">
@@ -60,23 +66,42 @@
           <div class="dead dead-right" id="deadRight" hidden></div>
           <div class="overlay" id="overlay" tabindex="0"
                aria-label="Etiket tasarım alanı. Ögeye dokunup sürükleyerek taşıyın.">
-            <div class="sel" id="sel" hidden><span class="handle" id="handle"></span></div>
+            <div class="sel" id="sel" hidden>
+              <button type="button" class="sel-delete" id="btnDelete" aria-label="Ögeyi sil" title="Sil">
+                <svg class="ic"><use href="#i-trash"/></svg>
+              </button>
+              <span class="handle" id="handle"></span>
+            </div>
           </div>
         </div>
       </div>
       <footer class="stage-foot">
-        <div class="foot-text">
-          <span id="stageInfo"></span>
-          <span id="status" role="status" aria-live="polite"></span>
+        <span id="stageInfo"></span>
+        <div class="foot-tools">
+          <button type="button" class="icon-btn" id="btnUndo" aria-label="Geri al" title="Geri al">
+            <svg class="ic"><use href="#i-undo"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnRedo" aria-label="İleri al" title="İleri al">
+            <svg class="ic"><use href="#i-redo"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnCopy" aria-label="Seçili ögeyi kopyala" title="Kopyala">
+            <svg class="ic"><use href="#i-copy"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnPaste" aria-label="Kopyalanan ögeyi yapıştır" title="Yapıştır">
+            <svg class="ic"><use href="#i-paste"/></svg>
+          </button>
+          <span class="foot-sep" aria-hidden="true"></span>
+          <button type="button" class="icon-btn" id="btnFit" hidden
+                  aria-label="Etiketi ekrana sığdır" title="Ekrana sığdır">
+            <svg class="ic"><use href="#i-fit"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnRulers" aria-pressed="false"
+                  aria-label="Cetveli göster" title="Cetvel">
+            <svg class="ic"><use href="#i-ruler"/></svg>
+          </button>
         </div>
-        <button type="button" class="icon-btn" id="btnFit" hidden
-                aria-label="Etiketi ekrana sığdır" title="Ekrana sığdır">
-          <svg class="ic"><use href="#i-fit"/></svg>
-        </button>
-        <button type="button" class="icon-btn" id="btnRulers" aria-pressed="false"
-                aria-label="Cetveli göster" title="Cetvel">
-          <svg class="ic"><use href="#i-ruler"/></svg>
-        </button>
+        <span class="foot-line" id="stageNote"></span>
+        <span class="foot-line" id="status" role="status" aria-live="polite"></span>
       </footer>
     </section>
 
@@ -135,7 +160,7 @@
             <details class="more help" id="connectHelp">
               <summary>Yazıcı listede görünmüyorsa</summary>
               <ol>
-                <li>Sayfayı Chrome ile açın. Brave'de Bluetooth kapalı gelir; Safari ve Firefox desteklemez.</li>
+                <li>Sayfayı Chrome ile açın; Safari ve Firefox Bluetooth'u desteklemez.</li>
                 <li>Yazıcıyı açın; ışığı yanıyor olmalı.</li>
                 <li>Print Master uygulamasını tamamen kapatın. Yazıcı aynı anda tek bir uygulamaya bağlanır.</li>
                 <li>Telefonun Bluetooth'unu açın. Android'in Bluetooth ayarlarından eşleştirmeniz gerekmez.</li>

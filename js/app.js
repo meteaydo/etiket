@@ -111,34 +111,98 @@ const handle = $('handle');
 // Yakınlaştırma ve kaydırma (kaydedilmez; her açılışta etiket ekrana sığar).
 const view = { zoom: 1, panX: 0, panY: 0, padLeft: 12, padTop: 12, availW: 0, availH: 0 };
 
-let saveTimer = 0;
-function persist() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const json = JSON.stringify(state.doc);
-    if (json !== history.at(-1)) {
-      history.push(json);
-      if (history.length > 60) history.shift();
-    }
-    $('btnUndo').disabled = history.length < 2;
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(state));
-    } catch { /* depolama dolu ya da kapalı: tasarım yalnızca bu sekmede kalır */ }
-  }, 300);
+const future = []; // geri alınan adımlar; yeni bir değişiklik yapılınca boşalır
+
+function syncEditButtons() {
+  $('btnUndo').disabled = history.length < 2;
+  $('btnRedo').disabled = !future.length;
+  $('btnCopy').disabled = !selectedId;
+  $('btnPaste').disabled = !clipboard;
 }
 
-function undo() {
-  if (history.length < 2) return;
-  history.pop();
-  state.doc = JSON.parse(history.at(-1));
+function store() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  } catch { /* depolama dolu ya da kapalı: tasarım yalnızca bu sekmede kalır */ }
+}
+
+// Bekleyen değişikliği geçmişe işler ve kaydeder.
+let saveTimer = 0;
+function commit() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  const json = JSON.stringify(state.doc);
+  if (json !== history.at(-1)) {
+    history.push(json);
+    if (history.length > 60) history.shift();
+    future.length = 0;
+  }
+  syncEditButtons();
+  store();
+}
+
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(commit, 300);
+}
+
+function restore(json) {
+  state.doc = JSON.parse(json);
   if (!state.doc.elements.some((e) => e.id === selectedId)) selectedId = null;
   syncDocInputs();
   refreshAll();
-  $('btnUndo').disabled = history.length < 2;
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* yok say */ }
+  syncEditButtons();
+  store();
 }
 
-const selected = () => state.doc.elements.find((e) => e.id === selectedId) || null;
+function undo() {
+  if (saveTimer) commit(); // son değişiklik henüz işlenmediyse önce onu işle
+  if (history.length < 2) return;
+  future.push(history.pop());
+  restore(history.at(-1));
+}
+
+function redo() {
+  if (saveTimer) commit();
+  if (!future.length) return;
+  history.push(future.pop());
+  restore(history.at(-1));
+}
+
+// ---------- Kopyala, yapıştır ----------
+
+let clipboard = null; // kopyalanan ögenin JSON'u (yalnızca bu oturumda)
+let pasteCount = 0;
+
+function copySelected() {
+  const el = selected();
+  if (!el) return;
+  clipboard = JSON.stringify(el);
+  pasteCount = 0;
+  syncEditButtons();
+}
+
+// Kopyayı her seferinde biraz daha kaydırarak ekler; üst üste binip gözden kaçmasın.
+function pasteElement() {
+  if (!clipboard) return;
+  const el = JSON.parse(clipboard);
+  pasteCount += 1;
+  const { width, height } = state.doc;
+  el.id = newId();
+  // Kopya etiketin dışına taşmasın: genişliği ya da boyu bilinen ögeler kenarda durur.
+  const maxX = Math.max(0, width - (el.w || el.size || 3));
+  const maxY = Math.max(0, height - (el.h || el.size || 3));
+  el.x = snap(Math.max(0, Math.min(el.x + 2 * pasteCount, Math.max(el.x, maxX))));
+  el.y = snap(Math.max(0, Math.min(el.y + 2 * pasteCount, Math.max(el.y, maxY))));
+  state.doc.elements.push(el);
+  selectedId = el.id;
+  draw();
+  renderLayers();
+  renderProps();
+  persist();
+}
+
+const selected =() => state.doc.elements.find((e) => e.id === selectedId) || null;
 
 // ---------- Sekmeler ve alt panel ----------
 
@@ -294,17 +358,17 @@ function updateDeadZones() {
   set($('deadRight'), g.cutRight);
 
   const { width, height } = state.doc;
-  let info = `${width} × ${height} mm`;
-  if (g.cutLeft + g.cutRight > 0) {
-    info += `. Yazıcı kafası ${(g.headDots / DPMM).toFixed(0)} mm: taralı kenar basılmaz`;
-  }
-  $('stageInfo').textContent = info;
+  $('stageInfo').textContent = `${width} × ${height} mm`;
+  $('stageNote').textContent = g.cutLeft + g.cutRight > 0
+    ? `Yazıcı kafası ${(g.headDots / DPMM).toFixed(0)} mm: taralı kenar basılmaz`
+    : '';
 }
 
 // ---------- Seçim ve sürükleme ----------
 
 function positionSelection() {
   const box = rendered?.boxes.get(selectedId);
+  $('btnCopy').disabled = !box;
   if (!box) {
     sel.hidden = true;
     return;
@@ -315,6 +379,20 @@ function positionSelection() {
   sel.style.top = `${box.y * k - 4}px`;
   sel.style.width = `${box.w * k + 8}px`;
   sel.style.height = `${box.h * k + 8}px`;
+  placeDeleteButton();
+}
+
+// Silme rozeti seçim kutusunun sol üst köşesinin hemen dışında durur; kutu kenara
+// yakınsa görünür alanın içinde kalacak kadar içeri kayar.
+function placeDeleteButton() {
+  const HALF = 20; // düğmenin yarısı
+  const area = liner.getBoundingClientRect();
+  const r = sel.getBoundingClientRect();
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const cx = clamp(r.left - 10, area.left + HALF - 4, area.right - HALF + 4);
+  const cy = clamp(r.top - 10, area.top + HALF - 4, area.bottom - HALF + 4);
+  sel.style.setProperty('--dx', `${cx - HALF - r.left - 2}px`); // 2: kutu kenarlığı
+  sel.style.setProperty('--dy', `${cy - HALF - r.top - 2}px`);
 }
 
 function select(id) {
@@ -348,6 +426,10 @@ function hitTest(pt, touch) {
 }
 
 let drag = null;
+
+// Silme rozetine basmak sürükleme, seçim bırakma ya da kaydırma başlatmasın.
+$('btnDelete').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('btnDelete').addEventListener('click', () => { if (selectedId) removeElement(selectedId); });
 
 overlay.addEventListener('pointerdown', (e) => {
   if (!rendered || e.button > 0) return;
@@ -541,11 +623,19 @@ overlay.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
-    undo();
-    e.preventDefault();
+  if (!(e.metaKey || e.ctrlKey)) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  const key = e.key.toLowerCase();
+  if (key === 'z' || key === 'y') {
+    if (key === 'y' || e.shiftKey) redo(); else undo();
+  } else if (key === 'c' && selectedId && !String(window.getSelection()).length) {
+    copySelected();
+  } else if (key === 'v' && clipboard) {
+    pasteElement();
+  } else {
+    return;
   }
+  e.preventDefault();
 });
 
 // ---------- Öge ekleme, silme ----------
@@ -1127,12 +1217,16 @@ function resetElementStyle(el) {
 
 // ---------- Yazıcı ----------
 
+let statusTimer = 0;
 function setStatus(text, kind = '') {
   const el = $('status');
+  clearTimeout(statusTimer);
   el.textContent = text;
   el.dataset.kind = kind;
   layoutStage();
   positionSelection();
+  // Başarı iletisi birkaç saniye sonra kalkar; hata, yenisi gelene kadar durur.
+  if (text && kind === 'ok') statusTimer = setTimeout(() => setStatus(''), 4000);
 }
 
 function log(text) {
@@ -1162,11 +1256,30 @@ const isBrave = !!navigator.brave;
 const BRAVE_HELP = 'Brave\'de tarayıcıdan Bluetooth kullanımı kapalı gelir. Sayfayı Chrome ile açın '
   + 'ya da brave://flags sayfasında "Web Bluetooth API"yi etkinleştirip Brave\'i yeniden başlatın.';
 
+// Üstteki uyarı şeridi; × ile kapatılır.
+let noticeKind = '';
+function showNotice(text, kind = 'info') {
+  noticeKind = kind;
+  $('noticeText').textContent = text;
+  $('notice').hidden = false;
+  layoutStage();
+  positionSelection();
+}
+function hideNotice() {
+  noticeKind = '';
+  $('notice').hidden = true;
+  layoutStage();
+  positionSelection();
+}
+$('noticeClose').addEventListener('click', hideNotice);
+
+// Brave'de bağlantı, tarayıcıdaki Bluetooth kapalı olduğu için mi kurulamadı?
+const braveBlocked = (err) => isBrave
+  && (/globally disabled/i.test(err?.message || '') || err?.name === 'BluetoothOffError');
+
 function explain(err) {
-  if (/globally disabled/i.test(err?.message || '')) return isBrave ? BRAVE_HELP : 'Bu tarayıcıda Bluetooth kullanımı kapalı. Chrome ile açın.';
-  if (err?.name === 'BluetoothOffError') {
-    return isBrave ? BRAVE_HELP : 'Bluetooth kapalı. Telefonun Bluetooth\'unu açıp yeniden deneyin.';
-  }
+  if (/globally disabled/i.test(err?.message || '')) return 'Bu tarayıcıda Bluetooth kullanımı kapalı. Chrome ile açın.';
+  if (err?.name === 'BluetoothOffError') return 'Bluetooth kapalı. Telefonun Bluetooth\'unu açıp yeniden deneyin.';
   if (err?.name === 'NotFoundError') {
     return /cancel/i.test(err.message || '')
       ? 'Listeden yazıcı seçilmedi. Yazıcı listede yoksa aşağıdaki adımlara bakın.'
@@ -1176,6 +1289,19 @@ function explain(err) {
   if (err?.name === 'SecurityError') return 'Tarayıcı Bluetooth iznini vermedi. Sayfayı https ya da http://localhost üzerinden açın.';
   if (err?.name === 'NetworkError') return 'Yazıcıya ulaşılamadı. Açık ve yakında olduğundan, başka bir uygulamaya bağlı olmadığından emin olun.';
   return err?.message || String(err);
+}
+
+// Bağlantı ya da baskı hatasını bildirir. Brave uyarısı yalnızca burada, yani
+// kullanıcı bağlanmayı deneyip bağlanamadığında görünür.
+function reportError(err) {
+  log(`hata: ${err?.name || ''} ${err?.message || err}`);
+  if (braveBlocked(err)) {
+    setStatus('Yazıcıya bağlanılamadı', 'error');
+    showNotice(BRAVE_HELP, 'brave');
+    return;
+  }
+  setStatus(explain(err), 'error');
+  if (!printer.connected) showConnectHelp();
 }
 
 // Bağlanılamadığında Baskı sekmesindeki yardım adımlarını açar.
@@ -1191,12 +1317,11 @@ async function connect() {
   setStatus('Listeden yazıcıyı seçin…');
   try {
     await printer.connect();
+    if (noticeKind === 'brave') hideNotice();
     setStatus(`${printer.name} bağlandı`, 'ok');
     $('connectHelp').open = false;
   } catch (err) {
-    log(`hata: ${err?.name || ''} ${err?.message || err}`);
-    setStatus(explain(err), 'error');
-    showConnectHelp();
+    reportError(err);
   } finally {
     busy = false;
     updateConnection();
@@ -1215,6 +1340,7 @@ async function print() {
     if (!printer.connected) {
       setStatus('Listeden yazıcıyı seçin…');
       await printer.connect();
+      if (noticeKind === 'brave') hideNotice();
     }
     // Yazı tipi dosyası henüz inmediyse bekle; yoksa yedek yazı tipiyle basılır.
     await ensureFonts(state.doc);
@@ -1242,9 +1368,7 @@ async function print() {
     setStatus(copies > 1 ? `${copies} etiket yazıcıya gönderildi` : 'Etiket yazıcıya gönderildi', 'ok');
     log('gönderim tamam');
   } catch (err) {
-    log(`hata: ${err?.name || ''} ${err?.message || err}`);
-    setStatus(explain(err), 'error');
-    if (!printer.connected) showConnectHelp();
+    reportError(err);
   } finally {
     busy = false;
     $('progress').hidden = true;
@@ -1265,6 +1389,9 @@ $('btnConnect2').addEventListener('click', () => (printer.connected ? printer.di
 $('btnPrint').addEventListener('click', print);
 $('btnPrintTop').addEventListener('click', print);
 $('btnUndo').addEventListener('click', undo);
+$('btnRedo').addEventListener('click', redo);
+$('btnCopy').addEventListener('click', copySelected);
+$('btnPaste').addEventListener('click', pasteElement);
 $('btnRulers').addEventListener('click', () => {
   state.settings.rulers = !state.settings.rulers;
   layoutStage();
@@ -1275,25 +1402,13 @@ $('btnRulers').addEventListener('click', () => {
 // ---------- Başlangıç ----------
 
 if (!Printer.supported) {
-  const notice = $('notice');
-  notice.hidden = false;
-  notice.textContent = window.isSecureContext
+  showNotice(window.isSecureContext
     ? 'Bu tarayıcı Bluetooth ile yazdıramıyor. Tasarım yapabilirsiniz; yazdırmak için Android ya da bilgisayarda Chrome kullanın.'
-    : 'Bluetooth yalnızca güvenli adreslerde çalışır. Sayfayı https ya da http://localhost üzerinden açın.';
-}
-
-// Brave'de Bluetooth kapalıysa, bağlanmayı denemeden önce haber ver.
-if (Printer.supported && isBrave) {
-  navigator.bluetooth.getAvailability?.().then((ok) => {
-    if (ok) return;
-    $('notice').hidden = false;
-    $('notice').textContent = BRAVE_HELP;
-    layoutStage();
-  }).catch(() => {});
+    : 'Bluetooth yalnızca güvenli adreslerde çalışır. Sayfayı https ya da http://localhost üzerinden açın.');
 }
 
 initSettings();
-$('btnUndo').disabled = true;
+syncEditButtons();
 setTab('items');
 new ResizeObserver(() => { layoutStage(); positionSelection(); scheduleDraw(); }).observe($('stage'));
 wide.addEventListener('change', () => setTab(activeTab));
