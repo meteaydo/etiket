@@ -10,18 +10,23 @@ const TEXT_LEVEL = 150; // metin kenarları biraz kalınlaşsın diye 128'den y�
 // bold: false olanların kalın çizimi yoktur; tarayıcı kalınlığı yapay olarak üretir.
 export const FONT_LIST = [
   { id: 'inter', name: 'Inter', css: '"Inter", sans-serif' },
-  { id: 'roboto-condensed', name: 'Roboto Condensed', css: '"Roboto Condensed", sans-serif' },
+  { id: 'nunito', name: 'Nunito', css: '"Nunito", sans-serif' },
+  { id: 'baloo-2', name: 'Baloo 2', css: '"Baloo 2", sans-serif' },
+  { id: 'dynapuff', name: 'DynaPuff', css: '"DynaPuff", sans-serif' },
+  { id: 'cherry-bomb-one', name: 'Cherry Bomb One', css: '"Cherry Bomb One", sans-serif', bold: false },
+  { id: 'sour-gummy', name: 'Sour Gummy', css: '"Sour Gummy", sans-serif' },
   { id: 'oswald', name: 'Oswald', css: '"Oswald", sans-serif' },
   { id: 'bebas-neue', name: 'Bebas Neue', css: '"Bebas Neue", sans-serif', bold: false },
-  { id: 'nunito', name: 'Nunito', css: '"Nunito", sans-serif' },
   { id: 'roboto-slab', name: 'Roboto Slab', css: '"Roboto Slab", serif' },
   { id: 'playfair-display', name: 'Playfair Display', css: '"Playfair Display", serif' },
   { id: 'caveat', name: 'Caveat', css: '"Caveat", cursive' },
   { id: 'pacifico', name: 'Pacifico', css: '"Pacifico", cursive', bold: false },
-  { id: 'roboto-mono', name: 'Roboto Mono', css: '"Roboto Mono", monospace' },
 ];
-// Eski kayıtlardaki genel adlar yeni yazı tiplerine eşlenir.
-const OLD_NAMES = { sans: 'inter', narrow: 'roboto-condensed', serif: 'roboto-slab', mono: 'roboto-mono' };
+// Eski kayıtlardaki ve kaldırılan yazı tiplerinin adları en yakın olana eşlenir.
+const OLD_NAMES = {
+  sans: 'inter', narrow: 'oswald', serif: 'roboto-slab', mono: 'inter',
+  'roboto-condensed': 'oswald', 'roboto-mono': 'inter',
+};
 const UI_FONT = '"Inter", Arial, sans-serif';
 
 export function fontOf(id) {
