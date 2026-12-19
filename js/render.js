@@ -15,6 +15,9 @@ export const FONT_LIST = [
   { id: 'dynapuff', name: 'DynaPuff', css: '"DynaPuff", sans-serif' },
   { id: 'cherry-bomb-one', name: 'Cherry Bomb One', css: '"Cherry Bomb One", sans-serif', bold: false },
   { id: 'sour-gummy', name: 'Sour Gummy', css: '"Sour Gummy", sans-serif' },
+  // İçi boş, geniş yüzeyli harfler. Çizgileri ince olduğu için küçük boyutta kopabilir.
+  { id: 'rubik-doodle-shadow', name: 'Rubik Doodle Shadow', css: '"Rubik Doodle Shadow", sans-serif', bold: false },
+  { id: 'bungee-shade', name: 'Bungee Shade', css: '"Bungee Shade", sans-serif', bold: false },
   { id: 'oswald', name: 'Oswald', css: '"Oswald", sans-serif' },
   { id: 'bebas-neue', name: 'Bebas Neue', css: '"Bebas Neue", sans-serif', bold: false },
   { id: 'roboto-slab', name: 'Roboto Slab', css: '"Roboto Slab", serif' },

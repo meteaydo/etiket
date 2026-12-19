@@ -10,6 +10,8 @@ Dosyalar Fontsource paketlerinden alınmıştır (yalnızca latin ve latin-ext a
 | dynapuff | OFL-1.1 | 5.3.1 |
 | cherry-bomb-one | OFL-1.1 | 5.3.1 |
 | sour-gummy | OFL-1.1 | 5.3.1 |
+| rubik-doodle-shadow | OFL-1.1 | 5.3.1 |
+| bungee-shade | OFL-1.1 | 5.3.1 |
 | oswald | OFL-1.1 | 5.3.1 |
 | bebas-neue | OFL-1.1 | 5.3.1 |
 | roboto-slab | Apache-2.0 | 5.3.1 |
