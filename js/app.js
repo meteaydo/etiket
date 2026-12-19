@@ -103,10 +103,14 @@ function load() {
         delete saved.settings.align;
         delete saved.settings.offsetMm;
       }
-      return { doc: { ...base.doc, ...saved.doc }, settings: { ...base.settings, ...saved.settings } };
+      return {
+        doc: { ...base.doc, ...saved.doc },
+        settings: { ...base.settings, ...saved.settings },
+        design: saved.design || null, // açık olan kayıtlı tasarım: { id, name }
+      };
     }
   } catch { /* kayıt yoksa ya da bozuksa varsayılanla başla */ }
-  return base;
+  return { ...base, design: null };
 }
 
 const state = load();
@@ -1063,6 +1067,8 @@ function addByType(type) {
     $('fileImage').click();
   } else if (type === 'icon') {
     openIconPicker();
+  } else if (type === 'border') {
+    openIconPicker(null, true);
   }
 }
 
@@ -1121,15 +1127,16 @@ async function loadIconCategory(id) {
   return iconLib.cats.get(id);
 }
 
-// Çerçeveler kütüphane dosyasında değil, uygulamanın içindedir; seçicide simge gibi listelenir.
-const BORDER_ENTRIES = BORDER_STYLES.map((b) => ({ k: `border:${b.id}`, l: b.name, border: b.id, s: fold(`${b.name} cerceve`) }));
+// Çerçeveler kütüphane dosyasında değil, uygulamanın içindedir. Simgelerle aynı pencerede
+// ama ayrı bir kipte (yalnızca çerçeveler) listelenir.
+const BORDER_ENTRIES = BORDER_STYLES.map((b) => ({ k: `border:${b.id}`, l: b.name, border: b.id }));
 
-// Favoriler: yıldızlanan simge ve çerçeveler bu cihazda saklanır ve seçicinin başında listelenir.
+// Favoriler: yıldızlanan simgeler bu cihazda saklanır ve seçicinin başında listelenir.
 const FAV_KEY = 'etiket-yazici.favoriler';
 let favs = [];
 try {
   const saved = JSON.parse(localStorage.getItem(FAV_KEY));
-  if (Array.isArray(saved)) favs = saved.filter((e) => e && e.k && e.l);
+  if (Array.isArray(saved)) favs = saved.filter((e) => e && e.k && e.l && e.d);
 } catch { /* kayıt bozuksa favoriler boş başlar */ }
 
 const isFav = (k) => favs.some((e) => e.k === k);
@@ -1139,8 +1146,8 @@ function toggleFav(entry) {
     favs = favs.filter((e) => e.k !== entry.k);
   } else {
     // Kategori dosyası inmeden de çizilebilsin diye simgenin çizimi de saklanır.
-    const { k, l, n, v, d, f, border } = entry;
-    favs.unshift({ k, l, n, v, d, f, border });
+    const { k, l, n, v, d, f } = entry;
+    favs.unshift({ k, l, n, v, d, f });
   }
   try {
     localStorage.setItem(FAV_KEY, JSON.stringify(favs));
@@ -1151,25 +1158,24 @@ function iconCell(entry) {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const c = h('canvas', { width: 44 * dpr, height: 44 * dpr });
   const ctx = c.getContext('2d');
+  const pick = h('button', { type: 'button', class: 'pick', title: entry.l, onclick: () => pickIcon(entry) }, c, h('span', {}, entry.l));
   if (entry.border) {
-    // Çerçeve örneği: küçük bir etiket oranında.
+    // Çerçeve örneği: küçük bir etiket oranında. Çerçevelerde favori yıldızı yoktur.
     paintBorder(ctx, entry.border, 2 * dpr, 7 * dpr, 40 * dpr, 30 * dpr, 1.6 * dpr);
-  } else {
-    paintIcon(ctx, entry, 0, 0, 44 * dpr, entry.f || 'none');
+    return h('div', { class: 'cell' }, pick);
   }
+  paintIcon(ctx, entry, 0, 0, 44 * dpr, entry.f || 'none');
   const star = h('button', {
     type: 'button', class: 'fav', 'aria-pressed': String(isFav(entry.k)),
     'aria-label': `${entry.l}: favorilere ekle ya da çıkar`, title: 'Favori',
     onclick: () => {
       toggleFav(entry);
       star.setAttribute('aria-pressed', String(isFav(entry.k)));
-      // Favoriler listesindeyken çıkarılan öge listeden de kalkar.
+      // Favoriler listesindeyken çıkarılan simge listeden de kalkar.
       if (iconLib.current === 'fav' && !$('iconSearch').value.trim()) showFavorites();
     },
   }, icon('i-shapes'));
-  return h('div', { class: 'cell' },
-    h('button', { type: 'button', class: 'pick', title: entry.l, onclick: () => pickIcon(entry) }, c, h('span', {}, entry.l)),
-    star);
+  return h('div', { class: 'cell' }, pick, star);
 }
 
 function showIcons(entries, info) {
@@ -1185,22 +1191,18 @@ function showFavorites() {
   iconLib.current = 'fav';
   iconLib.token += 1;
   markCategory('fav');
-  const list = iconLib.target ? favs.filter((e) => !!e.border === (iconLib.target.type === 'border')) : favs;
-  showIcons(list, list.length
-    ? `${list.length} favori`
-    : 'Henüz favori yok. Sık kullandığınız simge ya da çerçevenin köşesindeki yıldıza dokunun; burada listelenir.');
+  showIcons(favs, favs.length
+    ? `${favs.length} favori`
+    : 'Henüz favori yok. Sık kullandığınız simgenin köşesindeki yıldıza dokunun; burada listelenir.');
 }
 
 function showBorders() {
-  iconLib.current = 'border';
   iconLib.token += 1;
-  markCategory('border');
-  showIcons(BORDER_ENTRIES, `${BORDER_ENTRIES.length} çerçeve. Eklenen çerçeve etiketin kenarlarına oturur; sonra boyutu ve çizgi kalınlığı değiştirilebilir.`);
+  showIcons(BORDER_ENTRIES, 'Çerçeve etiketin kenarlarına oturur; sonra boyutu ve çizgi kalınlığı değiştirilebilir.');
 }
 
 async function showIconCategory(id) {
   if (id === 'fav') return showFavorites();
-  if (id === 'border') return showBorders();
   iconLib.current = id;
   const token = ++iconLib.token;
   markCategory(id);
@@ -1225,8 +1227,6 @@ async function searchIcons(query) {
     const words = q.split(/\s+/);
     const seen = new Set();
     const hits = [];
-    // Simge değiştirilirken çerçeveler aramaya katılmaz.
-    if (!iconLib.target) lists.unshift(BORDER_ENTRIES);
     for (const list of lists) {
       for (const e of list) {
         if (seen.has(e.k) || !words.every((w) => e.s.includes(w))) continue;
@@ -1235,40 +1235,41 @@ async function searchIcons(query) {
       }
     }
     showIcons(hits.slice(0, 240), hits.length
-      ? `"${query.trim()}" için ${hits.length} sonuç${hits.length > 240 ? ' (ilk 240 gösteriliyor)' : ''}`
+      ? `"${query.trim()}" için ${hits.length} simge${hits.length > 240 ? ' (ilk 240 gösteriliyor)' : ''}`
       : `"${query.trim()}" için simge bulunamadı. Başka bir sözcük deneyin ya da kategorilere göz atın.`);
   } catch {
     if (token === iconLib.token) showIcons([], 'Arama yapılamadı. İnternet bağlantınızı kontrol edin.');
   }
 }
 
-// target verilirse o simge ya da çerçeve ögesi değiştirilir; verilmezse etikete yenisi eklenir.
-async function openIconPicker(target = null) {
+// Simge ya da çerçeve seçme penceresi. target verilirse o öge değiştirilir, verilmezse
+// etikete yenisi eklenir. borders: pencere yalnızca çerçeveleri gösterir.
+async function openIconPicker(target = null, borders = target?.type === 'border') {
   iconLib.target = target;
-  const forBorder = target?.type === 'border';
-  $('iconTitle').textContent = forBorder ? 'Çerçeveyi değiştir' : target ? 'Simgeyi değiştir' : 'Simge ya da çerçeve ekle';
+  $('iconTitle').textContent = borders
+    ? (target ? 'Çerçeveyi değiştir' : 'Çerçeve ekle')
+    : (target ? 'Simgeyi değiştir' : 'Simge ekle');
   $('iconSearch').value = '';
-  $('iconMode').hidden = !!target; // değiştirirken yalnızca simge değişir
-  // Çerçeve değiştirilirken yalnızca çerçeveler, simge değiştirilirken yalnızca simgeler seçilebilir.
-  document.querySelector('#iconDialog .icon-search').hidden = forBorder;
+  // Çerçeve kipinde arama, kategoriler ve "simge + yazı" seçeneği yoktur.
+  document.querySelector('#iconDialog .icon-search').hidden = borders;
+  $('iconCats').hidden = borders;
+  $('iconMode').hidden = borders || !!target; // değiştirirken yalnızca simge değişir
   syncIconMode();
   $('iconDialog').showModal();
+  if (borders) {
+    showBorders();
+    return;
+  }
   try {
     const index = await loadIconIndex();
     if (!$('iconCats').childElementCount) {
       const chip = (id, name) => h('button', {
         type: 'button', 'data-cat': id, onclick: () => { $('iconSearch').value = ''; showIconCategory(id); },
       }, name);
-      $('iconCats').replaceChildren(chip('fav', '★ Favoriler'), chip('border', 'Çerçeveler'), ...index.map((c) => chip(c.id, c.name)));
+      $('iconCats').replaceChildren(chip('fav', '★ Favoriler'), ...index.map((c) => chip(c.id, c.name)));
     }
-    for (const btn of $('iconCats').children) {
-      const kind = btn.dataset.cat === 'fav' ? 'fav' : btn.dataset.cat === 'border' ? 'border' : 'icon';
-      btn.hidden = !!target && kind !== 'fav' && (kind === 'border') !== forBorder;
-    }
-    if (forBorder) showBorders();
-    else if (target && iconLib.current === 'border') showIconCategory(index[0].id);
     // İlk açılışta favori varsa onlar, yoksa ilk kategori gösterilir.
-    else showIconCategory(iconLib.current || (favs.length ? 'fav' : index[0].id));
+    showIconCategory(iconLib.current || (favs.length ? 'fav' : index[0].id));
   } catch {
     showIcons([], 'Simge kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.');
   }
@@ -1368,6 +1369,165 @@ async function warmIconLibrary() {
     }
   } catch { /* bir sonraki açılışta yeniden denenir */ }
 }
+
+// ---------- Kayıtlı tasarımlar ----------
+// Bitmiş etiket bir adla bu cihazda saklanır ve sonra tek dokunuşla yeniden açılır.
+
+const DESIGN_KEY = 'etiket-yazici.tasarimlar';
+let designs = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(DESIGN_KEY));
+  if (Array.isArray(saved)) designs = saved.filter((d) => d && d.id && d.doc?.elements);
+} catch { /* kayıt bozuksa liste boş başlar */ }
+
+function writeDesigns(list) {
+  try {
+    localStorage.setItem(DESIGN_KEY, JSON.stringify(list));
+    return true;
+  } catch {
+    return false; // depolama dolu
+  }
+}
+
+// Açık olan etiket kayıtlı bir tasarıma bağlıysa o kayıt.
+const linkedDesign = () => designs.find((d) => d.id === state.design?.id) || null;
+
+function defaultDesignName() {
+  const text = state.doc.elements.find((el) => el.type === 'text' && el.text.trim())?.text.trim().replace(/\s+/g, ' ');
+  return (text || `Etiket ${state.doc.width} × ${state.doc.height}`).slice(0, 40);
+}
+
+// Listede göstermek için etiketin küçük bir resmi.
+function designThumb() {
+  draw();
+  const scale = Math.min(1, 160 / canvas.width, 120 / canvas.height);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(canvas.width * scale));
+  c.height = Math.max(1, Math.round(canvas.height * scale));
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(canvas, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+
+function designNote(text) {
+  $('designStatus').hidden = !text;
+  $('designStatus').textContent = text;
+}
+
+function syncDesigns() {
+  const linked = linkedDesign();
+  $('designsLabel').textContent = designs.length ? `Tasarımlarım (${designs.length})` : 'Tasarımlarım';
+  $('designCurrent').textContent = linked
+    ? `Açık tasarım: ${linked.name}`
+    : 'Etiketi bir adla kaydedin; sonra aynı tasarımı yeniden açıp yazdırabilirsiniz.';
+  $('designSave').textContent = linked ? 'Üzerine kaydet' : 'Kaydet';
+  $('designSaveNew').hidden = !linked;
+  $('designEmpty').hidden = designs.length > 0;
+  $('designList').replaceChildren(...designs.map((d) => {
+    const del = h('button', { type: 'button', class: 'del', 'aria-label': `${d.name} tasarımını sil` }, icon('i-trash'));
+    // İki dokunuşla silinir: ilki onay ister, birkaç saniye içinde ikincisi gelmezse vazgeçilir.
+    del.addEventListener('click', () => {
+      if (del.classList.contains('armed')) {
+        deleteDesign(d.id);
+        return;
+      }
+      del.classList.add('armed');
+      del.replaceChildren('Sil?');
+      setTimeout(() => {
+        del.classList.remove('armed');
+        del.replaceChildren(icon('i-trash'));
+      }, 3500);
+    });
+    const count = d.doc.elements.length;
+    return h('li', {},
+      h('button', {
+        type: 'button', class: 'pick', 'aria-pressed': String(d.id === state.design?.id),
+        onclick: () => openDesign(d),
+      },
+      h('img', { src: d.thumb || '', alt: '' }),
+      h('span', {}, h('b', {}, d.name),
+        h('small', {}, `${d.doc.width} × ${d.doc.height} mm · ${count} öge · ${new Date(d.updated).toLocaleDateString('tr-TR')}`))),
+      del);
+  }));
+}
+
+function saveDesign(asNew) {
+  const name = $('designName').value.trim() || defaultDesignName();
+  const linked = asNew ? null : linkedDesign();
+  const entry = {
+    id: linked ? linked.id : newId(),
+    name,
+    doc: structuredClone(state.doc),
+    thumb: designThumb(),
+    updated: Date.now(),
+  };
+  const next = [entry, ...designs.filter((d) => d.id !== entry.id)];
+  if (!writeDesigns(next)) {
+    designNote('Kaydedilemedi: bu cihazda tarayıcıya ayrılan depolama doldu. Eski tasarımlardan birini silip yeniden deneyin.');
+    return;
+  }
+  designs = next;
+  state.design = { id: entry.id, name };
+  store();
+  $('designName').value = name;
+  syncDesigns();
+  designNote(`"${name}" kaydedildi.`);
+}
+
+function openDesign(d) {
+  state.doc = structuredClone(d.doc);
+  for (const el of state.doc.elements) el.rot ??= 0;
+  state.design = { id: d.id, name: d.name };
+  selection = [];
+  enteredGroup = null;
+  Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
+  syncDocInputs();
+  refreshAll();
+  commit(); // açılan tasarım tek adımda geri alınabilir
+  syncDesigns();
+  $('designDialog').close();
+  setStatus(`"${d.name}" açıldı`, 'ok');
+}
+
+function deleteDesign(id) {
+  const next = designs.filter((d) => d.id !== id);
+  if (!writeDesigns(next)) return;
+  designs = next;
+  if (state.design?.id === id) {
+    state.design = null;
+    store();
+  }
+  syncDesigns();
+  designNote('Tasarım silindi. Ekrandaki etiket değişmedi.');
+}
+
+function openDesigns(focusName) {
+  $('designName').value = linkedDesign()?.name || defaultDesignName();
+  designNote('');
+  syncDesigns();
+  $('designDialog').showModal();
+  if (focusName) $('designName').select();
+}
+
+$('btnDesignSave').addEventListener('click', () => openDesigns(true));
+$('btnDesigns').addEventListener('click', () => openDesigns(false));
+$('designClose').addEventListener('click', () => $('designDialog').close());
+$('designDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+$('designSave').addEventListener('click', () => saveDesign(false));
+$('designSaveNew').addEventListener('click', () => saveDesign(true));
+$('designName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveDesign(false); });
+confirmable($('designNew'), () => {
+  state.doc.elements = [];
+  state.design = null;
+  selection = [];
+  enteredGroup = null;
+  refreshAll();
+  commit(); // geri al ile eski etiket geri gelir
+  syncDesigns();
+  $('designDialog').close();
+  setStatus('Boş etiketle başlandı', 'ok');
+});
 
 // ---------- Öge listesi ----------
 
@@ -2168,6 +2328,7 @@ if (!Printer.supported) {
 }
 
 initSettings();
+syncDesigns();
 syncEditButtons();
 setTab('items');
 new ResizeObserver(() => { layoutStage(); positionSelection(); scheduleDraw(); }).observe($('stage'));

@@ -303,11 +303,11 @@ body.typing .sheet { height: 50dvh; }
 body.typing .dock.collapsed .sheet { display: flex; }
 
 /* ---------- Panel içerikleri ---------- */
-.add-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.add-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 .add-grid button {
-  min-height: 68px; padding: 0 2px;
+  min-height: 68px; padding: 0 1px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
-  font-size: 12.5px;
+  font-size: 12px; white-space: nowrap;
 }
 
 .layers { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -538,3 +538,15 @@ body.typing .dock.collapsed .sheet { display: flex; }
 .nudge { display: flex; align-items: center; gap: 8px; }
 .nudge button { flex: 1; min-width: 0; }
 .nudge output { flex: none; min-width: 104px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Kayıtlı tasarımlar */
+.designs-bar { margin-bottom: 4px; }
+.designs-bar button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; padding: 0 6px; }
+.designs-bar button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+h3.section { margin: 22px 0 0; font-size: 15px; }
+.picker .design-list { flex: none; overflow: visible; margin: 10px 0 0; padding: 0; }
+.design-list .pick { flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 12px; padding: 6px 12px 6px 8px; }
+.design-list .pick img { flex: none; width: 64px; height: 48px; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
+.design-list .pick b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.design-list .del { flex: none; font-size: 13px; font-weight: 600; }
+.design-list .del.armed { color: var(--danger); border-color: var(--danger); }

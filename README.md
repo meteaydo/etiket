@@ -97,6 +97,21 @@ Metin ögelerinde on yedi yazı tipi vardır; aralarında etiketlere yakışan t
 örnekleyen bir liste açar; dokunduğunuz yazı tipi etikete hemen uygulanır.
 Geniş ekranda aynı sekmeler sağdaki panelde durur.
 
+### Çerçeveler
+
+**Ögeler › Çerçeve** düğmesi 14 çerçeveyi listeler (düz, yuvarlak köşe, çift çizgi, kesikli, noktalı,
+dikişli, köşe işaretleri, bilet, dantel, zikzak, gölgeli, oval…). Eklenen çerçeve etiketin kenarlarına
+oturur ve diğer ögelerin arkasında kalır; biçimi, genişliği, yüksekliği ve çizgi kalınlığı **Düzenle**
+sekmesinden değişir. Çerçevenin içi boş sayılır: seçmek ya da taşımak için çizgisine dokunun.
+
+### Tasarımı kaydetme
+
+**Etiket › Tasarımı kaydet** ekrandaki etiketi verdiğiniz adla saklar; **Tasarımlarım** kayıtlı
+tasarımları küçük resimleriyle listeler. Bir tasarıma dokunmak onu açar (boyutuyla birlikte), çöp
+kutusuna iki kez dokunmak siler. Açık tasarımı değiştirdikten sonra **Üzerine kaydet** aynı kaydı
+günceller, **Yeni olarak kaydet** ayrı bir kopya oluşturur. Tasarımlar bu cihazdaki tarayıcıda
+saklanır; tarayıcı verileri silinirse onlar da silinir.
+
 ### Simge kütüphanesi
 
 **Ögeler › Simge** düğmesi uygulamaya gömülü kütüphaneyi açar: 16 kategoride yaklaşık 2.400
@@ -114,12 +129,6 @@ uyarı (üçgen), zorunlu (dolu daire) ya da karo işaretine çevirir. "Çocukla
 
 **Favoriler:** her simgenin sağ üst köşesindeki yıldız onu favorilere ekler. Favoriler seçicinin
 başındaki "★ Favoriler" kategorisinde listelenir ve bu cihazda saklanır.
-
-**Çerçeveler:** aynı seçicideki "Çerçeveler" kategorisinde 14 çerçeve vardır (düz, yuvarlak köşe,
-çift çizgi, kesikli, noktalı, dikişli, köşe işaretleri, bilet, dantel, zikzak, gölgeli, oval…).
-Eklenen çerçeve etiketin kenarlarına oturur ve diğer ögelerin arkasında kalır; genişliği, yüksekliği
-ve çizgi kalınlığı **Düzenle** sekmesinden değişir. Çerçevenin içi boş sayılır: seçmek ya da taşımak
-için çizgisine dokunun.
 
 Kütüphane ilk açılışta arka planda indirilir; sonrasında internetsiz de çalışır.
 

@@ -30,6 +30,8 @@
     <symbol id="i-ungroup" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.2"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.2"/><path d="M15 4.5h3.5a1 1 0 0 1 1 1V9M9 19.5H5.5a1 1 0 0 1-1-1V15" stroke-dasharray="2.2 2.6"/></symbol>
     <symbol id="i-calib" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></symbol>
     <symbol id="i-frame" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><rect x="7" y="8.5" width="10" height="7" rx="0.5"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5.5 4h10.5l4 4v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z"/><path d="M8 4v4.5h7V4M8 20v-6h8v6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
     <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><rect x="8.5" y="9.5" width="7" height="5" rx="1"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5.5 13a6.5 6.5 0 1 0 1.9-5.6L5 9.5"/><path d="M5 4.5v5h5"/></symbol>
@@ -142,6 +144,7 @@
               <button type="button" data-add="barcode"><svg class="ic"><use href="#i-barcode"/></svg>Barkod</button>
               <button type="button" data-add="image"><svg class="ic"><use href="#i-image"/></svg>Görsel</button>
               <button type="button" data-add="icon"><svg class="ic"><use href="#i-shapes"/></svg>Simge</button>
+              <button type="button" data-add="border"><svg class="ic"><use href="#i-frame"/></svg>Çerçeve</button>
             </div>
             <input type="file" id="fileImage" accept="image/*" hidden>
             <ul class="layers" id="layers"></ul>
@@ -153,6 +156,11 @@
           </div>
 
           <div class="pane" id="pane-label" hidden>
+            <div class="row designs-bar">
+              <button type="button" id="btnDesignSave"><svg class="ic"><use href="#i-save"/></svg><span>Tasarımı kaydet</span></button>
+              <button type="button" id="btnDesigns"><svg class="ic"><use href="#i-folder"/></svg><span id="designsLabel">Tasarımlarım</span></button>
+            </div>
+            <p class="hint" id="designCurrent"></p>
             <div class="presets" id="presets" role="group" aria-label="Hazır boyutlar"></div>
             <div class="row">
               <div class="field"><span>Genişlik (mm)</span>
@@ -261,6 +269,29 @@
       <button type="button" class="primary" id="fontDone">Tamam</button>
     </header>
     <ul id="fontList"></ul>
+  </dialog>
+
+  <dialog class="picker calib" id="designDialog" aria-labelledby="designTitle">
+    <header>
+      <h2 id="designTitle">Tasarımlar</h2>
+      <button type="button" id="designClose">Kapat</button>
+    </header>
+    <div class="calib-body">
+      <label class="field"><span>Bu tasarımın adı</span>
+        <input type="text" id="designName" maxlength="40" placeholder="ör. Baharat kavanozu" autocomplete="off" enterkeyhint="done"></label>
+      <div class="actions">
+        <button type="button" class="primary" id="designSave">Kaydet</button>
+        <button type="button" id="designSaveNew" hidden>Yeni olarak kaydet</button>
+      </div>
+      <p class="hint note" id="designStatus" hidden></p>
+
+      <h3 class="section">Kayıtlı tasarımlar</h3>
+      <p class="hint" id="designEmpty">Henüz kayıtlı tasarım yok. Etiketi hazırlayıp yukarıdan bir adla kaydedin;
+        sonra buradan tek dokunuşla açabilirsiniz.</p>
+      <ul class="layers design-list" id="designList"></ul>
+      <button type="button" class="reset" id="designNew">
+        <svg class="ic"><use href="#i-reset"/></svg><span>Yeni boş etiketle başla</span></button>
+    </div>
   </dialog>
 
   <dialog class="picker calib" id="calibDialog" aria-labelledby="calibTitle">
