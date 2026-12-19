@@ -3,13 +3,12 @@
 import { Printer } from './printer.js';
 import { buildJob } from './protocol.js';
 import { packRows, leftMargin, countBlack } from './raster.js';
-import { renderLabel, renderPreview, DPMM, FONTS } from './render.js';
+import { renderLabel, renderPreview, ensureFonts, DPMM, FONT_LIST, fontOf } from './render.js';
 
 const STORE_KEY = 'etiket-yazici.v1';
 const PRESETS = [[40, 30], [50, 30], [50, 80], [30, 20], [40, 20], [50, 50]];
 const TYPE_NAMES = { text: 'Metin', qr: 'QR kod', barcode: 'Barkod', image: 'Görsel' };
 const TYPE_ICONS = { text: 'i-text', qr: 'i-qr', barcode: 'i-barcode', image: 'i-image' };
-const FONT_NAMES = { sans: 'Düz', narrow: 'Dar', serif: 'Tırnaklı', mono: 'Eş aralıklı' };
 const TAB_TITLES = { items: 'Ögeler', edit: 'Düzenle', label: 'Etiket', print: 'Baskı' };
 const MEDIA_NAMES = { gap: 'Aralıklı', continuous: 'Sürekli rulo', mark: 'Siyah işaretli' };
 
@@ -70,8 +69,8 @@ function defaults() {
       height: 30,
       media: 'gap',
       elements: [
-        { id: newId(), type: 'text', x: 3, y: 5, w: 34, size: 7, bold: true, align: 'center', font: 'sans', text: 'Merhaba' },
-        { id: newId(), type: 'text', x: 3, y: 16, w: 34, size: 3, bold: false, align: 'center', font: 'sans', text: 'Bu yazıya dokunup düzenleyin' },
+        { id: newId(), type: 'text', x: 3, y: 5, w: 34, size: 7, bold: true, align: 'center', font: 'inter', text: 'Merhaba' },
+        { id: newId(), type: 'text', x: 3, y: 16, w: 34, size: 3, bold: false, align: 'center', font: 'inter', text: 'Bu yazıya dokunup düzenleyin' },
       ],
     },
     settings: {
@@ -107,6 +106,9 @@ const canvas = $('label');
 const overlay = $('overlay');
 const sel = $('sel');
 const handle = $('handle');
+
+// Yakınlaştırma ve kaydırma (kaydedilmez; her açılışta etiket ekrana sığar).
+const view = { zoom: 1, panX: 0, panY: 0, padLeft: 12, padTop: 12, availW: 0, availH: 0 };
 
 let saveTimer = 0;
 function persist() {
@@ -235,7 +237,18 @@ function layoutStage() {
   const foot = stage.querySelector('.stage-foot').offsetHeight;
   const availW = stage.clientWidth - padLeft - margin;
   const availH = stage.clientHeight - foot - padTop - margin;
-  const mm = Math.max(2, Math.min(14, availW / width, availH / height));
+  const fit = Math.max(2, Math.min(14, availW / width, availH / height));
+  Object.assign(view, { padLeft, padTop, availW, availH });
+  if (view.zoom <= 1) Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
+  const mm = fit * view.zoom;
+  // Yakınlaştırılmış etiket ekrandan tamamen kaçmasın.
+  const maxX = Math.max(0, (width * mm - availW) / 2) + (view.zoom > 1 ? 24 : 0);
+  const maxY = Math.max(0, (height * mm - availH) / 2) + (view.zoom > 1 ? 24 : 0);
+  view.panX = Math.min(maxX, Math.max(-maxX, view.panX));
+  view.panY = Math.min(maxY, Math.max(-maxY, view.panY));
+  liner.style.setProperty('--pan-x', `${view.panX}px`);
+  liner.style.setProperty('--pan-y', `${view.panY}px`);
+  $('btnFit').hidden = view.zoom <= 1;
   liner.classList.toggle('continuous', media === 'continuous');
   liner.classList.toggle('rulers', rulers);
   liner.style.setProperty('--mm', `${mm}px`);
@@ -348,7 +361,9 @@ overlay.addEventListener('pointerdown', (e) => {
     const onCurrent = box && pt.x >= box.x - pad && pt.x <= box.x + box.w + pad
       && pt.y >= box.y - pad && pt.y <= box.y + box.h + pad;
     const el = onCurrent ? current : hitTest(pt, e.pointerType === 'touch');
-    select(el ? el.id : null);
+    // Yakınlaştırılmışken boş yere basmak kaydırma başlatır; seçim ancak parmak
+    // kaymadan kalkarsa (dokunma) bırakılır.
+    if (el || view.zoom <= 1) select(el ? el.id : null);
     if (!el) return;
     drag = { mode: 'move', el, start: pt, orig: { x: el.x, y: el.y } };
   }
@@ -358,7 +373,7 @@ overlay.addEventListener('pointerdown', (e) => {
 });
 
 overlay.addEventListener('pointermove', (e) => {
-  if (!drag) return;
+  if (!drag || pinch) return;
   const pt = pointerDots(e);
   const dx = (pt.x - drag.start.x) / DPMM;
   const dy = (pt.y - drag.start.y) / DPMM;
@@ -392,6 +407,118 @@ const endDrag = () => {
 };
 overlay.addEventListener('pointerup', endDrag);
 overlay.addEventListener('pointercancel', endDrag);
+
+// ---------- İki parmakla yakınlaştırma, kaydırma ----------
+
+const liner = $('liner');
+const fingers = new Map();
+let pinch = null;
+let panDrag = null;
+
+function stageCenter() {
+  const r = liner.getBoundingClientRect();
+  return { x: r.left + view.padLeft + view.availW / 2, y: r.top + view.padTop + view.availH / 2 };
+}
+
+// "from" anındaki parmak noktasının altındaki yer, yeni ölçekte "point" altında kalır.
+function zoomAt(point, zoom, from = { zoom: view.zoom, panX: view.panX, panY: view.panY, point }) {
+  const c = stageCenter();
+  const z = Math.min(6, Math.max(1, zoom));
+  const ratio = z / from.zoom;
+  view.panX = point.x - c.x - (from.point.x - c.x - from.panX) * ratio;
+  view.panY = point.y - c.y - (from.point.y - c.y - from.panY) * ratio;
+  view.zoom = z;
+  layoutStage();
+  positionSelection();
+}
+
+function resetView() {
+  Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
+  layoutStage();
+  scheduleDraw();
+}
+
+function cancelDrag() {
+  if (!drag) return;
+  Object.assign(drag.el, drag.orig);
+  drag = null;
+  syncPropInputs();
+}
+
+const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
+
+// Yakalama aşamasında dinlenir: ikinci parmak inince öge sürükleme başlamadan araya girer.
+liner.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size < 2) return;
+  e.stopPropagation();
+  e.preventDefault();
+  if (fingers.size > 2 || pinch) return;
+  cancelDrag(); // ilk parmak bir ögeyi oynattıysa geri al
+  panDrag = null;
+  const [a, b] = [...fingers.values()];
+  pinch = { dist: distance(a, b), zoom: view.zoom, panX: view.panX, panY: view.panY, point: midpoint(a, b) };
+  scheduleDraw();
+}, true);
+
+// Yakınlaştırılmışken boş yere basıp sürüklemek etiketi kaydırır.
+liner.addEventListener('pointerdown', (e) => {
+  if (drag || pinch || view.zoom <= 1 || e.button > 0) return;
+  panDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, panX: view.panX, panY: view.panY, moved: false };
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && fingers.size >= 2) {
+    const [a, b] = [...fingers.values()];
+    zoomAt(midpoint(a, b), (pinch.zoom * distance(a, b)) / pinch.dist, pinch);
+  } else if (panDrag && e.pointerId === panDrag.id) {
+    const dx = e.clientX - panDrag.x;
+    const dy = e.clientY - panDrag.y;
+    if (!panDrag.moved && Math.hypot(dx, dy) < 6) return;
+    panDrag.moved = true;
+    view.panX = panDrag.panX + dx;
+    view.panY = panDrag.panY + dy;
+    layoutStage();
+    positionSelection();
+  }
+});
+
+function liftFinger(e) {
+  fingers.delete(e.pointerId);
+  if (pinch && fingers.size < 2) {
+    pinch = null;
+    if (view.zoom < 1.06) Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
+    layoutStage();
+    scheduleDraw(); // önizlemeyi yeni ölçekte keskin çiz
+  }
+  if (panDrag && e.pointerId === panDrag.id) {
+    if (!panDrag.moved && e.type === 'pointerup') select(null);
+    panDrag = null;
+  }
+}
+window.addEventListener('pointerup', liftFinger);
+window.addEventListener('pointercancel', liftFinger);
+
+// Bilgisayar: izleme dörtgeninde iki parmakla sıkıştırma ya da Ctrl/⌘ + tekerlek.
+liner.addEventListener('wheel', (e) => {
+  if (e.ctrlKey || e.metaKey) {
+    zoomAt({ x: e.clientX, y: e.clientY }, view.zoom * Math.exp(-e.deltaY * 0.01));
+    scheduleDraw();
+  } else if (view.zoom > 1) {
+    view.panX -= e.deltaX;
+    view.panY -= e.deltaY;
+    layoutStage();
+    positionSelection();
+  } else {
+    return;
+  }
+  e.preventDefault();
+}, { passive: false });
+
+$('btnFit').addEventListener('click', resetView);
 
 overlay.addEventListener('keydown', (e) => {
   const el = selected();
@@ -450,7 +577,7 @@ function addByType(type) {
   const n = state.doc.elements.length;
   const y = Math.min(height - 6, 3 + (n % 4) * 4);
   if (type === 'text') {
-    addElement({ type, x: 3, y, w: Math.max(8, width - 6), size: 4, bold: false, align: 'left', font: 'sans', text: 'Yeni metin' });
+    addElement({ type, x: 3, y, w: Math.max(8, width - 6), size: 4, bold: false, align: 'left', font: 'inter', text: 'Yeni metin' });
   } else if (type === 'qr') {
     const size = Math.min(20, height - 6, width - 6);
     addElement({ type, x: snap((width - size) / 2), y: snap((height - size) / 2), size, text: 'https://example.com' });
@@ -564,6 +691,39 @@ function textField(el, key, label, multiline) {
   return h('label', { class: 'field' }, h('span', {}, label), input);
 }
 
+function fontField(el) {
+  const f = fontOf(el.font);
+  return h('div', { class: 'field' }, h('span', {}, 'Yazı tipi'),
+    h('button', {
+      type: 'button', class: 'font-btn', 'aria-haspopup': 'dialog', 'aria-label': `Yazı tipi: ${f.name}`,
+      onclick: () => openFontPicker(el),
+    }, h('span', { style: `font-family:${f.css}` }, f.name), icon('i-down')));
+}
+
+// Yazı tipleri, kullanıcının kendi metniyle örneklenir. Seçim etikete hemen uygulanır;
+// pencere açık kaldığı için birkaçını art arda denemek kolaydır.
+function openFontPicker(el) {
+  const dialog = $('fontDialog');
+  const sample = (el.text || '').split('\n')[0].trim().slice(0, 28) || 'Örnek yazı 123';
+  const rows = FONT_LIST.map((f) => h('li', {},
+    h('button', {
+      type: 'button', 'data-font': f.id, 'aria-pressed': String(fontOf(el.font).id === f.id),
+      onclick: () => {
+        el.font = f.id;
+        rows.forEach((li) => li.firstChild.setAttribute('aria-pressed', String(li.firstChild.dataset.font === f.id)));
+        changed();
+        renderProps();
+      },
+    },
+    h('span', { class: 'sample', style: `font-family:${f.css};font-weight:${el.bold ? 700 : 400}` }, sample),
+    h('small', {}, f.name))));
+  $('fontList').replaceChildren(...rows);
+  dialog.showModal();
+  rows.find((li) => li.firstChild.getAttribute('aria-pressed') === 'true')?.scrollIntoView({ block: 'center' });
+}
+$('fontDone').addEventListener('click', () => $('fontDialog').close());
+$('fontDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
 function segField(label, names, get, set) {
   const group = h('div', { class: 'seg', role: 'group', 'aria-label': label });
   const paint = () => group.replaceChildren(...Object.entries(names).map(([value, text]) =>
@@ -603,7 +763,7 @@ function renderProps() {
       textField(el, 'text', 'Metin', true),
       h('div', { class: 'row' },
         numField(el, 'size', 'Yazı boyu (mm)', { min: 1, max: 60 }),
-        selectField(el, 'font', 'Yazı tipi', Object.fromEntries(Object.keys(FONTS).map((k) => [k, FONT_NAMES[k]])))),
+        fontField(el)),
       segField('Hizalama', { left: 'Sola', center: 'Ortaya', right: 'Sağa' }, () => el.align, (v) => { el.align = v; changed(); }),
       checkField(el, 'bold', 'Kalın yaz'),
       numField(el, 'w', 'Kutu genişliği (mm)', { min: 4, max: 300 }),
@@ -658,6 +818,7 @@ function renderProps() {
 // ---------- Etiket ve baskı ayarları ----------
 
 function setDocSize(w, hh) {
+  Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
   state.doc.width = w;
   state.doc.height = hh;
   syncDocInputs();
@@ -802,6 +963,9 @@ async function print() {
       setStatus('Listeden yazıcıyı seçin…');
       await printer.connect();
     }
+    // Yazı tipi dosyası henüz inmediyse bekle; yoksa yedek yazı tipiyle basılır.
+    await ensureFonts(state.doc);
+    draw();
     const s = state.settings;
     const g = printGeometry();
     const packed = packRows(rendered.mono, rendered.width, rendered.height, g.headDots, g.left);

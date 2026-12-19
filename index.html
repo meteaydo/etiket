@@ -9,6 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -20,6 +21,7 @@
     <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6L4.5 10.5 9 15"/><path d="M5 10.5h9a4.5 4.5 0 0 1 0 9h-3"/></symbol>
     <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><rect x="8.5" y="9.5" width="7" height="5" rx="1"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
     <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol>
@@ -64,6 +66,10 @@
           <span id="stageInfo"></span>
           <span id="status" role="status" aria-live="polite"></span>
         </div>
+        <button type="button" class="icon-btn" id="btnFit" hidden
+                aria-label="Etiketi ekrana sığdır" title="Ekrana sığdır">
+          <svg class="ic"><use href="#i-fit"/></svg>
+        </button>
         <button type="button" class="icon-btn" id="btnRulers" aria-pressed="false"
                 aria-label="Cetveli göster" title="Cetvel">
           <svg class="ic"><use href="#i-ruler"/></svg>
@@ -171,6 +177,14 @@
       </nav>
     </div>
   </main>
+
+  <dialog class="picker" id="fontDialog" aria-labelledby="fontTitle">
+    <header>
+      <h2 id="fontTitle">Yazı tipi</h2>
+      <button type="button" class="primary" id="fontDone">Tamam</button>
+    </header>
+    <ul id="fontList"></ul>
+  </dialog>
 
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/JsBarcode.all.min.js"></script>

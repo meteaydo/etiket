@@ -49,6 +49,12 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
 
 Aktif sekmeye ya da paneldeki oka tekrar dokunmak paneli kapatır ve etiketi büyütür.
 Etiketin altındaki cetvel simgesi milimetre cetvellerini açıp kapatır (varsayılan kapalı).
+Etiketi iki parmakla yakınlaştırabilirsiniz (bilgisayarda izleme dörtgeninde sıkıştırma ya da
+Ctrl/⌘ + tekerlek). Yakınken boş yerden sürüklemek etiketi kaydırır; cetvelin yanında beliren
+simge etiketi yeniden ekrana sığdırır.
+
+Metin ögelerinde on yazı tipi vardır. **Yazı tipi** düğmesi, her birini kendi metninizle
+örnekleyen bir liste açar; dokunduğunuz yazı tipi etikete hemen uygulanır.
 Geniş ekranda aynı sekmeler sağdaki panelde durur.
 
 Yazıcı 203 dpi (8 nokta/mm) basar ve her nokta ya siyah ya beyazdır. **Etiket** sekmesindeki
@@ -105,6 +111,7 @@ js/protocol.js    yazıcı komutlarını üretir
 js/printer.js     Web Bluetooth bağlantısı ve paketli gönderim
 sw.js             çevrimdışı çalışma (service worker)
 manifest.webmanifest, icons/   kurulabilir uygulama bilgileri ve simgeler
+css/fonts.css, fonts/   etiket yazı tipleri (açık lisanslı; fonts/LISANSLAR.md)
 vendor/           qrcode-generator 2.0.4 ve JsBarcode 3.12.3 (ikisi de MIT)
 tests/            Node ile çalışan mantık testleri
 ```

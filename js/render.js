@@ -6,12 +6,49 @@ import { toGray, threshold, ditherFloydSteinberg } from './raster.js';
 export const DPMM = 8; // 203 dpi yaklaşık 8 nokta/mm
 const TEXT_LEVEL = 150; // metin kenarları biraz kalınlaşsın diye 128'den yüksek
 
-export const FONTS = {
-  sans: '"Helvetica Neue", Arial, sans-serif',
-  narrow: '"Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", sans-serif',
-  serif: 'Georgia, "Times New Roman", serif',
-  mono: 'Menlo, Consolas, "Courier New", monospace',
-};
+// Etiket yazı tipleri (dosyalar fonts/ klasöründe, tanımlar css/fonts.css içinde).
+// bold: false olanların kalın çizimi yoktur; tarayıcı kalınlığı yapay olarak üretir.
+export const FONT_LIST = [
+  { id: 'inter', name: 'Inter', css: '"Inter", sans-serif' },
+  { id: 'roboto-condensed', name: 'Roboto Condensed', css: '"Roboto Condensed", sans-serif' },
+  { id: 'oswald', name: 'Oswald', css: '"Oswald", sans-serif' },
+  { id: 'bebas-neue', name: 'Bebas Neue', css: '"Bebas Neue", sans-serif', bold: false },
+  { id: 'nunito', name: 'Nunito', css: '"Nunito", sans-serif' },
+  { id: 'roboto-slab', name: 'Roboto Slab', css: '"Roboto Slab", serif' },
+  { id: 'playfair-display', name: 'Playfair Display', css: '"Playfair Display", serif' },
+  { id: 'caveat', name: 'Caveat', css: '"Caveat", cursive' },
+  { id: 'pacifico', name: 'Pacifico', css: '"Pacifico", cursive', bold: false },
+  { id: 'roboto-mono', name: 'Roboto Mono', css: '"Roboto Mono", monospace' },
+];
+// Eski kayıtlardaki genel adlar yeni yazı tiplerine eşlenir.
+const OLD_NAMES = { sans: 'inter', narrow: 'roboto-condensed', serif: 'roboto-slab', mono: 'roboto-mono' };
+const UI_FONT = '"Inter", Arial, sans-serif';
+
+export function fontOf(id) {
+  const key = OLD_NAMES[id] || id;
+  return FONT_LIST.find((f) => f.id === key) || FONT_LIST[0];
+}
+
+const fontSpec = (el, size) => `${el.bold ? 700 : 400} ${size}px ${fontOf(el.font).css}`;
+
+// Web yazı tipleri ilk kullanımda indirilir. Hazır değilse indirmeyi başlatır;
+// bitince yeniden çizim istenir. Aynı istek bir kez yapılır (çevrimdışıyken döngüye girmesin).
+const fontRequests = new Set();
+function requestFont(spec, text, onReady) {
+  if (!document.fonts || document.fonts.check(spec, text)) return;
+  const key = `${spec.replace(/[0-9.]+px/, '')}|${/[^\u0000-\u00ff]/.test(text)}`;
+  if (fontRequests.has(key)) return;
+  fontRequests.add(key);
+  document.fonts.load(spec, text).then(() => onReady?.(), () => {});
+}
+
+// Yazdırmadan önce etiketteki bütün yazı tiplerinin yüklendiğinden emin olur.
+export function ensureFonts(doc) {
+  if (!document.fonts) return Promise.resolve();
+  return Promise.all(doc.elements
+    .filter((el) => el.type === 'text')
+    .map((el) => document.fonts.load(fontSpec(el, 32), el.text || 'a').catch(() => {})));
+}
 
 const dots = (mm) => Math.round(mm * DPMM);
 
@@ -47,12 +84,14 @@ function wrapLines(ctx, text, maxWidth) {
   return lines;
 }
 
-function drawText(ctx, el) {
+function drawText(ctx, el, onReady) {
   const size = Math.max(6, dots(el.size));
   const x = dots(el.x);
   const y = dots(el.y);
   const w = Math.max(8, dots(el.w));
-  ctx.font = `${el.bold ? 700 : 400} ${size}px ${FONTS[el.font] || FONTS.sans}`;
+  const spec = fontSpec(el, size);
+  ctx.font = spec;
+  requestFont(spec, el.text, onReady);
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#000';
   const lineHeight = Math.round(size * 1.2);
@@ -72,7 +111,7 @@ function drawPlaceholder(ctx, box, label) {
   ctx.setLineDash([6, 6]);
   ctx.strokeRect(box.x + 1, box.y + 1, box.w - 2, box.h - 2);
   ctx.setLineDash([]);
-  ctx.font = `400 ${Math.min(22, Math.max(12, box.h / 3))}px ${FONTS.sans}`;
+  ctx.font = `400 ${Math.min(22, Math.max(12, box.h / 3))}px ${UI_FONT}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#000';
@@ -177,7 +216,7 @@ function paint(ctx, doc, onAssetReady, smooth) {
   for (const el of doc.elements) {
     ctx.save();
     let box;
-    if (el.type === 'text') box = drawText(ctx, el);
+    if (el.type === 'text') box = drawText(ctx, el, onAssetReady);
     else if (el.type === 'qr') box = drawQr(ctx, el);
     else if (el.type === 'barcode') box = drawBarcode(ctx, el);
     else if (el.type === 'image') box = drawImageEl(ctx, el, onAssetReady, smooth);
@@ -218,7 +257,8 @@ export function renderLabel(canvas, doc, onAssetReady) {
 export function renderPreview(canvas, doc, cssWidth, pixelRatio = 1) {
   const baseW = dots(doc.width);
   const baseH = dots(doc.height);
-  const k = Math.max(1, Math.min(6, (cssWidth * pixelRatio) / baseW));
+  // Yakınlaştırınca tuval büyür; bellek ve hız için toplam piksel sınırlanır.
+  const k = Math.max(1, Math.min(6, (cssWidth * pixelRatio) / baseW, Math.sqrt(4e6 / (baseW * baseH))));
   const width = Math.round(baseW * k);
   const height = Math.round(baseH * k);
   if (canvas.width !== width) canvas.width = width;

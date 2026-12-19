@@ -20,6 +20,7 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
 
 html { height: 100%; }
 
@@ -121,9 +122,11 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   display: flex; align-items: center; justify-content: center;
   padding: var(--pad-top, 12px) 12px 12px var(--pad-left, 12px);
   overflow: hidden;
+  touch-action: none; /* iki parmakla yakınlaştırmayı sayfa değil uygulama yönetir */
 }
 .labelwrap {
   position: relative; flex: none;
+  transform: translate(var(--pan-x, 0px), var(--pan-y, 0px));
   width: var(--label-w); height: var(--label-h);
   border-radius: var(--radius);
   box-shadow: 0 0 0 1px var(--liner-edge);
@@ -304,6 +307,43 @@ body.typing .dock.collapsed .sheet { display: flex; }
 .seg button:last-child { border-radius: 0 10px 10px 0; }
 .seg button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; position: relative; }
 
+/* Yazı tipi düğmesi: adını kendi yazı tipiyle gösterir */
+.font-btn {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 0 10px 0 12px; font-size: 17px; text-align: left;
+}
+.font-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.font-btn .ic { width: 18px; height: 18px; color: var(--muted); }
+
+/* Yazı tipi seçici: alttan açılır, etiket üstte görünür kalır */
+.picker {
+  position: fixed; inset: auto 0 0 0; margin: 0;
+  width: 100%; max-width: none; height: min(58dvh, 480px); max-height: none;
+  padding: 0; border: 0; border-top: 2px solid var(--ink);
+  background: var(--panel); color: var(--ink);
+  flex-direction: column;
+}
+.picker[open] { display: flex; }
+.picker::backdrop { background: transparent; }
+.picker header {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--line);
+}
+.picker header button { min-height: 40px; }
+.picker ul {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  list-style: none; margin: 0; padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start;
+}
+.picker li button {
+  width: 100%; min-height: 66px; padding: 6px 14px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+  text-align: left;
+}
+.picker .sample { max-width: 100%; padding-right: 10px; /* el yazısı harflerinin taşan ucu kesilmesin */ font-size: 25px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker small { color: var(--muted); font-size: 12px; font-family: var(--body); }
+.picker li button[aria-pressed="true"] { border-color: var(--led); box-shadow: inset 4px 0 0 var(--led); }
+
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 
 /* Hazır boyutlar: her biri gerçek oranında küçük bir etiket */
@@ -361,6 +401,7 @@ body.typing .dock.collapsed .sheet { display: flex; }
   .sheet-body { padding: 4px 20px 24px; }
   .presets { margin: 0 -20px; padding-left: 20px; padding-right: 20px; flex-wrap: wrap; }
 
+  .picker { inset: auto 0 0 auto; width: 390px; height: min(72vh, 640px); border-left: 1px solid var(--line); }
   .tabs { order: -1; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 0; border-bottom: 1px solid var(--line); }
   .tabs button { min-height: 52px; flex-direction: row; gap: 8px; font-size: 14px; }
   .tabs button[aria-selected="true"]::before { top: auto; bottom: -1px; left: 12%; right: 12%; height: 3px; border-radius: 3px 3px 0 0; }

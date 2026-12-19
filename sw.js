@@ -1,10 +1,13 @@
 // Çevrimdışı çalışma: önce ağı dener (güncel sürüm gelsin), ağ yoksa önbellekten verir.
-const CACHE = 'etiket-yazici-v4';
+const CACHE = 'etiket-yazici-v5';
 const FILES = [
-  './', 'index.html', 'manifest.webmanifest', 'css/app.css',
+  './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/fonts.css',
   'js/app.js', 'js/printer.js', 'js/protocol.js', 'js/raster.js', 'js/render.js',
   'vendor/qrcode.js', 'vendor/JsBarcode.all.min.js',
   'icons/icon-192.png', 'icons/icon-512.png',
+  // Varsayılan yazı tipi çevrimdışı da hazır olsun; diğerleri ilk kullanımda önbelleğe girer.
+  'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-700-normal.woff2',
+  'fonts/inter-latin-ext-400-normal.woff2', 'fonts/inter-latin-ext-700-normal.woff2',
 ];
 
 self.addEventListener('install', (event) => {
