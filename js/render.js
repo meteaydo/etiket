@@ -42,15 +42,23 @@ export function fontOf(id) {
 
 const fontSpec = (el, size) => `${el.bold ? 700 : 400} ${size}px ${fontOf(el.font).css}`;
 
-// Web yazı tipleri ilk kullanımda indirilir. Hazır değilse indirmeyi başlatır;
-// bitince yeniden çizim istenir. Aynı istek bir kez yapılır (çevrimdışıyken döngüye girmesin).
-const fontRequests = new Set();
+// Web yazı tipleri ilk kullanımda indirilir. Her yazı tipi bir kez istenir (çevrimdışıyken
+// döngüye girmesin); indirme bitince yeniden çizim istenir. Tarayıcının document.fonts.check
+// yanıtı sayfa açılırken yanıltıcı olabildiğinden (dosya inmeden "hazır" diyebiliyor) yazı
+// tipinin hazır olduğu, indirme isteğinin kendi sonucundan öğrenilir.
+const fontState = new Map(); // anahtar -> 'loading' | 'ready' | 'failed'
+const fontKey = (spec, text) => `${spec.replace(/[0-9.]+px/, '')}|${/[^\u0000-\u00ff]/.test(text || '')}`;
+const fontReady = (spec, text) => !document.fonts || fontState.get(fontKey(spec, text)) === 'ready';
+
 function requestFont(spec, text, onReady) {
-  if (!document.fonts || document.fonts.check(spec, text)) return;
-  const key = `${spec.replace(/[0-9.]+px/, '')}|${/[^\u0000-\u00ff]/.test(text)}`;
-  if (fontRequests.has(key)) return;
-  fontRequests.add(key);
-  document.fonts.load(spec, text).then(() => onReady?.(), () => {});
+  if (!document.fonts) return;
+  const key = fontKey(spec, text);
+  if (fontState.has(key)) return;
+  fontState.set(key, 'loading');
+  document.fonts.load(spec, text || 'a').then(
+    () => { fontState.set(key, 'ready'); onReady?.(); },
+    () => { fontState.set(key, 'failed'); },
+  );
 }
 
 // Yazdırmadan önce etiketteki bütün yazı tiplerinin yüklendiğinden emin olur.
@@ -77,17 +85,26 @@ function loadImage(src, onReady) {
   return img.complete && img.naturalWidth ? img : null;
 }
 
+// Yazıyı satırlara böler: Enter ile girilen satır sonları korunur, maxWidth'i aşan satır
+// sözcük arasından alt satıra iner. Tek başına sığmayan sözcük harflerinden bölünür.
 function wrapLines(ctx, text, maxWidth) {
   const lines = [];
+  const fits = (str) => ctx.measureText(str).width <= maxWidth;
   for (const paragraph of String(text).split('\n')) {
     let line = '';
     for (const word of paragraph.split(' ')) {
       const trial = line ? `${line} ${word}` : word;
-      if (line && ctx.measureText(trial).width > maxWidth) {
+      if (!line || fits(trial)) {
+        line = trial;
+      } else {
         lines.push(line);
         line = word;
-      } else {
-        line = trial;
+      }
+      while (line.length > 1 && !fits(line)) {
+        let n = line.length - 1;
+        while (n > 1 && !fits(line.slice(0, n))) n--;
+        lines.push(line.slice(0, n));
+        line = line.slice(n);
       }
     }
     lines.push(line);
@@ -95,24 +112,56 @@ function wrapLines(ctx, text, maxWidth) {
   return lines;
 }
 
-function drawText(ctx, el, onReady) {
+// Yazı en çok etiket kadar geniş olabilir (iki yanda 1 mm pay); daha uzunu alt satıra iner.
+// Yan çevrilmiş yazıda sınır etiketin boyudur.
+function textLimit(el, doc) {
+  const side = normAngle(el.rot || 0) % 180 === 90 ? doc.height : doc.width;
+  return Math.max(16, dots(side - 2));
+}
+
+// Eski sürümde yazının ayrı bir kutu genişliği (w) vardı ve yazı o kutunun içinde
+// hizalanıyordu. Kutu artık yazıyı sarar: eski yazı, görünümü değişmeyecek biçimde
+// dönüştürülür (kaydırılmış satırlar satır sonuna çevrilir, konum yazının kendisine taşınır).
+// Ölçü yazı tipine bağlı olduğundan dönüşüm yazı tipi yüklendikten sonra yapılır.
+let migrations = 0; // dönüştürülen eski yazı sayısı
+
+function migrateText(ctx, el, spec) {
+  if (!fontReady(spec, el.text)) return;
+  migrations += 1;
+  const boxW = Math.max(8, dots(el.w));
+  const lines = wrapLines(ctx, el.text, boxW);
+  const textW = Math.ceil(Math.max(0, ...lines.map((line) => ctx.measureText(line).width)));
+  const k = el.align === 'center' ? 0.5 : el.align === 'right' ? 1 : 0;
+  el.text = lines.join('\n');
+  el.x = Math.round(dots(el.x) + (boxW - textW) * k) / DPMM;
+  delete el.w;
+}
+
+// Yazı kutusu yazıyı sarar: genişliği en uzun satır kadardır. Hizalama, satırların
+// birbirine göre nasıl dizileceğini belirler.
+function drawText(ctx, el, onReady, doc) {
   const size = Math.max(6, dots(el.size));
-  const x = dots(el.x);
-  const y = dots(el.y);
-  const w = Math.max(8, dots(el.w));
   const spec = fontSpec(el, size);
   ctx.font = spec;
   requestFont(spec, el.text, onReady);
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#000';
+  if (el.w != null) migrateText(ctx, el, spec);
+  const legacy = el.w != null; // yazı tipi henüz inmedi: bu kare eski düzenle çizilir
+  const limit = legacy ? Math.max(8, dots(el.w)) : textLimit(el, doc);
   const lineHeight = Math.round(size * 1.2);
-  const lines = wrapLines(ctx, el.text, w);
+  const lines = wrapLines(ctx, el.text, limit);
+  const widths = lines.map((line) => ctx.measureText(line).width);
+  const w = legacy ? limit : Math.max(Math.round(size * 0.4), Math.ceil(Math.max(...widths)));
+  const x = dots(el.x);
+  const y = dots(el.y);
   lines.forEach((line, i) => {
-    const lw = ctx.measureText(line).width;
+    const lw = widths[i];
     const lx = el.align === 'center' ? x + (w - lw) / 2 : el.align === 'right' ? x + w - lw : x;
     ctx.fillText(line, Math.round(lx), y + i * lineHeight + Math.round(size * 0.1));
   });
-  return { x, y, w, h: Math.max(lineHeight, lines.length * lineHeight) };
+  // wrap: satırın alt satıra indiği genişlik (etiket üzerindeki yazı alanı bununla hizalanır)
+  return { x, y, w, h: Math.max(lineHeight, lines.length * lineHeight), wrap: limit };
 }
 
 function drawPlaceholder(ctx, box, label) {
@@ -522,8 +571,8 @@ function drawBorderEl(ctx, el) {
   return { x, y, w, h, band };
 }
 
-function drawElement(ctx, el, onAssetReady, smooth) {
-  if (el.type === 'text') return drawText(ctx, el, onAssetReady);
+function drawElement(ctx, el, onAssetReady, smooth, doc) {
+  if (el.type === 'text') return drawText(ctx, el, onAssetReady, doc);
   if (el.type === 'qr') return drawQr(ctx, el);
   if (el.type === 'barcode') return drawBarcode(ctx, el);
   if (el.type === 'image') return drawImageEl(ctx, el, onAssetReady, smooth);
@@ -550,17 +599,17 @@ function paint(ctx, doc, onAssetReady, smooth) {
     let box;
     ctx.save();
     if (!rot) {
-      box = drawElement(ctx, el, onAssetReady, smooth);
+      box = drawElement(ctx, el, onAssetReady, smooth, doc);
     } else {
       scratch ||= document.createElement('canvas').getContext('2d');
-      const size = drawElement(scratch, el, null, smooth);
+      const size = drawElement(scratch, el, null, smooth, doc);
       if (size) {
         const px = Math.floor(size.x + size.w / 2);
         const py = Math.floor(size.y + size.h / 2);
         ctx.translate(px, py);
         ctx.rotate((rot * Math.PI) / 180);
         ctx.translate(-px, -py);
-        box = drawElement(ctx, el, onAssetReady, smooth);
+        box = drawElement(ctx, el, onAssetReady, smooth, doc);
         if (box) Object.assign(box, { rot, px, py });
       }
     }
@@ -618,6 +667,7 @@ export function renderLabel(canvas, doc, onAssetReady) {
   if (canvas.height !== height) canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const migratedBefore = migrations;
   const boxes = paint(ctx, doc, onAssetReady, false);
 
   // Tüm etiketi saf siyah-beyaza indir: yazıcı gri basamaz.
@@ -630,7 +680,8 @@ export function renderLabel(canvas, doc, onAssetReady) {
   }
   ctx.putImageData(image, 0, 0);
 
-  return { mono, width, height, boxes };
+  // migrated: bu çizimde eski biçimli bir yazı yeni biçime çevrildi (belge değişti)
+  return { mono, width, height, boxes, migrated: migrations > migratedBefore };
 }
 
 // Yumuşak önizleme: aynı çizimi ekranın kendi çözünürlüğünde yapar. Ölçek dönüşümle

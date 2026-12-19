@@ -336,6 +336,13 @@ function scheduleDraw() {
 
 function draw() {
   rendered = renderLabel(canvas, state.doc, scheduleDraw);
+  // Eski biçimli bir yazı dönüştürüldüyse bu kullanıcının yaptığı bir değişiklik değildir:
+  // geri al adımı oluşturmasın diye geçmişin son hâli sessizce güncellenir.
+  if (rendered.migrated && !saveTimer) {
+    history[history.length - 1] = JSON.stringify(state.doc);
+    if (localStorage.getItem(STORE_KEY)) store(); // hiç kayıt yoksa (ilk açılış) yazmaya gerek yok
+  }
+  if (holdPositions()) rendered = renderLabel(canvas, state.doc, scheduleDraw);
   if (drag?.mode === 'resize' && anchorResize()) rendered = renderLabel(canvas, state.doc, scheduleDraw);
   if (state.settings.smooth) {
     renderPreview($('preview'), state.doc, overlay.clientWidth, window.devicePixelRatio || 1);
@@ -566,15 +573,19 @@ function positionEditor() {
   const size = Math.max(6, Math.round(el.size * DPMM));
   const st = editor.style;
   editor.hidden = false;
-  st.left = `${b.x * k}px`;
+  // Alan, satırın alt satıra indiği genişlikte olmalı ki tarayıcı da aynı yerde kaydırsın;
+  // yazıyla üst üste gelmesi için hizalamaya göre yerleştirilir.
+  const wrap = Math.max(b.wrap || b.w, b.w);
+  const left = b.x + (b.w - wrap) * (el.align === 'center' ? 0.5 : el.align === 'right' ? 1 : 0);
+  st.left = `${left * k}px`;
   st.top = `${b.y * k}px`;
-  st.width = `${b.w * k}px`;
+  st.width = `${wrap * k}px`;
   st.height = `${b.h * k}px`;
   st.font = `${el.bold ? 700 : 400} ${size * k}px ${fontOf(el.font).css}`;
   st.lineHeight = `${Math.round(size * 1.2) * k}px`;
   st.textAlign = el.align || 'left';
   st.transform = b.rot ? `rotate(${b.rot}deg)` : '';
-  st.transformOrigin = b.rot ? `${(b.px - b.x) * k}px ${(b.py - b.y) * k}px` : '';
+  st.transformOrigin = b.rot ? `${(b.px - left) * k}px ${(b.py - b.y) * k}px` : '';
 }
 
 // selectAll: var olan yazı seçili gelir, yazmaya başlayınca yerini yenisi alır.
@@ -585,6 +596,7 @@ function startEditing(el, selectAll = false) {
   document.body.classList.add('editing-text');
   if (selection.length === 1 && selection[0] === el.id) positionSelection();
   else setSelection([el.id]);
+  setEditAnchor(el);
   editor.value = el.text;
   editor.focus({ preventScroll: true });
   if (selectAll) editor.select();
@@ -595,6 +607,7 @@ function stopEditing() {
   if (!editingId) return;
   const id = editingId;
   editingId = null;
+  editAnchor = null;
   document.body.classList.remove('editing-text');
   editor.hidden = true;
   if (document.activeElement === editor) editor.blur();
@@ -605,10 +618,43 @@ function stopEditing() {
   persist();
 }
 
+// Yazı değişince kutusu da değişir. Düzenleme boyunca hizalamaya göre bir nokta sabit kalır:
+// sola hizalı yazı sağa doğru, sağa hizalı sola doğru, ortalı yazı iki yana doğru uzar; üst
+// kenar yerinde kalır. Yazı etikete sığıyorsa etiketin dışına taşmayacak biçimde içeri çekilir.
+// Döndürülmüş yazı merkezinde kalır.
+let editAnchor = null;
+const alignShare = (el) => (el.align === 'center' ? 0.5 : el.align === 'right' ? 1 : 0);
+
+function setEditAnchor(el) {
+  const b = rendered?.boxes.get(el.id);
+  if (!b) editAnchor = null;
+  else if (b.rot) editAnchor = { center: centerOf(boundsOf([b])) };
+  else editAnchor = { x: b.x + b.w * alignShare(el) };
+}
+
+function holdEditAnchor() {
+  const el = editingId && state.doc.elements.find((e) => e.id === editingId);
+  const b = el && rendered.boxes.get(el.id);
+  if (!b || !editAnchor) return false;
+  if (editAnchor.center) return recenter([el], editAnchor.center);
+  let x = editAnchor.x - b.w * alignShare(el);
+  if (b.w <= rendered.width) x = Math.max(0, Math.min(x, rendered.width - b.w));
+  x = Math.round(x);
+  if (x === b.x) return false;
+  el.x = r3(x / DPMM);
+  return true;
+}
+
+function setText(el, value) {
+  el.text = value;
+  draw(); // kutu ve yazı alanı yeni yazıya hemen otursun
+}
+
 editor.addEventListener('input', () => {
   const el = state.doc.elements.find((e) => e.id === editingId);
   if (!el) return;
-  el.text = editor.value;
+  setText(el, editor.value);
+  syncPropInputs();
   changed();
 });
 // Klavye kapanınca ya da başka yere dokununca düzenleme biter.
@@ -748,6 +794,7 @@ overlay.addEventListener('pointerdown', (e) => {
   if (!rendered || e.button > 0) return;
   if (e.target === editor) return; // yazı düzenlenirken dokunuş imleci taşır
   stopEditing();
+  pinned.clear(); // elle taşınan öge artık eski merkezine çekilmesin
   const pt = pointerDots(e);
   const touch = e.pointerType === 'touch';
   const els = selectedEls();
@@ -832,6 +879,10 @@ function moveBy(dx, dy) {
   }
 }
 
+// Orantılı boyutlanan ögelerde tutamacın hangi yöne çekildiği önemli değildir:
+// yatay ve dikey değişimden büyük olanı (işaretiyle) esas alınır.
+const dominant = (a, b) => (Math.abs(a) >= Math.abs(b) ? a : b);
+
 // Tek ögeyi köşe tutamacıyla boyutlandırır. Öge döndürülmüşse parmağın hareketi
 // ögenin kendi eksenlerine çevrilir. Öge merkezine göre büyüyüp küçüldüğü için boyut,
 // parmağın kaydığı mesafenin iki katı değişir; böylece tutamaç parmağın altında kalır.
@@ -840,9 +891,12 @@ function resizeOne(el, orig, dx, dy) {
   const lx = 2 * (dx * Math.cos(a) - dy * Math.sin(a));
   const ly = 2 * (dx * Math.sin(a) + dy * Math.cos(a));
   if (el.type === 'text') {
-    el.w = Math.max(4, snap(orig.w + lx));
+    // Yazının kutusu yazıyı sarar; tutamaç kutuyu değil yazı boyunu büyütüp küçültür.
+    const b = drag.boxes.get(el.id);
+    const f = dominant((b.w + lx * DPMM) / b.w - 1, (b.h + ly * DPMM) / b.h - 1) + 1;
+    el.size = Math.min(60, Math.max(1, Math.round(orig.size * f * 4) / 4));
   } else if (el.type === 'qr' || el.type === 'icon') {
-    el.size = Math.max(el.type === 'icon' ? 3 : 5, snap(orig.size + Math.max(lx, ly)));
+    el.size = Math.max(el.type === 'icon' ? 3 : 5, snap(orig.size + dominant(lx, ly)));
   } else if (el.type === 'barcode') {
     el.h = Math.max(3, snap(orig.h + ly));
   } else if (el.type === 'image') {
@@ -859,7 +913,7 @@ function scaleSelection(dx, dy) {
   const { snapshot, bounds, boxes } = drag;
   const w0 = bounds.w / DPMM;
   const h0 = bounds.h / DPMM;
-  const f = Math.min(8, Math.max(0.2, Math.max((w0 + 2 * dx) / w0, (h0 + 2 * dy) / h0)));
+  const f = Math.min(8, Math.max(0.2, 1 + dominant((2 * dx) / w0, (2 * dy) / h0)));
   const mx = bounds.x + bounds.w / 2;
   const my = bounds.y + bounds.h / 2;
   const q = (v, min) => Math.max(min, Math.round(v * f * 4) / 4);
@@ -868,7 +922,6 @@ function scaleSelection(dx, dy) {
     if (!b) continue;
     if (el.type === 'text') {
       el.size = q(orig.size, 1);
-      el.w = q(orig.w, 4);
     } else if (el.type === 'qr' || el.type === 'icon') {
       el.size = q(orig.size, el.type === 'icon' ? 3 : 5);
     } else if (el.type === 'barcode') {
@@ -910,15 +963,40 @@ const centerOf = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 // Tutamaçla boyutlandırırken seçimin merkezi sürüklemenin başındaki yerinde kalır.
 const anchorResize = () => recenter(drag.els, centerOf(drag.bounds));
 
-// Paneldeki bir boyut alanı değişince ögeyi merkezinde tutar: değişikliği uygular,
-// yeni boyutuyla çizer ve merkezi eski yerine çeker.
+// Bir ögenin boyutu değişirken merkezinin kalması gereken yer (nokta), öge kimliğine göre.
+// Yazının genişliği yazı tipi dosyası inince bir kez daha değişebildiği için merkez, yazı
+// tipleri hazır olana kadar her çizimde yeniden yerine çekilir.
+const pinned = new Map();
+
+// Çizimden sonra çağrılır: boyutu değişen ögeleri merkezinde, düzenlenen yazıyı sabit
+// kenarında tutar. Bir şey kaydıysa true döner (yeniden çizmek gerekir).
+function holdPositions() {
+  let moved = false;
+  for (const [id, target] of pinned) {
+    const el = state.doc.elements.find((e) => e.id === id);
+    if (!el) pinned.delete(id);
+    else if (recenter([el], target)) moved = true;
+  }
+  if (holdEditAnchor()) moved = true;
+  return moved;
+}
+
+// Bir boyut ayarı (yazı boyu, kalınlık, yazı tipi, simge boyutu...) değişince ögeyi
+// merkezinde tutar: değişikliği uygular, yeni boyutuyla çizer ve merkezi eski yerine çeker.
 function resizeAroundCenter(el, mutate) {
   const before = rendered?.boxes.get(el.id);
+  const target = pinned.get(el.id) || (before && centerOf(boundsOf([before])));
   mutate();
-  if (!before) return;
-  const target = centerOf(boundsOf([before]));
-  rendered = renderLabel(canvas, state.doc, scheduleDraw);
-  recenter([el], target);
+  if (!target) return;
+  pinned.set(el.id, target);
+  draw();
+  ensureFonts(state.doc).then(() => {
+    if (pinned.get(el.id) !== target) return;
+    draw();
+    pinned.delete(el.id);
+    syncPropInputs();
+    persist();
+  });
 }
 
 overlay.addEventListener('pointermove', (e) => {
@@ -1196,7 +1274,7 @@ function addByType(type) {
   const n = state.doc.elements.length;
   const y = Math.min(height - 6, 3 + (n % 4) * 4);
   if (type === 'text') {
-    const el = { type, x: 3, y, w: Math.max(8, width - 6), size: 4, bold: false, align: 'center', font: 'inter', text: 'Yeni metin' };
+    const el = { type, x: 3, y, size: 4, bold: false, align: 'center', font: 'inter', text: 'Yeni metin' };
     addElement(el); // yalnızca eklenir; yazmak için yazıya bir kez daha dokunulur
   } else if (type === 'qr') {
     const size = Math.min(20, height - 6, width - 6);
@@ -1767,16 +1845,18 @@ function syncPropInputs() {
   const el = selected();
   if (!el) return;
   for (const [key, input] of Object.entries(propInputs)) {
-    if (document.activeElement !== input && key in el) input.value = el[key];
+    if (document.activeElement !== input && key in el) input.value = shown(el[key]);
   }
 }
 
 // label: alanın üstünde görünen kısa ad. aria: ekran okuyucular için tam ad (verilmezse label).
 // centered: alan ögenin boyutunu değiştiriyorsa öge merkezine göre büyür, küçülür.
 // also: aynı anda değişmesi gereken başka bir alan varsa (görselin yüksekliği gibi) onu ayarlar.
+const shown = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v);
+
 function numField(el, key, label, { min = 0, max = 500, step = 0.5, aria = label, centered = false, also = null } = {}) {
   const input = h('input', {
-    type: 'number', min, max, step, value: el[key], inputMode: 'decimal', 'aria-label': aria,
+    type: 'number', min, max, step, value: shown(el[key]), inputMode: 'decimal', 'aria-label': aria,
     oninput: () => {
       const v = parseFloat(input.value);
       if (Number.isNaN(v)) return;
@@ -1836,8 +1916,10 @@ function openFontPicker(el) {
     h('button', {
       type: 'button', 'data-font': f.id, 'aria-pressed': String(fontOf(el.font).id === f.id),
       onclick: () => {
-        el.font = f.id;
+        // Her yazı tipinin genişliği farklıdır; yazı merkezinde kalır.
+        resizeAroundCenter(el, () => { el.font = f.id; });
         rows.forEach((li) => li.firstChild.setAttribute('aria-pressed', String(li.firstChild.dataset.font === f.id)));
+        syncPropInputs();
         changed();
         renderProps();
       },
@@ -1936,8 +2018,9 @@ function renderProps() {
     const bold = h('button', {
       type: 'button', class: 'toggle bold', 'aria-pressed': String(!!el.bold), title: 'Kalın yazı',
       onclick: () => {
-        el.bold = !el.bold;
+        resizeAroundCenter(el, () => { el.bold = !el.bold; }); // kalın yazı daha geniştir
         bold.setAttribute('aria-pressed', String(el.bold));
+        syncPropInputs();
         changed();
       },
     }, 'Kalın');
@@ -1949,7 +2032,6 @@ function renderProps() {
       iconSegField('Hizalama', {
         left: ['i-align-left', 'Sola hizala'], center: ['i-align-center', 'Ortaya hizala'], right: ['i-align-right', 'Sağa hizala'],
       }, () => el.align, (v) => { el.align = v; changed(); }),
-      numField(el, 'w', 'Genişlik (mm)', { min: 4, max: 300, aria: 'Kutu genişliği (mm)', centered: true }),
     );
   } else if (el.type === 'qr') {
     rows.push(textField(el, 'text', 'İçerik (bağlantı ya da metin)', true));

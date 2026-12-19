@@ -72,6 +72,14 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
 açılır; yazı doğrudan etiketin üzerinde değişir. Sol alttaki onay rozeti ya da boş bir yere dokunmak
 yazmayı bitirir. Yeni eklenen yazı yalnızca seçili gelir; klavye açılmaz.
 
+**Yazı kutusu:** kutu yazının kendisi kadardır; yazı uzadıkça genişler, kısaldıkça daralır. Köşedeki
+tutamaç kutuyu değil **yazı boyunu** değiştirir. Etiketin genişliğine sığmayan yazı kendiliğinden alt
+satıra iner (tek başına sığmayan sözcük harflerinden bölünür), böylece basılamayacak bir şey yazılmaz;
+kendi satır sonunuzu Enter ile koyabilirsiniz. Hizalama, yazı uzarken hangi kenarın yerinde kalacağını
+ve birden çok satırın birbirine göre nasıl dizileceğini belirler: sola hizalı yazı sağa doğru, sağa
+hizalı sola doğru, ortalı yazı iki yana doğru uzar. Eski sürümde kaydedilmiş, ayrı kutu genişliği olan
+yazılar açıldıklarında görünümleri değişmeden bu düzene çevrilir.
+
 **Yerleşim:** boş etikete eklenen ilk öge tam ortaya gelir. Sonraki ögeler öncekilerin 1 mm altına,
 yatayda ortalı eklenir; öncekiler yerinden oynamaz. Çerçeveler bu dizilime katılmaz.
 

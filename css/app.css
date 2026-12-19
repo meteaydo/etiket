@@ -560,7 +560,7 @@ h3.section { margin: 22px 0 0; font-size: 15px; }
 .inline-edit {
   position: absolute; margin: 0; padding: 0; border: 0; border-radius: 0; min-height: 0;
   background: transparent; color: transparent; caret-color: var(--led);
-  resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: normal;
+  resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere;
   outline: none; box-shadow: none;
 }
 .inline-edit::selection { background: rgba(23, 71, 224, 0.28); color: transparent; }
