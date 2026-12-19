@@ -811,6 +811,9 @@ function renderProps() {
     h('div', { class: 'row' },
       numField(el, 'x', 'Soldan (mm)', { min: -W, max: W }),
       numField(el, 'y', 'Üstten (mm)', { min: -H, max: H })),
+    confirmable(
+      h('button', { type: 'button', class: 'reset' }, icon('i-reset'), h('span', {}, 'Biçimi sıfırla')),
+      () => resetElementStyle(el)),
   );
   root.replaceChildren(...rows);
 }
@@ -866,9 +869,7 @@ function initSettings() {
   const bind = (id, key, parse = Number) => {
     const input = $(id);
     const out = $(`${id}Out`);
-    if (input.type === 'checkbox') input.checked = !!s[key];
-    else input.value = s[key];
-    if (out) out.textContent = s[key];
+    settingBinds.push({ input, out, key });
     if (input.type === 'number') stepper(input);
     input.addEventListener('input', () => {
       const v = input.type === 'checkbox' ? input.checked : parse(input.value);
@@ -889,10 +890,90 @@ function initSettings() {
   bind('delay', 'delay');
   bind('withResponse', 'withResponse');
   bind('smooth', 'smooth');
-  const applySmooth = () => { $('liner').classList.toggle('smooth', !!s.smooth); scheduleDraw(); };
   $('smooth').addEventListener('input', applySmooth);
+  syncSettingsInputs();
   applySmooth();
   syncDocInputs();
+
+  confirmable($('resetPrint'), () => resetSettings(['density', 'speed', 'copies'], 'Baskı ayarları varsayılana döndü'));
+  confirmable($('resetPrinter'), () => resetSettings(
+    ['headDots', 'align', 'offsetMm', 'chunk', 'delay', 'withResponse'], 'Yazıcı ayarları varsayılana döndü'));
+  confirmable($('resetLabel'), () => {
+    const base = defaults();
+    state.doc.media = base.doc.media;
+    Object.assign(state.settings, { smooth: base.settings.smooth, rulers: base.settings.rulers });
+    syncSettingsInputs();
+    applySmooth();
+    setDocSize(base.doc.width, base.doc.height); // ekranı ve kaydı da günceller
+    setStatus('Etiket ayarları varsayılana döndü', 'ok');
+  });
+}
+
+// ---------- Sıfırlama ----------
+
+const settingBinds = [];
+
+function syncSettingsInputs() {
+  for (const { input, out, key } of settingBinds) {
+    const v = state.settings[key];
+    if (input.type === 'checkbox') input.checked = !!v;
+    else input.value = v;
+    if (out) out.textContent = v;
+  }
+}
+
+function applySmooth() {
+  $('liner').classList.toggle('smooth', !!state.settings.smooth);
+  scheduleDraw();
+}
+
+function resetSettings(keys, message) {
+  const base = defaults().settings;
+  for (const key of keys) state.settings[key] = base[key];
+  syncSettingsInputs();
+  updateDeadZones();
+  persist();
+  setStatus(message, 'ok');
+}
+
+// Yanlışlıkla dokunmaya karşı: ilk dokunuş düğmeyi "emin misiniz" durumuna alır,
+// birkaç saniye içinde ikinci dokunuş işlemi yapar.
+function confirmable(btn, action) {
+  const text = btn.querySelector('span');
+  const label = text.textContent;
+  let timer = 0;
+  const disarm = () => {
+    clearTimeout(timer);
+    delete btn.dataset.armed;
+    text.textContent = label;
+  };
+  btn.addEventListener('click', () => {
+    if (btn.dataset.armed) {
+      disarm();
+      action();
+      return;
+    }
+    btn.dataset.armed = '1';
+    text.textContent = 'Sıfırlamak için tekrar dokunun';
+    timer = setTimeout(disarm, 4000);
+  });
+  return btn;
+}
+
+// Öge türlerinin başlangıç biçimi (içerik ve konum sıfırlanmaz).
+const STYLE_DEFAULTS = {
+  text: { size: 4, bold: false, align: 'left', font: 'inter' },
+  qr: { size: 20 },
+  barcode: { h: 10, module: 2, format: 'CODE128', showText: true },
+  image: { mode: 'dither', level: 128 },
+};
+
+function resetElementStyle(el) {
+  Object.assign(el, STYLE_DEFAULTS[el.type]);
+  if (el.type === 'qr') el.size = Math.min(20, state.doc.width - 6, state.doc.height - 6);
+  renderProps();
+  changed();
+  setStatus(`${TYPE_NAMES[el.type]} biçimi varsayılana döndü`, 'ok');
 }
 
 // ---------- Yazıcı ----------

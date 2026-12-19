@@ -344,6 +344,17 @@ body.typing .dock.collapsed .sheet { display: flex; }
 .picker small { color: var(--muted); font-size: 12px; font-family: var(--body); }
 .picker li button[aria-pressed="true"] { border-color: var(--led); box-shadow: inset 4px 0 0 var(--led); }
 
+/* Sıfırlama düğmeleri: ilk dokunuş onay ister, ikincisi sıfırlar */
+.reset {
+  width: 100%; margin-top: 16px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: none; color: var(--muted);
+}
+.reset .ic { width: 20px; height: 20px; }
+.reset[data-armed] { color: var(--danger); border-color: var(--danger); background: #fdf1f0; font-weight: 600; }
+.hint.note { padding: 8px 12px; background: #e8edfc; border-radius: 8px; color: var(--ink); }
+.more .reset { margin-bottom: 12px; }
+
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 
 /* Hazır boyutlar: her biri gerçek oranında küçük bir etiket */

@@ -22,6 +22,7 @@
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6L4.5 10.5 9 15"/><path d="M5 10.5h9a4.5 4.5 0 0 1 0 9h-3"/></symbol>
     <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><rect x="8.5" y="9.5" width="7" height="5" rx="1"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5.5 13a6.5 6.5 0 1 0 1.9-5.6L5 9.5"/><path d="M5 4.5v5h5"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
     <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol>
@@ -118,6 +119,8 @@
               <span>Yumuşak önizleme</span></label>
             <p class="hint">Ekrandaki görüntüyü kağıttaki gibi pürüzsüz gösterir. Kapatırsanız
               yazıcının basacağı noktalar tek tek görünür. Baskıyı değiştirmez.</p>
+            <button type="button" class="reset" id="resetLabel">
+              <svg class="ic"><use href="#i-reset"/></svg><span>Etiket ayarlarını sıfırla</span></button>
           </div>
 
           <div class="pane" id="pane-print" hidden>
@@ -128,10 +131,17 @@
             </div>
             <label class="field"><span>Koyuluk <output id="densityOut"></output></span>
               <input type="range" id="density" min="1" max="15" step="1"></label>
+            <p class="hint">Yazıcı kafasının ısısı. Baskı soluk çıkıyorsa artırın; harfler dolup
+              bulanıyorsa azaltın.</p>
             <label class="field"><span>Hız <output id="speedOut"></output></span>
               <input type="range" id="speed" min="1" max="5" step="1"></label>
+            <p class="hint">Kağıdın ilerleme hızı. Yavaş baskı daha net ve koyu çıkar.</p>
+            <p class="hint note">Koyuluk ve hız yalnızca kağıttaki baskıyı etkiler; ekrandaki
+              önizleme değişmez. Yazdır'a bastığınızda yazıcıya gönderilir.</p>
             <div class="field"><span>Adet</span>
               <input type="number" id="copies" min="1" max="50" step="1" inputmode="numeric" aria-label="Adet"></div>
+            <button type="button" class="reset" id="resetPrint">
+              <svg class="ic"><use href="#i-reset"/></svg><span>Baskı ayarlarını sıfırla</span></button>
 
             <details class="more">
               <summary>Yazıcı ayarları</summary>
@@ -157,6 +167,8 @@
                 <span>Her paketi onaylatarak gönder (yavaş ama güvenli)</span></label>
               <p class="hint">Baskı yarım kalıyor ya da bozuk çıkıyorsa paket boyutunu 20'ye düşürün
                 veya onaylı gönderimi açın.</p>
+              <button type="button" class="reset" id="resetPrinter">
+                <svg class="ic"><use href="#i-reset"/></svg><span>Yazıcı ayarlarını sıfırla</span></button>
             </details>
 
             <details class="more">

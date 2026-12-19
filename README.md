@@ -63,6 +63,10 @@ Kapatırsanız yazıcıya giden noktaları birebir görürsünüz; çok küçük
 okunmayacağını kontrol etmek için kullanışlıdır. Seçenek baskıyı değiştirmez.
 Tasarım ve ayarlar tarayıcıda saklanır; sayfayı kapatıp açınca geri gelir.
 
+Her ayar sayfasının altında bir sıfırlama düğmesi vardır (etiket, baskı, yazıcı ayarları ve seçili
+ögenin biçimi). Yanlışlıkla dokunmaya karşı ikinci bir dokunuşla onaylanır. Koyuluk ve hız yalnızca
+kağıttaki baskıyı etkiler; önizlemede fark görünmez.
+
 ## Baskı beklendiği gibi çıkmazsa
 
 **Baskı** sekmesindeki **Yazıcı ayarları** ve **Bağlantı günlüğü** bölümlerine bakın.
