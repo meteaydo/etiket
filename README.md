@@ -48,6 +48,7 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
 5. **Yazdır**'a dokunun.
 
 Aktif sekmeye ya da paneldeki oka tekrar dokunmak paneli kapatır ve etiketi büyütür.
+Etiketin altındaki cetvel simgesi milimetre cetvellerini açıp kapatır (varsayılan kapalı).
 Geniş ekranda aynı sekmeler sağdaki panelde durur.
 
 Yazıcı 203 dpi (8 nokta/mm) basar ve her nokta ya siyah ya beyazdır. **Etiket** sekmesindeki

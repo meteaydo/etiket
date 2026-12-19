@@ -79,6 +79,7 @@ function defaults() {
       headDots: 384, align: 'center', offsetMm: 0,
       chunk: 128, delay: 20, withResponse: false,
       smooth: true, // yalnızca ekrandaki önizlemeyi etkiler
+      rulers: false, // milimetre cetvelleri
     },
   };
 }
@@ -221,24 +222,28 @@ function refreshAll() {
   renderProps();
 }
 
-// Etiketi sahneye sığacak en büyük ölçekte yerleştirir.
+// Etiketi sahneye sığacak en büyük ölçekte yerleştirir. Cetvel açıksa üstte ve
+// solda ona yer bırakılır; kapalıyken alanın tamamı etikete kalır.
 function layoutStage() {
   const stage = $('stage');
   const liner = $('liner');
   const { width, height, media } = state.doc;
-  const small = stage.clientWidth < 600;
+  const rulers = !!state.settings.rulers;
+  const margin = 12;
+  const padTop = margin + (rulers ? 20 : 0);
+  const padLeft = margin + (rulers ? 24 : 0);
   const foot = stage.querySelector('.stage-foot').offsetHeight;
-  const availW = stage.clientWidth - (small ? 70 : 120);
-  const availH = stage.clientHeight - foot - (small ? 54 : 92);
+  const availW = stage.clientWidth - padLeft - margin;
+  const availH = stage.clientHeight - foot - padTop - margin;
   const mm = Math.max(2, Math.min(14, availW / width, availH / height));
-  const continuous = media === 'continuous';
-  liner.classList.toggle('continuous', continuous);
+  liner.classList.toggle('continuous', media === 'continuous');
+  liner.classList.toggle('rulers', rulers);
   liner.style.setProperty('--mm', `${mm}px`);
   liner.style.setProperty('--label-w', `${width * mm}px`);
   liner.style.setProperty('--label-h', `${height * mm}px`);
-  liner.style.setProperty('--radius', continuous ? '0px' : `${1.5 * mm}px`);
-  liner.style.setProperty('--gap', continuous ? '0px' : `${Math.max(3 * mm, 22)}px`);
-  liner.style.setProperty('--side', continuous ? '0px' : `${Math.max(3 * mm, small ? 26 : 30)}px`);
+  liner.style.setProperty('--radius', media === 'continuous' ? '0px' : `${1.5 * mm}px`);
+  liner.style.setProperty('--pad-top', `${padTop}px`);
+  liner.style.setProperty('--pad-left', `${padLeft}px`);
 
   const marks = (len) => {
     const out = [];
@@ -247,7 +252,9 @@ function layoutStage() {
   };
   $('rulerX').replaceChildren(...marks(width).map((v) => h('span', { style: `left:${v * mm}px` }, String(v))));
   $('rulerY').replaceChildren(...marks(height).map((v) => h('span', { style: `top:${v * mm}px` }, String(v))));
-  $('rulerY').hidden = continuous;
+  const btn = $('btnRulers');
+  btn.setAttribute('aria-pressed', String(rulers));
+  btn.setAttribute('aria-label', rulers ? 'Cetveli gizle' : 'Cetveli göster');
 }
 
 function printGeometry() {
@@ -840,6 +847,12 @@ $('btnConnect2').addEventListener('click', () => (printer.connected ? printer.di
 $('btnPrint').addEventListener('click', print);
 $('btnPrintTop').addEventListener('click', print);
 $('btnUndo').addEventListener('click', undo);
+$('btnRulers').addEventListener('click', () => {
+  state.settings.rulers = !state.settings.rulers;
+  layoutStage();
+  scheduleDraw();
+  persist();
+});
 
 // ---------- Başlangıç ----------
 

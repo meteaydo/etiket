@@ -107,33 +107,20 @@ button.danger { color: var(--danger); }
 /* ---------- Yerleşim ---------- */
 main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
-/* Sahne: taşıyıcı kağıt şeridi üzerinde etiket */
+/* Sahne: yalnızca üzerinde çalışılan etiket */
 .stage {
   position: relative;
   flex: 1; min-height: 0; min-width: 0;
   display: flex; flex-direction: column;
   overflow: hidden;
-  background: #e9edef;
+  background: var(--liner);
   user-select: none;
 }
 .liner {
   flex: 1; min-height: 0;
-  align-self: center;
-  display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  gap: var(--gap, 24px);
-  padding: 0 var(--side, 30px);
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--pad-top, 12px) 12px 12px var(--pad-left, 12px);
   overflow: hidden;
-  background: var(--liner);
-  border-left: 1px solid var(--liner-edge);
-  border-right: 1px solid var(--liner-edge);
-}
-.ghost {
-  flex: none;
-  width: var(--label-w); height: var(--label-h);
-  background: var(--paper);
-  border-radius: var(--radius);
-  opacity: 0.75;
 }
 .labelwrap {
   position: relative; flex: none;
@@ -178,7 +165,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .dead-left { left: 0; border-radius: var(--radius) 0 0 var(--radius); }
 .dead-right { right: 0; border-radius: 0 var(--radius) var(--radius) 0; }
 
-/* Milimetre cetvelleri */
+/* Milimetre cetvelleri: alttaki cetvel düğmesiyle açılır */
+.liner:not(.rulers) .ruler { display: none; }
 .ruler { position: absolute; color: var(--muted); font-size: 10px; line-height: 1; pointer-events: none; }
 .ruler-x {
   left: 0; right: 0; bottom: calc(100% + 2px); height: 7px;
@@ -198,13 +186,16 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 .stage-foot {
   flex: none;
-  display: flex; flex-wrap: wrap; justify-content: space-between;
-  gap: 2px 14px;
-  padding: 7px 14px;
+  display: flex; align-items: center;
+  min-height: 40px;
+  padding: 0 0 0 14px;
   background: var(--paper);
   border-top: 1px solid var(--line);
   font-size: 13px; color: var(--muted);
 }
+.foot-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 6px 0; }
+.stage-foot .icon-btn { min-height: 40px; height: 40px; border-radius: 0; color: var(--muted); }
+.stage-foot .icon-btn[aria-pressed="true"] { color: var(--led); background: #e8edfc; }
 #status { color: var(--ink); margin-left: auto; }
 #status:empty { display: none; }
 #status[data-kind="error"] { color: var(--danger); font-weight: 600; }
