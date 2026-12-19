@@ -60,8 +60,8 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
 
 1. Yazıcıyı açın. Telefondaki Print Master uygulamasına bağlıysa oradan bağlantıyı kesin;
    yazıcı aynı anda tek cihaza bağlanır.
-2. Üstteki **Yazıcıya bağlan**'a dokunun, listeden yazıcıyı seçin (adı genellikle `M108…` ile başlar).
-3. **Etiket** sekmesinden boyutu ve kağıt türünü seçin. alttaki **Ekle** düğmesinden metin, QR kod,
+2. Üstteki **Yazıcıya bağlan**'a dokunun, listeden yazıcıyı seçin (adı seri numarasıdır: harf ve rakamlardan oluşan uzun bir kod).
+3. **Etiket** sekmesinden boyutu ve kağıt türünü seçin. Alttaki **Ekle** düğmesinden metin, QR kod,
    barkod, görsel, simge ya da çerçeve ekleyin.
 4. Etiketteki bir ögeye dokununca **Düzenle** sekmesi açılır. Ögeyi sürükleyerek taşıyın,
    köşedeki yuvarlak tutamaçla boyutlandırın, − / + düğmeleriyle ince ayar yapın.
