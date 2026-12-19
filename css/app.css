@@ -628,3 +628,6 @@ body.typing .label-close { display: none; }
 .picker.ask { height: auto; }
 .picker.ask h2 { margin: 14px 0 0; font-size: 17px; }
 .ask-buttons { display: grid; gap: 8px; margin-top: 16px; }
+
+/* Simge penceresi açılınca odak ızgaradadır (arama kutusunda değil): çerçeve çizilmez. */
+.icon-grid:focus { outline: none; }

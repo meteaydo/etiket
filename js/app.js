@@ -336,6 +336,7 @@ function scheduleDraw() {
 
 function draw() {
   rendered = renderLabel(canvas, state.doc, scheduleDraw);
+  syncSaveButtons();
   // Eski biçimli bir yazı dönüştürüldüyse bu kullanıcının yaptığı bir değişiklik değildir:
   // geri al adımı oluşturmasın diye geçmişin son hâli sessizce güncellenir.
   if (rendered.migrated && !saveTimer) {
@@ -1291,8 +1292,9 @@ function addByType(type) {
 }
 
 // Ekle menüsü: alt çubuktaki düğmeden açılır; seçilen öge sayfa değişmeden eklenir.
-$('btnAdd').addEventListener('click', () => {
+function openAddMenu() {
   const menu = $('addDialog');
+  if (menu.open) return;
   menu.showModal();
   // Menü düğmenin üstünde açılır; üstte yer yoksa (geniş ekran) altında.
   const btn = $('btnAdd').getBoundingClientRect();
@@ -1300,7 +1302,8 @@ $('btnAdd').addEventListener('click', () => {
   const above = btn.top >= height + 12;
   menu.style.left = `${Math.max(8, Math.min(btn.left + 6, window.innerWidth - width - 8))}px`;
   menu.style.top = above ? `${btn.top - height - 6}px` : `${btn.bottom + 6}px`;
-});
+}
+$('btnAdd').addEventListener('click', openAddMenu);
 $('addDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 document.querySelectorAll('[data-add]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -1648,12 +1651,19 @@ function designNote(text) {
   $('designStatus').textContent = text;
 }
 
+// Boş etiketin kaydedilecek bir şeyi yoktur: kaydetme düğmeleri pasif durur.
+function syncSaveButtons() {
+  const empty = !state.doc.elements.length;
+  for (const id of ['btnDesignSave', 'designSave', 'designSaveNew']) $(id).disabled = empty;
+}
+
 function syncDesigns() {
   const linked = linkedDesign();
   $('designsLabel').textContent = designs.length ? `Tasarımlarım (${designs.length})` : 'Tasarımlarım';
   // Yer kazanmak için açıklama yalnızca kayıtlı bir tasarım açıkken görünür.
   $('designCurrent').textContent = linked ? `Açık tasarım: ${linked.name}` : '';
   $('designSave').textContent = linked ? 'Üzerine kaydet' : 'Kaydet';
+  syncSaveButtons();
   $('designSaveNew').hidden = !linked;
   $('designEmpty').hidden = designs.length > 0;
   $('designList').replaceChildren(...designs.map((d) => {
@@ -1728,6 +1738,7 @@ function newBlankLabel(message) {
   commit(); // geri al ile eski etiket geri gelir
   syncDesigns();
   setStatus(message, 'ok');
+  openAddMenu(); // boş etikette ilk iş bir şey eklemektir: menü açık gelir
 }
 
 // Etiketin köşesindeki çarpı: kaydedilmemiş değişiklik varsa önce kaydetmeyi sorar.
@@ -1809,7 +1820,7 @@ $('designClose').addEventListener('click', () => $('designDialog').close());
 $('designDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $('designSave').addEventListener('click', () => saveDesign(false));
 $('designSaveNew').addEventListener('click', () => saveDesign(true));
-$('designName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveDesign(false); });
+$('designName').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('designSave').disabled) saveDesign(false); });
 confirmable($('designNew'), () => {
   $('designDialog').close();
   newBlankLabel('Boş etiketle başlandı');

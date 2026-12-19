@@ -126,7 +126,8 @@ sekmesinden değişir. Çerçevenin içi boş sayılır: seçmek ya da taşımak
 tasarımları küçük resimleriyle listeler. Bir tasarıma dokunmak onu açar (boyutuyla birlikte), çöp
 kutusuna iki kez dokunmak siler. Açık tasarımı değiştirdikten sonra **Üzerine kaydet** aynı kaydı
 günceller, **Yeni olarak kaydet** ayrı bir kopya oluşturur. Etiketin sağ üst köşesindeki çarpı etiketi
-kapatıp boş bir etiketle başlatır; kaydedilmemiş değişiklik varsa önce kaydetmeyi sorar. Tasarımlar bu cihazdaki tarayıcıda
+kapatıp boş bir etiketle başlatır; kaydedilmemiş değişiklik varsa önce kaydetmeyi sorar. Boş etiket
+**Ekle** menüsü açık gelir ve üzerinde bir şey olmadığı sürece kaydetme düğmeleri pasiftir. Tasarımlar bu cihazdaki tarayıcıda
 saklanır; tarayıcı verileri silinirse onlar da silinir.
 
 ### Simge kütüphanesi
@@ -140,6 +141,7 @@ Aletler ve hırdavat · Elektrik ve elektronik · Ofis ve kırtasiye · Kargo ve
 Yasak ve zorunlu · Geri dönüşüm ve bakım · Sağlık, ilaç ve alerjen
 
 Üstteki arama kutusu bütün kategorilerde Türkçe arar; "cekic" yazmak "çekiç"i de bulur.
+Pencere açıldığında klavye kendiliğinden açılmaz; aramak için kutuya dokunun.
 Simgeyi ekledikten sonra **Düzenle** sekmesindeki **İşaret çerçevesi** onu yasak (çizgili daire),
 uyarı (üçgen), zorunlu (dolu daire) ya da karo işaretine çevirir. "Çocuklardan uzak tutun",
 "Sigara içilmez", "Yüksek gerilim" gibi sık kullanılan işaretler kütüphanede hazır da bulunur.
