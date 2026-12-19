@@ -70,7 +70,7 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
 
 **Yazıyı düzenleme:** seçili bir yazıya yeniden dokununca imleç yazının içinde belirir ve klavye
 açılır; yazı doğrudan etiketin üzerinde değişir. Sol alttaki onay rozeti ya da boş bir yere dokunmak
-yazmayı bitirir. Yeni eklenen yazı hemen yazmaya açık gelir.
+yazmayı bitirir. Yeni eklenen yazı yalnızca seçili gelir; klavye açılmaz.
 
 **Yerleşim:** eklenen ilk öge etiketin tam ortasına gelir. Sonraki ögeler öncekilerin altına dizilir ve
 hepsi birlikte dikeyde yeniden ortalanır; öncekiler bu yüzden biraz yukarı kayar. Çerçeveler bu

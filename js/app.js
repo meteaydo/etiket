@@ -1179,8 +1179,7 @@ function addByType(type) {
   const y = Math.min(height - 6, 3 + (n % 4) * 4);
   if (type === 'text') {
     const el = { type, x: 3, y, w: Math.max(8, width - 6), size: 4, bold: false, align: 'center', font: 'inter', text: 'Yeni metin' };
-    addElement(el);
-    startEditing(el, true); // hemen yazılabilsin: klavye açılır, örnek yazı seçili gelir
+    addElement(el); // yalnızca eklenir; yazmak için yazıya bir kez daha dokunulur
   } else if (type === 'qr') {
     const size = Math.min(20, height - 6, width - 6);
     addElement({ type, x: snap((width - size) / 2), y: snap((height - size) / 2), size, text: 'https://example.com' });
@@ -1196,7 +1195,16 @@ function addByType(type) {
 }
 
 // Ekle menüsü: alt çubuktaki düğmeden açılır; seçilen öge sayfa değişmeden eklenir.
-$('btnAdd').addEventListener('click', () => $('addDialog').showModal());
+$('btnAdd').addEventListener('click', () => {
+  const menu = $('addDialog');
+  menu.showModal();
+  // Menü düğmenin üstünde açılır; üstte yer yoksa (geniş ekran) altında.
+  const btn = $('btnAdd').getBoundingClientRect();
+  const { width, height } = menu.getBoundingClientRect();
+  const above = btn.top >= height + 12;
+  menu.style.left = `${Math.max(8, Math.min(btn.left + 6, window.innerWidth - width - 8))}px`;
+  menu.style.top = above ? `${btn.top - height - 6}px` : `${btn.bottom + 6}px`;
+});
 $('addDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 document.querySelectorAll('[data-add]').forEach((btn) => {
   btn.addEventListener('click', () => {

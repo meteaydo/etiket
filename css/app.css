@@ -303,13 +303,6 @@ body.typing .sheet { height: 50dvh; }
 body.typing .dock.collapsed .sheet { display: flex; }
 
 /* ---------- Panel içerikleri ---------- */
-.add-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
-.add-grid button {
-  min-height: 68px; padding: 0 1px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
-  font-size: 12px; white-space: nowrap;
-}
-
 .layers { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .layers li { display: flex; gap: 6px; }
 .layers .pick {
@@ -583,10 +576,21 @@ body.typing.editing-text .dock { display: none; }
 .fields .stepper input, .type-row .stepper input { padding: 8px 0; font-size: 15px; }
 .seg.icons button { padding: 0; display: grid; place-items: center; min-height: var(--touch); }
 
-/* Ekle menüsü: alt çubuktaki "Ekle" düğmesinden açılır, sayfa değişmez */
-.picker.add-menu { height: auto; }
-.add-menu .add-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
-  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+/* Ekle menüsü: "Ekle" düğmesinin hemen üstünde açılan küçük, tek sütunlu liste.
+   Yeri düğmeye göre betikle verilir (geniş ekranda düğme üstte olduğu için aşağı açılır). */
+.add-menu {
+  position: fixed; inset: auto; margin: 0; padding: 5px;
+  width: max-content; min-width: 168px; max-width: calc(100vw - 16px);
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--paper); color: var(--ink);
+  box-shadow: 0 6px 24px rgba(18, 24, 28, 0.2);
 }
-.add-menu .add-grid button { min-height: 72px; font-size: 14px; }
+.add-menu[open] { display: grid; }
+.add-menu::backdrop { background: transparent; }
+.add-menu button {
+  min-height: 44px; padding: 0 16px 0 12px;
+  display: flex; align-items: center; gap: 12px;
+  border: 0; border-radius: 8px; background: none;
+  font-size: 15px; text-align: left;
+}
+.add-menu button:active { background: var(--liner); }
