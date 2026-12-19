@@ -1,5 +1,5 @@
 // Çevrimdışı çalışma: önce ağı dener (güncel sürüm gelsin), ağ yoksa önbellekten verir.
-const CACHE = 'etiket-yazici-v2';
+const CACHE = 'etiket-yazici-v3';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/printer.js', 'js/protocol.js', 'js/raster.js', 'js/render.js',

@@ -126,11 +126,12 @@ function drawBarcode(ctx, el) {
   } catch {
     return drawPlaceholder(ctx, { x, y, w: dots(30), h }, el.text ? 'geçersiz barkod' : 'barkod');
   }
+  ctx.imageSmoothingEnabled = false; // çizgi kenarları keskin kalsın
   ctx.drawImage(off, x, y);
   return { x, y, w: off.width, h: off.height };
 }
 
-function drawImageEl(ctx, el, onReady) {
+function drawImageEl(ctx, el, onReady, smooth) {
   const x = dots(el.x);
   const y = dots(el.y);
   const w = Math.max(8, dots(el.w));
@@ -163,23 +164,15 @@ function drawImageEl(ctx, el, onReady) {
     if (monoCache.size > 40) monoCache.clear();
     monoCache.set(key, mono);
   }
+  ctx.imageSmoothingEnabled = smooth;
   ctx.drawImage(mono, x, y);
   return { x, y, w, h };
 }
 
-// Etiketi çizer. Dönen değer:
-//   mono   - her nokta için 0/1 (1 = siyah), yazıcıya gidecek veri
-//   boxes  - öge kimliği -> nokta cinsinden kutu (tıklama ve seçim için)
-export function renderLabel(canvas, doc, onAssetReady) {
-  const width = dots(doc.width);
-  const height = dots(doc.height);
-  if (canvas.width !== width) canvas.width = width;
-  if (canvas.height !== height) canvas.height = height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = false;
+// Ögeleri nokta birimleriyle çizer; kutularını (tıklama ve seçim için) döndürür.
+function paint(ctx, doc, onAssetReady, smooth) {
   ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, width, height);
-
+  ctx.fillRect(0, 0, dots(doc.width), dots(doc.height));
   const boxes = new Map();
   for (const el of doc.elements) {
     ctx.save();
@@ -187,12 +180,26 @@ export function renderLabel(canvas, doc, onAssetReady) {
     if (el.type === 'text') box = drawText(ctx, el);
     else if (el.type === 'qr') box = drawQr(ctx, el);
     else if (el.type === 'barcode') box = drawBarcode(ctx, el);
-    else if (el.type === 'image') box = drawImageEl(ctx, el, onAssetReady);
+    else if (el.type === 'image') box = drawImageEl(ctx, el, onAssetReady, smooth);
     ctx.restore();
     if (box) boxes.set(el.id, box);
   }
+  return boxes;
+}
 
-  // Tüm etiketi saf siyah-beyaza indir: ekranda görünen, kağıda çıkanın aynısıdır.
+// Etiketi baskı çözünürlüğünde çizer. Dönen değer:
+//   mono   - her nokta için 0/1 (1 = siyah), yazıcıya gidecek veri
+//   boxes  - öge kimliği -> nokta cinsinden kutu
+export function renderLabel(canvas, doc, onAssetReady) {
+  const width = dots(doc.width);
+  const height = dots(doc.height);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const boxes = paint(ctx, doc, onAssetReady, false);
+
+  // Tüm etiketi saf siyah-beyaza indir: yazıcı gri basamaz.
   const image = ctx.getImageData(0, 0, width, height);
   const mono = threshold(toGray(image.data, width, height), TEXT_LEVEL);
   for (let i = 0, p = 0; i < mono.length; i++, p += 4) {
@@ -203,4 +210,21 @@ export function renderLabel(canvas, doc, onAssetReady) {
   ctx.putImageData(image, 0, 0);
 
   return { mono, width, height, boxes };
+}
+
+// Yumuşak önizleme: aynı çizimi ekranın kendi çözünürlüğünde yapar. Ölçek dönüşümle
+// verildiği için satır kırılımları ve konumlar baskıyla aynıdır; yalnızca kenarlar
+// pürüzsüz görünür. Yazıcıya giden veri renderLabel'dan gelir, bundan etkilenmez.
+export function renderPreview(canvas, doc, cssWidth, pixelRatio = 1) {
+  const baseW = dots(doc.width);
+  const baseH = dots(doc.height);
+  const k = Math.max(1, Math.min(6, (cssWidth * pixelRatio) / baseW));
+  const width = Math.round(baseW * k);
+  const height = Math.round(baseH * k);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(width / baseW, 0, 0, height / baseH, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  paint(ctx, doc, null, true);
 }

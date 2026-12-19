@@ -3,7 +3,7 @@
 import { Printer } from './printer.js';
 import { buildJob } from './protocol.js';
 import { packRows, leftMargin, countBlack } from './raster.js';
-import { renderLabel, DPMM, FONTS } from './render.js';
+import { renderLabel, renderPreview, DPMM, FONTS } from './render.js';
 
 const STORE_KEY = 'etiket-yazici.v1';
 const PRESETS = [[40, 30], [50, 30], [50, 80], [30, 20], [40, 20], [50, 50]];
@@ -78,6 +78,7 @@ function defaults() {
       density: 10, speed: 3, copies: 1,
       headDots: 384, align: 'center', offsetMm: 0,
       chunk: 128, delay: 20, withResponse: false,
+      smooth: true, // yalnızca ekrandaki önizlemeyi etkiler
     },
   };
 }
@@ -200,6 +201,9 @@ function scheduleDraw() {
 
 function draw() {
   rendered = renderLabel(canvas, state.doc, scheduleDraw);
+  if (state.settings.smooth) {
+    renderPreview($('preview'), state.doc, overlay.clientWidth, window.devicePixelRatio || 1);
+  }
   positionSelection();
   updateDeadZones();
 }
@@ -716,6 +720,10 @@ function initSettings() {
   bind('chunk', 'chunk');
   bind('delay', 'delay');
   bind('withResponse', 'withResponse');
+  bind('smooth', 'smooth');
+  const applySmooth = () => { $('liner').classList.toggle('smooth', !!s.smooth); scheduleDraw(); };
+  $('smooth').addEventListener('input', applySmooth);
+  applySmooth();
   syncDocInputs();
 }
 
@@ -846,7 +854,7 @@ if (!Printer.supported) {
 initSettings();
 $('btnUndo').disabled = true;
 setTab('items');
-new ResizeObserver(() => { layoutStage(); positionSelection(); }).observe($('stage'));
+new ResizeObserver(() => { layoutStage(); positionSelection(); scheduleDraw(); }).observe($('stage'));
 wide.addEventListener('change', () => setTab(activeTab));
 refreshAll();
 updateConnection();

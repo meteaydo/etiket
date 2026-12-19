@@ -135,15 +135,26 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   border-radius: var(--radius);
   opacity: 0.75;
 }
-.labelwrap { position: relative; flex: none; width: var(--label-w); height: var(--label-h); }
+.labelwrap {
+  position: relative; flex: none;
+  width: var(--label-w); height: var(--label-h);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px var(--liner-edge);
+}
 #label {
   display: block; width: 100%; height: 100%;
   background: var(--paper);
   border-radius: var(--radius);
   image-rendering: pixelated;
-  box-shadow: 0 0 0 1px var(--liner-edge);
 }
-.liner.continuous #label { box-shadow: 0 -1px 0 var(--liner-edge), 0 1px 0 var(--liner-edge); }
+/* Yumuşak önizleme: aynı etiket ekran çözünürlüğünde çizilip nokta görüntüsünün
+   üstüne konur. Kağıtta gözün gördüğüne yakındır; yazıcıya giden veri değişmez. */
+#preview {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: none; border-radius: var(--radius);
+}
+.liner.smooth #preview { display: block; }
+.liner.continuous .labelwrap { box-shadow: 0 -1px 0 var(--liner-edge), 0 1px 0 var(--liner-edge); }
 
 .overlay { position: absolute; inset: 0; touch-action: none; border-radius: var(--radius); }
 .overlay:focus-visible { outline: 1px dashed var(--muted); outline-offset: 3px; }

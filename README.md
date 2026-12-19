@@ -50,7 +50,10 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
 Aktif sekmeye ya da paneldeki oka tekrar dokunmak paneli kapatır ve etiketi büyütür.
 Geniş ekranda aynı sekmeler sağdaki panelde durur.
 
-Önizleme, yazıcıya giden görüntünün nokta nokta aynısıdır (203 dpi, 8 nokta/mm).
+Yazıcı 203 dpi (8 nokta/mm) basar ve her nokta ya siyah ya beyazdır. **Etiket** sekmesindeki
+**Yumuşak önizleme** açıkken (varsayılan) ekran, etiketi kağıtta göründüğü gibi pürüzsüz gösterir.
+Kapatırsanız yazıcıya giden noktaları birebir görürsünüz; çok küçük yazıların okunup
+okunmayacağını kontrol etmek için kullanışlıdır. Seçenek baskıyı değiştirmez.
 Tasarım ve ayarlar tarayıcıda saklanır; sayfayı kapatıp açınca geri gelir.
 
 ## Baskı beklendiği gibi çıkmazsa
