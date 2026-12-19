@@ -27,12 +27,19 @@ kod) görünür; bu adı yazıcı kendisi yayınlar ve listeyi tarayıcı çizdi
 İlk bağlantıdan sonra uygulama yazıcıyı hatırlar: listede yalnızca o yazıcı gösterilir ve **Baskı**
 sekmesinden ona kendi adınızı verebilirsiniz.
 
-### Baskı sağa ya da sola kayık çıkıyorsa
+### Kalibrasyon: baskı sağa ya da sola kayık çıkıyorsa
 
-**Baskı › Baskı sağa ya da sola kayık çıkıyorsa** bölümünden **Hizalama testi yazdır**a dokunun.
-Çıkan etiketteki cetvelde, etiketin en sol kenarına denk gelen çizginin değerini okuyup aynı bölüme
-yazın ve **Uygula**ya dokunun. Uygulama kağıdın yazıcı kafasındaki yerini buna göre ayarlar; rulo
-ortalanarak takıldığı için ayar bütün etiket genişliklerinde geçerlidir.
+Yazıcı kafası 48 mm'dir ve daha dar etiket bunun bir kısmını kaplar. Uygulamanın, kağıdın kafanın
+neresinde durduğunu bilmesi gerekir. M108'de rulo sağa dayalı durur ve varsayılan ayar buna göredir
+(40 mm etikette ölçüldü: sol kenar cetvelde 7,5 mm). Başka bir yazıcıda ya da baskı kayık çıkarsa
+**Baskı › Kalibre et**:
+
+1. Rulonun yazıcıda nasıl durduğunu seçin: sola dayalı, ortada ya da sağa dayalı.
+2. **Test etiketi yazdır**a dokunun. Etiketin üstüne bir cetvel, ortasına kesikli "orta" çizgisi basılır.
+3. Çizgi etiketin tam ortasından geçene kadar **Sola / Sağa** düğmeleriyle 0,5 mm'lik adımlarla kaydırıp
+   yeniden deneyin. İsterseniz etiketin sol kenarına denk gelen cetvel değerini yazıp tek seferde ayarlayın.
+
+Rulo konumu doğru seçildiyse ayar bütün etiket genişliklerinde geçerlidir.
 
 ### Kendi bilgisayarınızda çalıştırmak (geliştirme için)
 
@@ -123,7 +130,7 @@ kağıttaki baskıyı etkiler; önizlemede fark görünmez.
 
 | Belirti | Deneyin |
 | --- | --- |
-| Baskı sağa ya da sola kayık | "Yatay kaydırma" değerini değiştirin |
+| Baskı sağa ya da sola kayık | Baskı › Kalibre et |
 | Baskı yarım kalıyor, bozuk çıkıyor ya da hiç çıkmıyor | Paket boyutunu 20'ye düşürün ya da onaylı gönderimi açın |
 | Etiket arası boşluğa denk gelmiyor | Kağıt türünü kontrol edin (aralıklı / sürekli / siyah işaretli) |
 | Soluk baskı | Koyuluğu artırın, hızı düşürün |

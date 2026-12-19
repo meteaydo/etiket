@@ -80,7 +80,8 @@ function defaults() {
     },
     settings: {
       density: 10, speed: 3, copies: 1,
-      headDots: 384, align: 'center', offsetMm: 0,
+      // M108'de rulo sağa dayalı durur; etiketin sağ kenarı kafanın 47,5 mm'sine gelir (ölçüldü).
+      headDots: 384, align: 'right', offsetMm: -0.5, calib: 2,
       chunk: 128, delay: 20, withResponse: false,
       smooth: true, // yalnızca ekrandaki önizlemeyi etkiler
       rulers: false, // milimetre cetvelleri
@@ -97,6 +98,11 @@ function load() {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY));
     if (saved?.doc?.elements) {
       for (const el of saved.doc.elements) el.rot ??= 0; // döndürme sonradan eklendi
+      // Eski sürüm ruloyu ortada sayıyordu; o hizalama ayarı yeni varsayılanla değiştirilir.
+      if (saved.settings && saved.settings.calib !== 2) {
+        delete saved.settings.align;
+        delete saved.settings.offsetMm;
+      }
       return { doc: { ...base.doc, ...saved.doc }, settings: { ...base.settings, ...saved.settings } };
     }
   } catch { /* kayıt yoksa ya da bozuksa varsayılanla başla */ }
@@ -417,7 +423,7 @@ function updateDeadZones() {
   $('stageNote').textContent = g.cutLeft + g.cutRight > 0
     ? `Yazıcı kafası ${(g.headDots / DPMM).toFixed(0)} mm: taralı kenar basılmaz`
     : '';
-  syncCalibInput();
+  syncCalib();
 }
 
 // ---------- Seçim ve sürükleme ----------
@@ -1565,8 +1571,6 @@ function initSettings() {
   bind('speed', 'speed');
   bind('copies', 'copies');
   bind('headDots', 'headDots');
-  bind('align', 'align', String);
-  bind('offsetMm', 'offsetMm');
   bind('chunk', 'chunk');
   bind('delay', 'delay');
   bind('withResponse', 'withResponse');
@@ -1897,37 +1901,99 @@ async function calibrationJob() {
   return packRows(mono, head, height, head, 0);
 }
 
-$('btnCalibPrint').addEventListener('click', async () => {
-  const ok = await sendToPrinter(calibrationJob, 1, 'Hizalama testi yazıcıya gönderildi');
-  if (ok) {
-    $('calibInfo').hidden = false;
-    $('calibInfo').textContent = 'Test etiketinin sol kenarındaki çizginin değerini yukarıya yazıp "Uygula"ya dokunun.';
+// ---------- Kalibrasyon penceresi ----------
+
+const mmText = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+
+// Pencereyi o anki ayara göre günceller: rulo konumu, kaydırma ve küçük şema.
+function syncCalib() {
+  const s = state.settings;
+  const g = printGeometry();
+  const headMm = g.headDots / DPMM;
+  const left = g.left / DPMM;
+  const w = state.doc.width;
+  for (const btn of $('calibAlign').children) btn.setAttribute('aria-pressed', String(btn.dataset.align === s.align));
+  $('calibValue').textContent = s.offsetMm === 0 ? '0 mm' : `${mmText(Math.abs(s.offsetMm))} mm ${s.offsetMm > 0 ? 'sağa' : 'sola'}`;
+  $('calibRead').textContent = `Bu ayarla ${w} mm'lik etiketin sol kenarı test cetvelinde ${mmText(left)}, `
+    + `ortası ${mmText(left + w / 2)} değerine denk gelir.`;
+  if (document.activeElement !== $('calibLeft')) $('calibLeft').value = left;
+
+  // Şema: üstte yazıcı kafasının cetveli, altında etiketin kafaya göre durduğu yer.
+  const ticks = [];
+  for (let mm = 0; mm <= headMm; mm += 2) {
+    const major = mm % 10 === 0;
+    ticks.push(`<path d="M${mm} 5v${major ? 2.6 : 1.4}"/>`);
+    if (major) ticks.push(`<text x="${mm}" y="3.6">${mm}</text>`);
   }
+  $('calibView').innerHTML = `<svg viewBox="-3 0 ${headMm + 6} 21" role="img">
+    <g fill="none" stroke="var(--ink)" stroke-width="0.25" font-size="2.6" text-anchor="middle">
+      <g fill="var(--muted)" stroke="none">${ticks.filter((t) => t.startsWith('<text')).join('')}</g>
+      ${ticks.filter((t) => t.startsWith('<path')).join('')}
+      <path d="M0 5h${headMm}"/>
+    </g>
+    <rect x="${left}" y="9" width="${w}" height="10.5" rx="1" fill="var(--paper)" stroke="var(--led)" stroke-width="0.4"/>
+    <path d="M${left + w / 2} 8v12.5" stroke="var(--guide)" stroke-width="0.4" stroke-dasharray="1 0.8"/>
+    <text x="${left + w / 2 + 1.2}" y="15.6" font-size="2.6" fill="var(--muted)">etiket ${w} mm</text>
+  </svg>`;
+}
+
+function calibChanged() {
+  updateDeadZones(); // şemayı ve taralı kenarları günceller
+  store();
+  $('calibStatus').hidden = true;
+}
+
+for (const btn of $('calibAlign').children) {
+  btn.addEventListener('click', () => {
+    state.settings.align = btn.dataset.align;
+    calibChanged();
+  });
+}
+
+function nudgeCalib(step) {
+  const s = state.settings;
+  s.offsetMm = Math.max(-20, Math.min(20, snap(s.offsetMm + step)));
+  calibChanged();
+}
+$('calibNudgeLeft').addEventListener('click', () => nudgeCalib(-0.5));
+$('calibNudgeRight').addEventListener('click', () => nudgeCalib(0.5));
+
+$('btnCalibrate').addEventListener('click', () => {
+  syncCalib();
+  $('calibStatus').hidden = true;
+  $('calibDialog').showModal();
+});
+$('calibClose').addEventListener('click', () => $('calibDialog').close());
+$('calibDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+$('btnCalibPrint').addEventListener('click', async () => {
+  const note = $('calibStatus');
+  note.hidden = false;
+  note.textContent = 'Test etiketi gönderiliyor…';
+  const ok = await sendToPrinter(calibrationJob, 1, 'Test etiketi yazıcıya gönderildi');
+  // Durum satırı pencerenin arkasında kalır; sonucu burada da göster.
+  note.textContent = ok
+    ? 'Test etiketi gönderildi. Kesikli "orta" çizgisi etiketin ortasında değilse baskıyı kaydırıp yeniden yazdırın.'
+    : `Yazdırılamadı: ${$('status').textContent}`;
 });
 
-// Sol kenardaki değerden kağıdın ortasını bulur ve yatay kaydırmayı ona göre ayarlar.
-// Rulo ortalanarak takıldığı için ayar bütün etiket genişliklerinde geçerlidir.
+// Cetvelden okunan sol kenar değerine göre kaydırmayı tek seferde ayarlar.
 $('btnCalibApply').addEventListener('click', () => {
   const left = parseFloat($('calibLeft').value);
   if (Number.isNaN(left)) return;
   const s = state.settings;
-  s.align = 'center';
-  s.offsetMm = snap(left + state.doc.width / 2 - s.headDots / DPMM / 2);
-  syncSettingsInputs();
-  updateDeadZones();
-  store();
   const g = printGeometry();
-  const cut = g.cutLeft + g.cutRight;
-  $('calibInfo').hidden = false;
-  $('calibInfo').textContent = `Ayarlandı: yatay kaydırma ${s.offsetMm} mm. `
-    + (cut ? `Etiketin ${(cut / DPMM).toFixed(1)} mm'lik kenarı yazıcı kafasının dışında kalıyor; orası basılamaz. ` : '')
-    + 'Testi yeniden yazdırın: kesikli "orta" çizgisi etiketin tam ortasından geçmeli. Azıcık kayıksa değeri 0,5 artırıp azaltın.';
-  setStatus('Yatay hizalama ayarlandı', 'ok');
+  s.offsetMm = Math.max(-20, Math.min(20, snap(left - leftMargin(g.labelDots, g.headDots, s.align, 0) / DPMM)));
+  calibChanged();
+  $('calibStatus').hidden = false;
+  $('calibStatus').textContent = 'Ayarlandı. Testi yeniden yazdırıp "orta" çizgisinin etiketin ortasından geçtiğine bakın.';
 });
 
-function syncCalibInput() {
-  if (document.activeElement !== $('calibLeft')) $('calibLeft').value = printGeometry().left / DPMM;
-}
+confirmable($('calibReset'), () => {
+  const base = defaults().settings;
+  Object.assign(state.settings, { align: base.align, offsetMm: base.offsetMm });
+  calibChanged();
+});
 
 $('printerNick').addEventListener('input', () => {
   state.settings.printerNick = $('printerNick').value;

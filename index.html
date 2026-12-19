@@ -28,6 +28,7 @@
     <symbol id="i-multi" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 3.1"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></symbol>
     <symbol id="i-group" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 3.1"/><rect x="7" y="7" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1"/></symbol>
     <symbol id="i-ungroup" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.2"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.2"/><path d="M15 4.5h3.5a1 1 0 0 1 1 1V9M9 19.5H5.5a1 1 0 0 1-1-1V15" stroke-dasharray="2.2 2.6"/></symbol>
+    <symbol id="i-calib" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></symbol>
     <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><rect x="8.5" y="9.5" width="7" height="5" rx="1"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5.5 13a6.5 6.5 0 1 0 1.9-5.6L5 9.5"/><path d="M5 4.5v5h5"/></symbol>
@@ -210,36 +211,16 @@
             <button type="button" class="reset" id="resetPrint">
               <svg class="ic"><use href="#i-reset"/></svg><span>Baskı ayarlarını sıfırla</span></button>
 
-            <details class="more help" id="calibBox">
-              <summary>Baskı sağa ya da sola kayık çıkıyorsa</summary>
-              <ol>
-                <li>Kullandığınız etiket yazıcıda takılıyken test etiketini yazdırın.</li>
-                <li>Çıkan etiketin üstünde bir cetvel var. Etiketin <b>en sol kenarına</b> denk gelen
-                  çizginin değerini okuyun. Çift sayılar yazılıdır; aralarındaki kısa çizgiler tek sayılardır.</li>
-                <li>Değeri aşağıya yazıp "Uygula"ya dokunun.</li>
-              </ol>
-              <button type="button" id="btnCalibPrint">Hizalama testi yazdır</button>
-              <div class="field"><span>Sol kenardaki çizginin değeri (mm)</span>
-                <input type="number" id="calibLeft" min="-20" max="60" step="0.5" inputmode="decimal" aria-label="Sol kenardaki çizginin değeri (mm)"></div>
-              <p class="hint">"0" çizgisinin solunda boş yer kalıyorsa o boşluğu eksi sayı olarak yazın (ör. -2).</p>
-              <button type="button" id="btnCalibApply">Uygula</button>
-              <p class="hint note" id="calibInfo" hidden></p>
-            </details>
+            <button type="button" class="calib-open" id="btnCalibrate">
+              <svg class="ic"><use href="#i-calib"/></svg><span>Kalibre et</span></button>
+            <p class="hint">Baskı etikette sağa ya da sola kayık çıkıyorsa buradan düzeltin.
+              Her yazıcı için bir kez yapılır.</p>
 
             <details class="more">
               <summary>Yazıcı ayarları</summary>
               <div class="field"><span>Kafa genişliği (nokta)</span>
                 <input type="number" id="headDots" min="96" max="1248" step="8" inputmode="numeric" aria-label="Kafa genişliği (nokta)"></div>
               <p class="hint">M108, M110 ve M120 için 384 (48 mm).</p>
-              <label class="field"><span>Kağıdın kafadaki konumu</span>
-                <select id="align">
-                  <option value="center">Ortada</option>
-                  <option value="left">Sola dayalı</option>
-                  <option value="right">Sağa dayalı</option>
-                </select></label>
-              <div class="field"><span>Yatay kaydırma (mm)</span>
-                <input type="number" id="offsetMm" min="-20" max="20" step="0.5" inputmode="decimal" aria-label="Yatay kaydırma (mm)"></div>
-              <p class="hint">Baskı sağa ya da sola kayık çıkıyorsa buradan düzeltin.</p>
               <div class="row">
                 <div class="field"><span>Paket boyutu (bayt)</span>
                   <input type="number" id="chunk" min="20" max="512" step="1" inputmode="numeric" aria-label="Paket boyutu (bayt)"></div>
@@ -279,6 +260,51 @@
       <button type="button" class="primary" id="fontDone">Tamam</button>
     </header>
     <ul id="fontList"></ul>
+  </dialog>
+
+  <dialog class="picker calib" id="calibDialog" aria-labelledby="calibTitle">
+    <header>
+      <h2 id="calibTitle">Yazıcıyı kalibre et</h2>
+      <button type="button" class="primary" id="calibClose">Tamam</button>
+    </header>
+    <div class="calib-body">
+      <div class="field"><span>Rulo yazıcıda nasıl duruyor?</span>
+        <div class="seg" id="calibAlign" role="group" aria-label="Rulo yazıcıda nasıl duruyor?">
+          <button type="button" data-align="left">Sola dayalı</button>
+          <button type="button" data-align="center">Ortada</button>
+          <button type="button" data-align="right">Sağa dayalı</button>
+        </div></div>
+      <p class="hint">Yazıcıya üstten bakın. Dar etiket takınca rulo bir kenara yaslanıyorsa o kenarı,
+        iki yandan eşit sıkışıyorsa "Ortada"yı seçin.</p>
+
+      <div class="calib-view" id="calibView" aria-hidden="true"></div>
+      <p class="hint" id="calibRead"></p>
+
+      <div class="field"><span>Baskıyı kaydır</span>
+        <div class="nudge">
+          <button type="button" id="calibNudgeLeft" aria-label="Baskıyı 0,5 mm sola kaydır">◀ Sola</button>
+          <output id="calibValue"></output>
+          <button type="button" id="calibNudgeRight" aria-label="Baskıyı 0,5 mm sağa kaydır">Sağa ▶</button>
+        </div></div>
+      <p class="hint">Baskı etikette sola kayıksa "Sağa", sağa kayıksa "Sola" ile düzeltin. Her dokunuş 0,5 mm.</p>
+
+      <button type="button" class="calib-open" id="btnCalibPrint">Test etiketi yazdır</button>
+      <p class="hint note" id="calibStatus" hidden></p>
+      <p class="hint">Test etiketinin üstünde bir cetvel, ortasında kesikli "orta" çizgisi basılır.
+        Çizgi etiketin tam ortasından geçene kadar kaydırıp yeniden deneyin.</p>
+
+      <details class="more">
+        <summary>Cetvelden okuyup tek seferde ayarla</summary>
+        <p class="hint">Test etiketinde, etiketin <b>en sol kenarına</b> denk gelen çizginin değerini yazın.
+          Çift sayılar yazılıdır; aralarındaki kısa çizgiler tek sayılardır. "0" çizgisinin solunda boş yer
+          kalıyorsa o boşluğu eksi sayı olarak yazın (ör. -2).</p>
+        <div class="field"><span>Sol kenardaki çizginin değeri (mm)</span>
+          <input type="number" id="calibLeft" min="-20" max="60" step="0.5" inputmode="decimal" aria-label="Sol kenardaki çizginin değeri (mm)"></div>
+        <button type="button" id="btnCalibApply">Uygula</button>
+      </details>
+      <button type="button" class="reset" id="calibReset">
+        <svg class="ic"><use href="#i-reset"/></svg><span>Kalibrasyonu sıfırla</span></button>
+    </div>
   </dialog>
 
   <dialog class="picker icons" id="iconDialog" aria-labelledby="iconTitle">
