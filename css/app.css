@@ -385,6 +385,8 @@ body.typing .dock.collapsed .sheet { display: flex; }
 .more summary::-webkit-details-marker { display: none; }
 .more summary::after { content: ""; margin-left: auto; width: 9px; height: 9px; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg); }
 .more[open] summary::after { transform: rotate(-135deg); }
+.help ol { margin: 0 0 4px; padding-left: 22px; display: grid; gap: 7px; }
+.help { margin-top: 8px; border-top: 0; }
 .more pre {
   margin: 0 0 8px; max-height: 190px; overflow: auto;
   font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all;

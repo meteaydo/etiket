@@ -45,6 +45,13 @@ export class Printer extends EventTarget {
   // Tarayıcının cihaz seçme penceresini açar. Bir tıklama içinden çağrılmalıdır.
   async connect() {
     if (!Printer.supported) throw new Error('Bu tarayıcı Web Bluetooth desteklemiyor');
+    // Bluetooth kapalıysa cihaz penceresi boş kalır; önceden anlaşılır bir hata ver.
+    const available = await navigator.bluetooth.getAvailability?.().catch(() => true);
+    if (available === false) {
+      const err = new Error('Bluetooth kapalı ya da bu cihazda yok');
+      err.name = 'BluetoothOffError';
+      throw err;
+    }
     const device = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true,
       optionalServices: KNOWN_SERVICES,

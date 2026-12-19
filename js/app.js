@@ -1009,10 +1009,23 @@ function updateConnection() {
 }
 
 function explain(err) {
-  if (err?.name === 'NotFoundError') return 'Yazıcı seçilmedi.';
+  if (err?.name === 'BluetoothOffError') return 'Bluetooth kapalı. Telefonun Bluetooth\'unu açıp yeniden deneyin.';
+  if (err?.name === 'NotFoundError') {
+    return /cancel/i.test(err.message || '')
+      ? 'Listeden yazıcı seçilmedi. Yazıcı listede yoksa aşağıdaki adımlara bakın.'
+      : 'Yakında Bluetooth yazıcı bulunamadı. Aşağıdaki adımlara bakın.';
+  }
+  if (err?.name === 'NotAllowedError') return 'Bluetooth izni verilmedi. Chrome\'un site ayarlarından Bluetooth iznini açın.';
   if (err?.name === 'SecurityError') return 'Tarayıcı Bluetooth iznini vermedi. Sayfayı https ya da http://localhost üzerinden açın.';
   if (err?.name === 'NetworkError') return 'Yazıcıya ulaşılamadı. Açık ve yakında olduğundan, başka bir uygulamaya bağlı olmadığından emin olun.';
   return err?.message || String(err);
+}
+
+// Bağlanılamadığında Baskı sekmesindeki yardım adımlarını açar.
+function showConnectHelp() {
+  setTab('print');
+  $('connectHelp').open = true;
+  $('sheetBody').scrollTop = 0;
 }
 
 async function connect() {
@@ -1022,9 +1035,11 @@ async function connect() {
   try {
     await printer.connect();
     setStatus(`${printer.name} bağlandı`, 'ok');
+    $('connectHelp').open = false;
   } catch (err) {
     log(`hata: ${err?.name || ''} ${err?.message || err}`);
     setStatus(explain(err), 'error');
+    showConnectHelp();
   } finally {
     busy = false;
     updateConnection();
@@ -1072,6 +1087,7 @@ async function print() {
   } catch (err) {
     log(`hata: ${err?.name || ''} ${err?.message || err}`);
     setStatus(explain(err), 'error');
+    if (!printer.connected) showConnectHelp();
   } finally {
     busy = false;
     $('progress').hidden = true;

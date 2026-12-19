@@ -129,6 +129,20 @@
               <span id="connText2">Yazıcı bağlı değil</span>
               <button type="button" id="btnConnect2">Bağlan</button>
             </div>
+            <details class="more help" id="connectHelp">
+              <summary>Yazıcı listede görünmüyorsa</summary>
+              <ol>
+                <li>Yazıcıyı açın; ışığı yanıyor olmalı.</li>
+                <li>Print Master uygulamasını tamamen kapatın. Yazıcı aynı anda tek bir uygulamaya bağlanır.</li>
+                <li>Telefonun Bluetooth'unu açın. Android'in Bluetooth ayarlarından eşleştirmeniz gerekmez.</li>
+                <li>Chrome izin isterse "Yakındaki cihazlar"a izin verin. Eski Android sürümlerinde
+                  konum izni ve açık konum gerekir.</li>
+                <li>"Bağlan"a dokunun ve birkaç saniye bekleyin; tarama biraz sürer.</li>
+                <li>Listede yazıcıyı adıyla seçin. Ad genellikle yazıcının altındaki etikette yazan
+                  seri numarasıdır.</li>
+              </ol>
+              <p class="hint">Hâlâ görünmüyorsa yazıcıyı kapatıp açın ve yeniden deneyin.</p>
+            </details>
             <label class="field"><span>Koyuluk <output id="densityOut"></output></span>
               <input type="range" id="density" min="1" max="15" step="1"></label>
             <p class="hint">Yazıcı kafasının ısısı. Baskı soluk çıkıyorsa artırın; harfler dolup
