@@ -13,6 +13,7 @@
   --led-dark: #0f33a8;
   --warn: #9a4d07;
   --danger: #b3261e;
+  --guide: #c2187a;   /* döndürme kılavuz çizgileri */
   --display: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
   --body: "Avenir Next", Roboto, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, Menlo, Consolas, monospace;
@@ -150,32 +151,59 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 .overlay { position: absolute; inset: 0; touch-action: none; border-radius: var(--radius); }
 .overlay:focus-visible { outline: 1px dashed var(--muted); outline-offset: 3px; }
-.sel { position: absolute; border: 2px solid var(--led); border-radius: 2px; }
+/* Seçim: her ögenin kendi (dönmüş olabilen) çerçevesi .outlines içinde çizilir.
+   .sel hepsini saran dikdörtgendir; rozetler ve tutamaç onun köşelerinde durur. */
+.outlines, .guides { position: absolute; inset: 0; pointer-events: none; }
+.outlines i { position: absolute; border: 2px solid var(--led); border-radius: 2px; }
+.sel { position: absolute; border: 1px dashed transparent; border-radius: 2px; }
+.sel.multi { border-color: var(--led); }
 .handle {
-  position: absolute; right: -12px; bottom: -12px;
-  width: 22px; height: 22px;
+  position: absolute; left: var(--bx, 100%); top: var(--by, 100%);
+  width: 22px; height: 22px; box-sizing: border-box;
   background: var(--paper);
   border: 2.5px solid var(--led);
   border-radius: 50%;
   cursor: nwse-resize;
 }
 /* Parmakla tutmak kolay olsun diye görünmez dokunma alanı */
-.handle::after { content: ""; position: absolute; inset: -14px; }
+.handle::after { content: ""; position: absolute; inset: -11px; }
 
-/* Seçili ögenin sol üst köşesindeki silme düğmesi: 40 px dokunma alanı, içinde 28 px rozet.
-   Yeri (--dx, --dy) seçim kutusuna göre hesaplanır, etiket alanının dışına taşmaz. */
-.sel-delete {
-  position: absolute; left: var(--dx, -30px); top: var(--dy, -30px);
+/* Seçimin köşelerindeki rozetler: 40 px dokunma alanı, içinde 28 px daire.
+   Sol üst sil, sağ üst döndür, sol alt grupla; sağ alt köşe boyut tutamacınındır.
+   Yerleri (--bx, --by) betikle hesaplanır, görünür alanın dışına taşmaz. */
+.badge {
+  position: absolute; left: var(--bx, -30px); top: var(--by, -30px);
   width: 40px; height: 40px; min-height: 0; padding: 0;
   display: grid; place-items: center;
-  border: 0; background: none; color: var(--danger);
+  border: 0; background: none; color: var(--led);
   touch-action: none;
 }
-.sel-delete .ic {
+.badge .ic {
   width: 28px; height: 28px; padding: 5px; box-sizing: border-box;
-  background: var(--paper); border: 2px solid var(--danger); border-radius: 50%;
+  background: var(--paper); border: 2px solid currentColor; border-radius: 50%;
 }
-.sel-delete:active .ic { background: var(--danger); color: #fff; }
+.badge:active .ic { background: var(--led); color: #fff; border-color: var(--led); }
+.sel-delete { color: var(--danger); }
+.sel-delete:active .ic { background: var(--danger); border-color: var(--danger); }
+.sel-group { color: var(--ink); }
+.sel-group:active .ic { background: var(--ink); border-color: var(--ink); }
+.sel-rotate { cursor: grab; }
+/* Döndürürken rozetler parmağın altında oynamasın */
+.sel.rotating .badge, .sel.rotating .handle { visibility: hidden; }
+
+/* Döndürme kılavuzu: tam 90° katlarında yatay ve dikey eksen, 45°'lerde çapraz */
+.guides i { position: absolute; left: var(--gx); top: var(--gy); background: var(--guide); }
+.guides i:first-child { width: 4000px; height: 1px; margin-left: -2000px; }
+.guides i:last-child { width: 1px; height: 4000px; margin-top: -2000px; }
+.guides.diag { transform: rotate(45deg); transform-origin: var(--gx) var(--gy); }
+.angle-chip {
+  position: absolute; transform: translate(-50%, -100%);
+  padding: 3px 8px; border-radius: 6px;
+  background: var(--ink); color: #fff;
+  font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  pointer-events: none; white-space: nowrap;
+}
+.angle-chip.exact { background: var(--guide); }
 
 /* Yazıcı kafasının ulaşamadığı kenar */
 .dead {
@@ -213,7 +241,9 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   font-size: 13px; color: var(--muted);
 }
 #stageInfo { flex: 1; min-width: 0; padding-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.foot-tools { flex: none; display: flex; align-items: center; }
+.foot-tools { flex: none; display: flex; align-items: center; margin-left: auto; }
+/* Dar ekranda bütün düğmeler görünürken ölçü yazısına yer kalmaz */
+.stage-foot.tight #stageInfo { display: none; }
 .foot-sep { width: 1px; height: 20px; margin: 0 2px; background: var(--line); }
 .stage-foot .icon-btn { width: 40px; min-height: 40px; height: 40px; border-radius: 0; color: var(--ink); }
 .stage-foot .icon-btn[aria-pressed="true"] { color: var(--led); background: #e8edfc; }
@@ -392,6 +422,8 @@ body.typing .dock.collapsed .sheet { display: flex; }
 .chips button { flex: none; min-height: 38px; padding: 0 13px; border-radius: 19px; font-size: 14px; white-space: nowrap; }
 .chips button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .picker.icons .hint { flex: none; margin: 6px 14px 0; }
+.icon-mode { flex: none; margin: 8px 14px 0; }
+.icon-mode button { flex: 1; }
 .icon-grid {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); grid-auto-rows: max-content; gap: 6px; align-content: start;
@@ -474,3 +506,13 @@ body.typing .dock.collapsed .sheet { display: flex; }
   button:hover:not(:disabled):not(.primary):not(.tab-print) { border-color: var(--muted); }
   .tabs button:hover { color: var(--ink); }
 }
+
+/* Grup ve çoklu seçim paneli */
+.members { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.members .pick {
+  width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+  min-height: 48px; padding: 6px 12px;
+}
+.members .pick > span { min-width: 0; display: flex; flex-direction: column; }
+.members .pick small { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.back-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-bottom: 6px; padding: 0 12px; }

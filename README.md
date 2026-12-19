@@ -49,9 +49,24 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
    Yazı yazarken klavye açıldığında ekranda yalnızca etiket ve yazdığınız alan kalır.
 5. **Yazdır**'a dokunun.
 
-Seçili ögenin sol üst köşesindeki çöp kutusu rozeti ögeyi siler. Etiketin altındaki şeritte
-geri al, ileri al, kopyala ve yapıştır düğmeleri durur; yapıştırılan kopya asıl ögenin biraz
-sağ altına eklenir. Bilgisayarda Ctrl/⌘ + Z, Shift + Z, C ve V kısayolları da çalışır.
+Seçili ögenin köşelerinde dört denetim durur: sol üstte sil, sağ üstte döndür, sağ altta
+boyutlandırma tutamacı, birden çok öge seçiliyken sol altta grupla / grubu çöz.
+
+- **Döndürme:** rozete dokunmak ögeyi 90° çevirir; rozeti sürüklemek serbest döndürür. Açı
+  45°'nin katlarına yaklaşınca yakalanır; tam 0°, 90°, 180° ve 270°'de yatay ve dikey eksen
+  çizgileri, 45°'lik ara açılarda çapraz çizgiler görünür. Açı **Düzenle** panelinden de yazılabilir.
+  90° ve katlarında çizim nokta ızgarasına oturur; QR ve barkodu yalnızca bu açılarda döndürün.
+- **Çoklu seçim:** etiketin altındaki şeritte kesikli kare düğmesini açıp ögelere tek tek dokunun
+  (bilgisayarda Shift ile tıklayın). Seçili ögeler birlikte taşınır, döner, boyutlanır, kopyalanır, silinir.
+- **Grup:** gruplanan ögeler tek dokunuşla birlikte seçilir. Gruptaki bir ögeye ikinci kez dokunmak
+  yalnızca onu seçer; paneldeki **Gruba dön** grubun tamamına geri götürür.
+
+Simge eklerken **Simge + yazı** seçilirse simgenin altına adı sıradan bir metin kutusu olarak
+eklenir ve ikisi gruplanır; yazı panelden düzeltilir.
+
+Şeritteki diğer düğmeler geri al, ileri al, kopyala ve yapıştırdır; yapıştırılan kopya asıl ögenin
+biraz sağ altına eklenir. Bilgisayarda Ctrl/⌘ + Z, Shift + Z, C, V, G (grupla), Shift + G (çöz) ve
+A (hepsini seç) kısayolları da çalışır.
 
 Aktif sekmeye ya da paneldeki oka tekrar dokunmak paneli kapatır ve etiketi büyütür.
 Etiketin altındaki cetvel simgesi milimetre cetvellerini açıp kapatır (varsayılan kapalı).

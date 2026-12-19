@@ -3,7 +3,10 @@
 import { Printer } from './printer.js';
 import { buildJob } from './protocol.js';
 import { packRows, leftMargin, countBlack } from './raster.js';
-import { renderLabel, renderPreview, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf } from './render.js';
+import {
+  renderLabel, renderPreview, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf,
+  boundsOf, boxContains, normAngle,
+} from './render.js';
 
 const STORE_KEY = 'etiket-yazici.v1';
 const PRESETS = [[40, 30], [50, 30], [50, 80], [30, 20], [40, 20], [50, 50]];
@@ -16,6 +19,7 @@ const MEDIA_NAMES = { gap: 'Aralıklı', continuous: 'Sürekli rulo', mark: 'Siy
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const snap = (mm, step = 0.5) => Math.round(mm / step) * step;
+const r3 = (v) => Math.round(v * 1000) / 1000;
 const newId = () => Math.random().toString(36).slice(2, 10);
 const wide = window.matchMedia('(min-width: 900px)');
 
@@ -70,8 +74,8 @@ function defaults() {
       height: 30,
       media: 'gap',
       elements: [
-        { id: newId(), type: 'text', x: 3, y: 5, w: 34, size: 7, bold: true, align: 'center', font: 'inter', text: 'Merhaba' },
-        { id: newId(), type: 'text', x: 3, y: 16, w: 34, size: 3, bold: false, align: 'center', font: 'inter', text: 'Bu yazıya dokunup düzenleyin' },
+        { id: newId(), type: 'text', x: 3, y: 5, w: 34, size: 7, bold: true, align: 'center', font: 'inter', text: 'Merhaba', rot: 0 },
+        { id: newId(), type: 'text', x: 3, y: 16, w: 34, size: 3, bold: false, align: 'center', font: 'inter', text: 'Bu yazıya dokunup düzenleyin', rot: 0 },
       ],
     },
     settings: {
@@ -80,6 +84,7 @@ function defaults() {
       chunk: 128, delay: 20, withResponse: false,
       smooth: true, // yalnızca ekrandaki önizlemeyi etkiler
       rulers: false, // milimetre cetvelleri
+      iconText: false, // simge eklerken adını da metin olarak ekle
     },
   };
 }
@@ -89,6 +94,7 @@ function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY));
     if (saved?.doc?.elements) {
+      for (const el of saved.doc.elements) el.rot ??= 0; // döndürme sonradan eklendi
       return { doc: { ...base.doc, ...saved.doc }, settings: { ...base.settings, ...saved.settings } };
     }
   } catch { /* kayıt yoksa ya da bozuksa varsayılanla başla */ }
@@ -97,7 +103,9 @@ function load() {
 
 const state = load();
 const history = [JSON.stringify(state.doc)];
-let selectedId = null;
+let selection = [];      // seçili ögelerin kimlikleri
+let enteredGroup = null; // içine girilen grup: üyeleri tek tek seçilir
+let multiMode = false;   // çoklu seçim düğmesi açık mı
 let rendered = null;
 let busy = false;
 let activeTab = 'items';
@@ -116,7 +124,7 @@ const future = []; // geri alınan adımlar; yeni bir değişiklik yapılınca b
 function syncEditButtons() {
   $('btnUndo').disabled = history.length < 2;
   $('btnRedo').disabled = !future.length;
-  $('btnCopy').disabled = !selectedId;
+  $('btnCopy').disabled = !selection.length;
   $('btnPaste').disabled = !clipboard;
 }
 
@@ -148,7 +156,8 @@ function persist() {
 
 function restore(json) {
   state.doc = JSON.parse(json);
-  if (!state.doc.elements.some((e) => e.id === selectedId)) selectedId = null;
+  selection = selection.filter((id) => state.doc.elements.some((e) => e.id === id));
+  if (enteredGroup && !state.doc.elements.some((e) => e.group === enteredGroup)) enteredGroup = null;
   syncDocInputs();
   refreshAll();
   syncEditButtons();
@@ -171,44 +180,86 @@ function redo() {
 
 // ---------- Kopyala, yapıştır ----------
 
-let clipboard = null; // kopyalanan ögenin JSON'u (yalnızca bu oturumda)
+let clipboard = null; // kopyalanan ögelerin JSON'u (yalnızca bu oturumda)
 let pasteCount = 0;
 
 function copySelected() {
-  const el = selected();
-  if (!el) return;
-  clipboard = JSON.stringify(el);
+  const els = selectedEls();
+  if (!els.length) return;
+  clipboard = JSON.stringify(els);
   pasteCount = 0;
   syncEditButtons();
 }
 
-// Kopyayı her seferinde biraz daha kaydırarak ekler; üst üste binip gözden kaçmasın.
-function pasteElement() {
-  if (!clipboard) return;
-  const el = JSON.parse(clipboard);
-  pasteCount += 1;
+// Ögelerin kopyalarını biraz kaydırarak ekler ve seçer. Kopyalar asıllarının grubuna
+// katılmaz; birlikte kopyalanan grup üyeleri kendi aralarında yeni bir grup olur.
+function insertCopies(list, offset) {
   const { width, height } = state.doc;
-  el.id = newId();
   // Kopya etiketin dışına taşmasın: genişliği ya da boyu bilinen ögeler kenarda durur.
-  const maxX = Math.max(0, width - (el.w || el.size || 3));
-  const maxY = Math.max(0, height - (el.h || el.size || 3));
-  el.x = snap(Math.max(0, Math.min(el.x + 2 * pasteCount, Math.max(el.x, maxX))));
-  el.y = snap(Math.max(0, Math.min(el.y + 2 * pasteCount, Math.max(el.y, maxY))));
-  state.doc.elements.push(el);
-  selectedId = el.id;
+  const room = (el, pos, size, limit) => Math.max(0, limit - (el[size] || el.size || 3) - el[pos]);
+  const dx = Math.min(offset, ...list.map((el) => room(el, 'x', 'w', width)));
+  const dy = Math.min(offset, ...list.map((el) => room(el, 'y', 'h', height)));
+  const counts = {};
+  for (const el of list) if (el.group) counts[el.group] = (counts[el.group] || 0) + 1;
+  const groups = new Map();
+  const copies = list.map((src) => {
+    const el = structuredClone(src);
+    el.id = newId();
+    el.x = r3(el.x + dx);
+    el.y = r3(el.y + dy);
+    if (el.group && counts[el.group] > 1) {
+      if (!groups.has(el.group)) groups.set(el.group, newId());
+      el.group = groups.get(el.group);
+    } else {
+      delete el.group;
+    }
+    return el;
+  });
+  state.doc.elements.push(...copies);
+  enteredGroup = null;
+  selection = copies.map((el) => el.id);
   draw();
   renderLayers();
   renderProps();
   persist();
 }
 
-const selected =() => state.doc.elements.find((e) => e.id === selectedId) || null;
+function pasteElement() {
+  if (!clipboard) return;
+  pasteCount += 1;
+  insertCopies(JSON.parse(clipboard), 2 * pasteCount);
+}
+
+// ---------- Seçim yardımcıları ----------
+
+const isSelected = (id) => selection.includes(id);
+const selectedEls = () => state.doc.elements.filter((e) => selection.includes(e.id));
+// Tek öge seçiliyse o öge; hiç ya da birden çok öge seçiliyse null.
+const selected = () => (selection.length === 1
+  ? state.doc.elements.find((e) => e.id === selection[0]) || null
+  : null);
+const groupMembers = (gid) => state.doc.elements.filter((e) => e.group === gid);
+// Birlikte seçilen birim: öge bir gruptaysa grubun tamamı.
+const unitOf = (el) => (el.group ? groupMembers(el.group) : [el]);
+const idsOf = (els) => els.map((e) => e.id);
+
+// Seçim tek bir grubun tamamıysa o grubun kimliği, değilse null.
+function selectedGroup() {
+  const els = selectedEls();
+  const gid = els[0]?.group;
+  return gid && els.length > 1 && els.every((e) => e.group === gid) && groupMembers(gid).length === els.length
+    ? gid
+    : null;
+}
 
 // ---------- Sekmeler ve alt panel ----------
 
 function updateSheetTitle() {
   const el = selected();
-  $('sheetTitle').textContent = activeTab === 'edit' && el ? TYPE_NAMES[el.type] : TAB_TITLES[activeTab];
+  let title = TAB_TITLES[activeTab];
+  if (activeTab === 'edit' && el) title = TYPE_NAMES[el.type];
+  else if (activeTab === 'edit' && selection.length > 1) title = selectedGroup() ? 'Grup' : `${selection.length} öge seçili`;
+  $('sheetTitle').textContent = title;
 }
 
 function setTab(name, { toggle = false, keepCollapsed = false } = {}) {
@@ -269,6 +320,7 @@ function scheduleDraw() {
 
 function draw() {
   rendered = renderLabel(canvas, state.doc, scheduleDraw);
+  if (drag?.mode === 'resize' && anchorResize()) rendered = renderLabel(canvas, state.doc, scheduleDraw);
   if (state.settings.smooth) {
     renderPreview($('preview'), state.doc, overlay.clientWidth, window.devicePixelRatio || 1);
   }
@@ -314,6 +366,7 @@ function layoutStage() {
   liner.style.setProperty('--pan-x', `${view.panX}px`);
   liner.style.setProperty('--pan-y', `${view.panY}px`);
   $('btnFit').hidden = view.zoom <= 1;
+  stage.querySelector('.stage-foot').classList.toggle('tight', view.zoom > 1 && stage.clientWidth < 420);
   liner.classList.toggle('continuous', media === 'continuous');
   liner.classList.toggle('rulers', rulers);
   liner.style.setProperty('--mm', `${mm}px`);
@@ -366,41 +419,85 @@ function updateDeadZones() {
 
 // ---------- Seçim ve sürükleme ----------
 
+const outlines = $('outlines');
+
+// Seçili ögelerin (döndürülmemiş) kutuları ve hepsini saran dikdörtgen, nokta cinsinden.
+const selectionBoxes = () => (rendered ? selection.map((id) => rendered.boxes.get(id)).filter(Boolean) : []);
+const selectionBounds = () => boundsOf(selectionBoxes());
+
 function positionSelection() {
-  const box = rendered?.boxes.get(selectedId);
-  $('btnCopy').disabled = !box;
-  if (!box) {
+  const boxes = selectionBoxes();
+  syncEditButtons();
+  if (!boxes.length) {
     sel.hidden = true;
+    outlines.replaceChildren();
     return;
   }
   const k = overlay.clientWidth / rendered.width;
+
+  // Her ögenin kendi çerçevesi; döndürülmüşse çerçeve de döner.
+  while (outlines.childElementCount > boxes.length) outlines.lastChild.remove();
+  while (outlines.childElementCount < boxes.length) outlines.append(document.createElement('i'));
+  boxes.forEach((b, i) => {
+    const o = outlines.children[i].style;
+    o.left = `${b.x * k - 4}px`;
+    o.top = `${b.y * k - 4}px`;
+    o.width = `${b.w * k + 8}px`;
+    o.height = `${b.h * k + 8}px`;
+    o.transform = b.rot ? `rotate(${b.rot}deg)` : '';
+    o.transformOrigin = b.rot ? `${(b.px - b.x) * k + 4}px ${(b.py - b.y) * k + 4}px` : '';
+  });
+
+  // Hepsini saran dikdörtgen: rozetler ve boyut tutamacı bunun köşelerinde.
+  const bb = boundsOf(boxes);
   sel.hidden = false;
-  sel.style.left = `${box.x * k - 4}px`;
-  sel.style.top = `${box.y * k - 4}px`;
-  sel.style.width = `${box.w * k + 8}px`;
-  sel.style.height = `${box.h * k + 8}px`;
-  placeDeleteButton();
+  sel.classList.toggle('multi', boxes.length > 1);
+  sel.style.left = `${bb.x * k - 4}px`;
+  sel.style.top = `${bb.y * k - 4}px`;
+  sel.style.width = `${bb.w * k + 8}px`;
+  sel.style.height = `${bb.h * k + 8}px`;
+
+  const grouped = !!selectedGroup();
+  const groupBtn = $('btnGroup');
+  groupBtn.hidden = boxes.length < 2;
+  groupBtn.title = grouped ? 'Grubu çöz' : 'Grupla';
+  groupBtn.setAttribute('aria-label', groupBtn.title);
+  $('groupGlyph').setAttribute('href', grouped ? '#i-ungroup' : '#i-group');
+  placeBadges();
 }
 
-// Silme rozeti seçim kutusunun sol üst köşesinin hemen dışında durur; kutu kenara
-// yakınsa görünür alanın içinde kalacak kadar içeri kayar.
-function placeDeleteButton() {
-  const HALF = 20; // düğmenin yarısı
+// Rozetler seçim dikdörtgeninin köşelerinin hemen dışında durur: sol üst sil, sağ üst
+// döndür, sol alt grupla; boyut tutamacı sağ alt köşededir. Köşe ekranın dışında ya da
+// kenarına yakınsa rozet ve tutamaç görünür alanın içine kayar.
+function placeBadges() {
   const area = liner.getBoundingClientRect();
   const r = sel.getBoundingClientRect();
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const cx = clamp(r.left - 10, area.left + HALF - 4, area.right - HALF + 4);
-  const cy = clamp(r.top - 10, area.top + HALF - 4, area.bottom - HALF + 4);
-  sel.style.setProperty('--dx', `${cx - HALF - r.left - 2}px`); // 2: kutu kenarlığı
-  sel.style.setProperty('--dy', `${cy - HALF - r.top - 2}px`);
+  // half: ögenin yarı boyu. Merkezi (x, y) noktasına, görünür alanın içinde kalarak koyar.
+  const put = (node, half, x, y) => {
+    const cx = clamp(x, area.left + 16, area.right - 16);
+    const cy = clamp(y, area.top + 16, area.bottom - 16);
+    node.style.setProperty('--bx', `${cx - half - r.left - 1}px`); // 1: çerçeve kenarlığı
+    node.style.setProperty('--by', `${cy - half - r.top - 1}px`);
+  };
+  put($('btnDelete'), 20, r.left - 10, r.top - 10);
+  put($('btnRotate'), 20, r.right + 10, r.top - 10);
+  put($('btnGroup'), 20, r.left - 10, r.bottom + 10);
+  put(handle, 11, r.right - 1, r.bottom - 1);
 }
 
-function select(id) {
-  if (selectedId === id) return;
-  selectedId = id;
+function setSelection(ids) {
+  selection = ids;
   positionSelection();
   renderLayers();
   renderProps();
+}
+
+// Tek bir ögeyi seçer; null seçimi bırakır.
+function select(id) {
+  if (id === null) enteredGroup = null;
+  if (id ? selection.length === 1 && selection[0] === id : !selection.length) return;
+  setSelection(id ? [id] : []);
 }
 
 function pointerDots(e) {
@@ -412,69 +509,309 @@ function pointerDots(e) {
   };
 }
 
-function hitTest(pt, touch) {
+// only verilirse yalnızca o kimlikler arasında aranır.
+function hitTest(pt, touch, only = null) {
   // Parmak fareden kaba olduğu için dokunmada pay daha geniş.
   const pad = (touch ? 12 : 5) / pt.k;
   for (let i = state.doc.elements.length - 1; i >= 0; i--) {
     const el = state.doc.elements[i];
+    if (only && !only.includes(el.id)) continue;
     const b = rendered.boxes.get(el.id);
-    if (b && pt.x >= b.x - pad && pt.x <= b.x + b.w + pad && pt.y >= b.y - pad && pt.y <= b.y + b.h + pad) {
-      return el;
-    }
+    if (b && boxContains(b, pt, pad)) return el;
   }
   return null;
 }
 
+// ---------- Gruplama ----------
+
+// Tek üyesi kalan grup, grup olmaktan çıkar.
+function normalizeGroups() {
+  const counts = {};
+  for (const el of state.doc.elements) if (el.group) counts[el.group] = (counts[el.group] || 0) + 1;
+  for (const el of state.doc.elements) if (el.group && counts[el.group] < 2) delete el.group;
+  if (enteredGroup && !(counts[enteredGroup] > 1)) enteredGroup = null;
+}
+
+function afterGroupChange(message) {
+  enteredGroup = null;
+  positionSelection();
+  renderLayers();
+  renderProps();
+  persist();
+  setStatus(message, 'ok');
+}
+
+function groupSelection() {
+  const els = selectedEls();
+  if (els.length < 2) return;
+  const gid = newId();
+  for (const el of els) el.group = gid;
+  normalizeGroups(); // eski gruplardan geride tek kalan üyeler
+  afterGroupChange(`${els.length} öge gruplandı`);
+}
+
+function ungroupSelection() {
+  const gids = new Set(selectedEls().map((e) => e.group).filter(Boolean));
+  if (!gids.size) return;
+  for (const el of state.doc.elements) if (gids.has(el.group)) delete el.group;
+  afterGroupChange('Grup çözüldü');
+}
+
+const toggleGroup = () => (selectedGroup() ? ungroupSelection() : groupSelection());
+
+// ---------- Döndürme ----------
+
+// Seçimi döndürmek için gereken başlangıç bilgisi: ögelerin ilk hâli, kutuları ve
+// dönme merkezi. Tek öge kendi merkezinde, birden çok öge ortak merkezde döner.
+function rotationOf(els) {
+  const boxes = new Map(els.map((el) => [el.id, { ...rendered.boxes.get(el.id) }]));
+  const bb = selectionBounds();
+  const one = els.length === 1 ? boxes.get(els[0].id) : null;
+  const pivot = one
+    ? { x: one.x + one.w / 2, y: one.y + one.h / 2 }
+    : { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 };
+  const rots = els.map((el) => normAngle(el.rot || 0));
+  // Hepsi aynı açıdaysa o açı üzerinden, değilse sıfırdan sayılır.
+  const base = rots.every((r) => r === rots[0]) ? rots[0] : 0;
+  return { snapshot: els.map((el) => [el, { ...el }]), boxes, pivot, bounds: bb, base };
+}
+
+function applyRotation(rot, delta) {
+  const a = (delta * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  for (const [el, orig] of rot.snapshot) {
+    const b = rot.boxes.get(el.id);
+    if (!b) continue;
+    const cx = b.x + b.w / 2;
+    const cy = b.y + b.h / 2;
+    const nx = rot.pivot.x + (cx - rot.pivot.x) * cos - (cy - rot.pivot.y) * sin;
+    const ny = rot.pivot.y + (cx - rot.pivot.x) * sin + (cy - rot.pivot.y) * cos;
+    el.x = r3(orig.x + (nx - cx) / DPMM);
+    el.y = r3(orig.y + (ny - cy) / DPMM);
+    el.rot = normAngle((orig.rot || 0) + delta);
+  }
+  showGuides(rot, normAngle(rot.base + delta));
+}
+
+// Açı göstergesi ve eksen çizgileri. Tam 90° katlarında yatay ve dikey eksen,
+// 45°'lik ara açılarda çapraz çizgiler görünür; böylece tam açı yakalandığı anlaşılır.
+let guideTimer = 0;
+function showGuides(rot, angle) {
+  clearTimeout(guideTimer);
+  const k = overlay.clientWidth / rendered.width;
+  const guides = $('guides');
+  guides.hidden = angle % 45 !== 0;
+  guides.classList.toggle('diag', angle % 90 !== 0);
+  guides.style.setProperty('--gx', `${rot.pivot.x * k}px`);
+  guides.style.setProperty('--gy', `${rot.pivot.y * k}px`);
+  const chip = $('angleChip');
+  chip.hidden = false;
+  chip.textContent = `${angle}°`;
+  chip.classList.toggle('exact', angle % 90 === 0);
+  const top = rot.bounds.y * k - 14;
+  chip.style.left = `${rot.pivot.x * k}px`;
+  // Üstte yer yoksa gösterge seçimin altına iner.
+  chip.style.top = `${top > 26 ? top : (rot.bounds.y + rot.bounds.h) * k + 44}px`;
+}
+
+function hideGuides(delay = 0) {
+  clearTimeout(guideTimer);
+  const hide = () => {
+    $('guides').hidden = true;
+    $('angleChip').hidden = true;
+  };
+  if (delay) guideTimer = setTimeout(hide, delay);
+  else hide();
+}
+
+// Seçimi bir sonraki tam çeyrek açıya (90°, 180°, 270°, 0°) getirir.
+function rotateQuarter() {
+  const els = selectedEls();
+  if (!els.length || !rendered) return;
+  const rot = rotationOf(els);
+  applyRotation(rot, (Math.floor(rot.base / 90) + 1) * 90 - rot.base);
+  hideGuides(900);
+  syncPropInputs();
+  changed();
+}
+
+// ---------- Sürükleme: taşıma, boyutlandırma, döndürme ----------
+
 let drag = null;
 
-// Silme rozetine basmak sürükleme, seçim bırakma ya da kaydırma başlatmasın.
-$('btnDelete').addEventListener('pointerdown', (e) => e.stopPropagation());
-$('btnDelete').addEventListener('click', () => { if (selectedId) removeElement(selectedId); });
+// Sil ve grupla rozetlerine basmak sürükleme, seçim bırakma ya da kaydırma başlatmasın.
+for (const id of ['btnDelete', 'btnGroup']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+$('btnDelete').addEventListener('click', () => { if (selection.length) removeElements([...selection]); });
+$('btnGroup').addEventListener('click', toggleGroup);
+// Döndürme rozeti işaretçiyle sürüklenir ya da dokunulur; klavyeden Enter 90° döndürür.
+$('btnRotate').addEventListener('click', (e) => { if (e.detail === 0) rotateQuarter(); });
 
 overlay.addEventListener('pointerdown', (e) => {
   if (!rendered || e.button > 0) return;
   const pt = pointerDots(e);
-  if (e.target === handle && selected()) {
-    drag = { mode: 'resize', el: selected(), start: pt, orig: { ...selected() } };
+  const touch = e.pointerType === 'touch';
+  const els = selectedEls();
+  const base = { start: pt, sx: e.clientX, sy: e.clientY, moved: false, tap: null };
+  if (e.target.closest?.('#btnRotate') && els.length) {
+    const rot = rotationOf(els);
+    drag = {
+      ...base, mode: 'rotate', els, snapshot: rot.snapshot, rot,
+      angle0: Math.atan2(pt.y - rot.pivot.y, pt.x - rot.pivot.x),
+      tap: rotateQuarter,
+    };
+  } else if (e.target === handle && els.length) {
+    drag = {
+      ...base, mode: 'resize', els, snapshot: els.map((el) => [el, { ...el }]),
+      bounds: selectionBounds(),
+      boxes: new Map(els.map((el) => [el.id, { ...rendered.boxes.get(el.id) }])),
+    };
   } else {
     // Seçili öge üst üste binen başka bir ögenin altında kalsa bile onu taşımaya devam et.
-    const current = selected();
-    const box = current && rendered.boxes.get(current.id);
-    const pad = (e.pointerType === 'touch' ? 12 : 5) / pt.k;
-    const onCurrent = box && pt.x >= box.x - pad && pt.x <= box.x + box.w + pad
-      && pt.y >= box.y - pad && pt.y <= box.y + box.h + pad;
-    const el = onCurrent ? current : hitTest(pt, e.pointerType === 'touch');
-    // Yakınlaştırılmışken boş yere basmak kaydırma başlatır; seçim ancak parmak
-    // kaymadan kalkarsa (dokunma) bırakılır.
-    if (el || view.zoom <= 1) select(el ? el.id : null);
-    if (!el) return;
-    drag = { mode: 'move', el, start: pt, orig: { x: el.x, y: el.y } };
+    const el = hitTest(pt, touch, selection) || hitTest(pt, touch);
+    const adding = multiMode || e.shiftKey || e.ctrlKey || e.metaKey;
+    if (!el) {
+      // Yakınlaştırılmışken boş yere basmak kaydırma başlatır; seçim ancak parmak
+      // kaymadan kalkarsa (dokunma) bırakılır. Çoklu seçimde boş yer seçimi bozmaz.
+      if (view.zoom <= 1 && !adding) select(null);
+      return;
+    }
+    const was = isSelected(el.id);
+    if (adding) {
+      // Çoklu seçim: dokunulan birim seçime eklenir; zaten seçiliyse dokunuş onu çıkarır.
+      const unit = idsOf(unitOf(el));
+      if (was) base.tap = () => setSelection(selection.filter((id) => !unit.includes(id)));
+      else {
+        enteredGroup = null;
+        setSelection([...new Set([...selection, ...unit])]);
+      }
+    } else if (was) {
+      // Seçili grubun (ya da çoklu seçimin) bir üyesine ikinci dokunuş yalnızca onu seçer.
+      if (selection.length > 1) {
+        base.tap = () => {
+          if (selectedGroup()) {
+            enteredGroup = el.group;
+            setSelection([el.id]);
+          } else {
+            enteredGroup = null;
+            setSelection(idsOf(unitOf(el)));
+          }
+        };
+      }
+    } else if (el.group && el.group === enteredGroup) {
+      setSelection([el.id]); // içine girilen grubun başka bir üyesi
+    } else {
+      enteredGroup = null;
+      setSelection(idsOf(unitOf(el)));
+    }
+    const moving = selectedEls();
+    drag = {
+      ...base, mode: 'move', els: moving, ref: el,
+      snapshot: moving.map((m) => [m, { ...m }]),
+      bounds: selectionBounds(),
+    };
   }
   overlay.setPointerCapture(e.pointerId);
   if (e.pointerType === 'mouse') overlay.focus({ preventScroll: true });
   e.preventDefault();
 });
 
+function moveBy(dx, dy) {
+  const { ref, snapshot, bounds } = drag;
+  const o = snapshot.find(([el]) => el === ref)[1];
+  // Seçim etiketin dışına tamamen kaçmasın: en az 1 mm'si içeride kalır.
+  const bx = bounds.x / DPMM;
+  const by = bounds.y / DPMM;
+  const mx = Math.min(state.doc.width - 1 - bx, Math.max(1 - bounds.w / DPMM - bx, snap(o.x + dx) - o.x));
+  const my = Math.min(state.doc.height - 1 - by, Math.max(1 - bounds.h / DPMM - by, snap(o.y + dy) - o.y));
+  for (const [el, orig] of snapshot) {
+    el.x = r3(orig.x + mx);
+    el.y = r3(orig.y + my);
+  }
+}
+
+// Tek ögeyi köşe tutamacıyla boyutlandırır. Öge döndürülmüşse parmağın hareketi
+// ögenin kendi eksenlerine çevrilir.
+function resizeOne(el, orig, dx, dy) {
+  const a = (-normAngle(el.rot || 0) * Math.PI) / 180;
+  const lx = dx * Math.cos(a) - dy * Math.sin(a);
+  const ly = dx * Math.sin(a) + dy * Math.cos(a);
+  if (el.type === 'text') {
+    el.w = Math.max(4, snap(orig.w + lx));
+  } else if (el.type === 'qr' || el.type === 'icon') {
+    el.size = Math.max(el.type === 'icon' ? 3 : 5, snap(orig.size + Math.max(lx, ly)));
+  } else if (el.type === 'barcode') {
+    el.h = Math.max(3, snap(orig.h + ly));
+  } else if (el.type === 'image') {
+    el.w = Math.max(3, snap(orig.w + lx));
+    el.h = Math.round(el.w * (orig.h / orig.w) * 8) / 8;
+  }
+}
+
+// Birden çok ögeyi (ya da grubu) sol üst köşeye göre orantılı büyütür, küçültür.
+function scaleSelection(dx, dy) {
+  const { snapshot, bounds, boxes } = drag;
+  const w0 = bounds.w / DPMM;
+  const h0 = bounds.h / DPMM;
+  const f = Math.min(8, Math.max(0.2, Math.max((w0 + dx) / w0, (h0 + dy) / h0)));
+  const q = (v, min) => Math.max(min, Math.round(v * f * 4) / 4);
+  for (const [el, orig] of snapshot) {
+    const b = boxes.get(el.id);
+    if (!b) continue;
+    if (el.type === 'text') {
+      el.size = q(orig.size, 1);
+      el.w = q(orig.w, 4);
+    } else if (el.type === 'qr' || el.type === 'icon') {
+      el.size = q(orig.size, el.type === 'icon' ? 3 : 5);
+    } else if (el.type === 'barcode') {
+      el.h = q(orig.h, 3);
+    } else if (el.type === 'image') {
+      el.w = q(orig.w, 3);
+      el.h = Math.round(el.w * (orig.h / orig.w) * 8) / 8;
+    }
+    // Ögenin merkezi, seçimin sol üst köşesine göre aynı oranda uzaklaşır.
+    const cx = bounds.x + (b.x + b.w / 2 - bounds.x) * f;
+    const cy = bounds.y + (b.y + b.h / 2 - bounds.y) * f;
+    el.x = r3((cx - (b.w * f) / 2) / DPMM);
+    el.y = r3((cy - (b.h * f) / 2) / DPMM);
+  }
+}
+
+// Boyutlandırırken seçimin sol üst köşesi yerinde kalsın. Döndürülmüş ögede kutu
+// büyüyünce dönme merkezi kayar; çizimden sonra aradaki fark geri alınır.
+function anchorResize() {
+  const b = selectionBounds();
+  const dx = drag.bounds.x - b.x;
+  const dy = drag.bounds.y - b.y;
+  if (Math.abs(dx) < 0.75 && Math.abs(dy) < 0.75) return false;
+  for (const el of drag.els) {
+    el.x = r3(el.x + dx / DPMM);
+    el.y = r3(el.y + dy / DPMM);
+  }
+  return true;
+}
+
 overlay.addEventListener('pointermove', (e) => {
   if (!drag || pinch) return;
+  // Küçük oynamalar dokunma sayılır; öge ancak parmak belirgin kayınca oynar.
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
+  drag.moved = true;
   const pt = pointerDots(e);
-  const dx = (pt.x - drag.start.x) / DPMM;
-  const dy = (pt.y - drag.start.y) / DPMM;
-  const { el, orig } = drag;
-  if (drag.mode === 'move') {
-    // Öge etiketin dışına tamamen kaçmasın: en az 1 mm'si içeride kalır.
-    const box = rendered.boxes.get(el.id) || { w: 8, h: 8 };
-    el.x = Math.min(state.doc.width - 1, Math.max(1 - box.w / DPMM, snap(orig.x + dx)));
-    el.y = Math.min(state.doc.height - 1, Math.max(1 - box.h / DPMM, snap(orig.y + dy)));
-  } else if (el.type === 'text') {
-    el.w = Math.max(4, snap(orig.w + dx));
-  } else if (el.type === 'qr' || el.type === 'icon') {
-    el.size = Math.max(el.type === 'icon' ? 3 : 5, snap(orig.size + Math.max(dx, dy)));
-  } else if (el.type === 'barcode') {
-    el.h = Math.max(3, snap(orig.h + dy));
-  } else if (el.type === 'image') {
-    el.w = Math.max(3, snap(orig.w + dx));
-    el.h = Math.round(el.w * (orig.h / orig.w) * 8) / 8;
+  if (drag.mode === 'rotate') {
+    const { rot, angle0 } = drag;
+    sel.classList.add('rotating');
+    const turned = ((Math.atan2(pt.y - rot.pivot.y, pt.x - rot.pivot.x) - angle0) * 180) / Math.PI;
+    // Tam 45° katlarına 4° kala yakalar; arada tam dereceye yuvarlar.
+    let target = rot.base + turned;
+    const near = Math.round(target / 45) * 45;
+    target = Math.abs(target - near) <= 4 ? near : Math.round(target);
+    applyRotation(rot, target - rot.base);
+  } else {
+    const dx = (pt.x - drag.start.x) / DPMM;
+    const dy = (pt.y - drag.start.y) / DPMM;
+    if (drag.mode === 'move') moveBy(dx, dy);
+    else if (drag.els.length === 1) resizeOne(drag.els[0], drag.snapshot[0][1], dx, dy);
+    else scaleSelection(dx, dy);
   }
   syncPropInputs();
   scheduleDraw();
@@ -482,11 +819,15 @@ overlay.addEventListener('pointermove', (e) => {
 
 const endDrag = () => {
   if (!drag) return;
+  const { moved, tap } = drag;
   drag = null;
+  sel.classList.remove('rotating');
+  if (!moved && tap) tap();
+  else hideGuides();
   persist();
   // Parmak kalkınca seçili ögenin ayarlarını göster (sürükleme sırasında ekran oynamasın).
   // Kullanıcı paneli kapattıysa kapalı kalır; büyük önizlemede rahatça sürükleyebilsin.
-  if (selected()) setTab('edit', { keepCollapsed: true });
+  if (selection.length) setTab('edit', { keepCollapsed: true });
 };
 overlay.addEventListener('pointerup', endDrag);
 overlay.addEventListener('pointercancel', endDrag);
@@ -523,8 +864,10 @@ function resetView() {
 
 function cancelDrag() {
   if (!drag) return;
-  Object.assign(drag.el, drag.orig);
+  for (const [el, orig] of drag.snapshot) Object.assign(el, orig);
   drag = null;
+  sel.classList.remove('rotating');
+  hideGuides();
   syncPropInputs();
 }
 
@@ -578,7 +921,7 @@ function liftFinger(e) {
     scheduleDraw(); // önizlemeyi yeni ölçekte keskin çiz
   }
   if (panDrag && e.pointerId === panDrag.id) {
-    if (!panDrag.moved && e.type === 'pointerup') select(null);
+    if (!panDrag.moved && e.type === 'pointerup' && !multiMode) select(null);
     panDrag = null;
   }
 }
@@ -604,18 +947,20 @@ liner.addEventListener('wheel', (e) => {
 $('btnFit').addEventListener('click', resetView);
 
 overlay.addEventListener('keydown', (e) => {
-  const el = selected();
-  if (!el) return;
+  const els = selectedEls();
+  if (!els.length) return;
   const step = e.shiftKey ? 2 : 0.5;
   const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
   if (moves[e.key]) {
-    el.x = snap(el.x + moves[e.key][0]);
-    el.y = snap(el.y + moves[e.key][1]);
+    for (const el of els) {
+      el.x = r3(el.x + moves[e.key][0]);
+      el.y = r3(el.y + moves[e.key][1]);
+    }
     syncPropInputs();
     changed();
     e.preventDefault();
   } else if (e.key === 'Delete' || e.key === 'Backspace') {
-    removeElement(el.id);
+    removeElements([...selection]);
     e.preventDefault();
   } else if (e.key === 'Escape') {
     select(null);
@@ -625,13 +970,19 @@ overlay.addEventListener('keydown', (e) => {
 document.addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey)) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  if (document.querySelector('dialog[open]')) return;
   const key = e.key.toLowerCase();
   if (key === 'z' || key === 'y') {
     if (key === 'y' || e.shiftKey) redo(); else undo();
-  } else if (key === 'c' && selectedId && !String(window.getSelection()).length) {
+  } else if (key === 'c' && selection.length && !String(window.getSelection()).length) {
     copySelected();
   } else if (key === 'v' && clipboard) {
     pasteElement();
+  } else if (key === 'g' && selection.length > 1) {
+    if (e.shiftKey) ungroupSelection(); else groupSelection();
+  } else if (key === 'a' && state.doc.elements.length) {
+    enteredGroup = null;
+    setSelection(idsOf(state.doc.elements));
   } else {
     return;
   }
@@ -640,10 +991,15 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Öge ekleme, silme ----------
 
-function addElement(el) {
-  el.id = newId();
-  state.doc.elements.push(el);
-  selectedId = el.id;
+// Ögeleri ekler ve seçer (birden çoksa hepsi birlikte seçilir).
+function addElements(list) {
+  for (const el of list) {
+    el.id = newId();
+    el.rot ??= 0;
+  }
+  state.doc.elements.push(...list);
+  enteredGroup = null;
+  selection = idsOf(list);
   draw();
   renderLayers();
   renderProps();
@@ -651,17 +1007,21 @@ function addElement(el) {
   persist();
 }
 
-function removeElement(id) {
-  state.doc.elements = state.doc.elements.filter((e) => e.id !== id);
-  if (selectedId === id) {
-    selectedId = null;
-    if (activeTab === 'edit') setTab('items');
-  }
+const addElement = (el) => addElements([el]);
+
+function removeElements(ids) {
+  const hadSelection = selection.some((id) => ids.includes(id));
+  state.doc.elements = state.doc.elements.filter((e) => !ids.includes(e.id));
+  normalizeGroups();
+  selection = selection.filter((id) => !ids.includes(id));
+  if (hadSelection && !selection.length && activeTab === 'edit') setTab('items');
   draw();
   renderLayers();
   renderProps();
   persist();
 }
+
+const removeElement = (id) => removeElements([id]);
 
 function addByType(type) {
   const { width, height } = state.doc;
@@ -794,6 +1154,8 @@ async function openIconPicker(target = null) {
   iconLib.target = target;
   $('iconTitle').textContent = target ? 'Simgeyi değiştir' : 'Simge ekle';
   $('iconSearch').value = '';
+  $('iconMode').hidden = !!target; // değiştirirken yalnızca simge değişir
+  syncIconMode();
   $('iconDialog').showModal();
   try {
     const index = await loadIconIndex();
@@ -819,8 +1181,42 @@ function pickIcon(entry) {
     return;
   }
   const { width, height } = state.doc;
-  const size = Math.max(3, Math.min(14, width - 4, height - 4));
-  addElement({ type: 'icon', x: snap((width - size) / 2), y: snap((height - size) / 2), size, frame: entry.f || 'none', ...data });
+  const iconEl = (size, y) => ({
+    type: 'icon', x: snap((width - size) / 2), y, size, frame: entry.f || 'none', ...data,
+  });
+  if (!state.settings.iconText) {
+    const size = Math.max(3, Math.min(14, width - 4, height - 4));
+    addElement(iconEl(size, snap((height - size) / 2)));
+    return;
+  }
+  // Simge + yazı: simgenin altına adı, sıradan bir metin kutusu olarak eklenir.
+  // İkisi bir grup olur; birlikte taşınır, metin ayrıca düzenlenebilir.
+  const textSize = 3;
+  const lineH = textSize * 1.2;
+  const boxW = Math.max(8, Math.min(width - 2, 30));
+  const lines = Math.min(3, Math.max(1, Math.ceil((entry.l.length * textSize * 0.58) / boxW)));
+  const size = Math.max(3, snap(Math.min(12, width - 4, height - 3 - lines * lineH)));
+  const top = Math.max(0.5, snap((height - (size + 1 + lines * lineH)) / 2));
+  const group = newId();
+  addElements([
+    { ...iconEl(size, top), group },
+    {
+      type: 'text', x: snap((width - boxW) / 2), y: top + size + 1, w: boxW, size: textSize,
+      bold: true, align: 'center', font: 'inter', text: entry.l, group,
+    },
+  ]);
+}
+
+function syncIconMode() {
+  const mode = state.settings.iconText ? 'text' : 'plain';
+  for (const btn of $('iconMode').children) btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
+}
+for (const btn of $('iconMode').children) {
+  btn.addEventListener('click', () => {
+    state.settings.iconText = btn.dataset.mode === 'text';
+    syncIconMode();
+    store();
+  });
 }
 
 let iconSearchTimer = 0;
@@ -858,13 +1254,22 @@ function summary(el) {
   return (el.text || '(boş)').replace(/\s+/g, ' ');
 }
 
+// Öge listesi satırı: dokununca yalnızca o öge seçilir (gruptaysa grubun içine girilir).
+function memberButton(el, note = '') {
+  return h('button', {
+    type: 'button', class: 'pick', 'aria-pressed': String(isSelected(el.id)),
+    onclick: () => {
+      enteredGroup = el.group || null;
+      setSelection([el.id]);
+      setTab('edit');
+    },
+  }, icon(TYPE_ICONS[el.type]), h('span', {}, TYPE_NAMES[el.type] + note, h('small', {}, summary(el))));
+}
+
 function renderLayers() {
   const items = state.doc.elements.map((el) =>
     h('li', {},
-      h('button', {
-        type: 'button', class: 'pick', 'aria-pressed': String(el.id === selectedId),
-        onclick: () => { select(el.id); setTab('edit'); },
-      }, icon(TYPE_ICONS[el.type]), h('span', {}, TYPE_NAMES[el.type], h('small', {}, summary(el)))),
+      memberButton(el, el.group ? ' · grupta' : ''),
       h('button', {
         type: 'button', class: 'del', 'aria-label': `${TYPE_NAMES[el.type]} ögesini sil`,
         onclick: () => removeElement(el.id),
@@ -974,17 +1379,51 @@ function centerElement(el, axis) {
   changed();
 }
 
+// Birden çok öge ya da bir grup seçiliyken gösterilen panel.
+function multiPanel() {
+  const els = selectedEls();
+  const grouped = !!selectedGroup();
+  const rows = [
+    h('p', { class: 'hint' }, grouped
+      ? 'Grup birlikte taşınır, döner ve boyutlanır. Tek bir üyeyi düzenlemek için aşağıdan seçin ya da etikette ona bir kez daha dokunun.'
+      : 'Seçili ögeler birlikte taşınır, döner ve boyutlanır. Hep birlikte kalsınlar diye gruplayabilirsiniz.'),
+  ];
+  // Gruptaki yazılar buradan doğrudan düzeltilebilir.
+  if (grouped) {
+    for (const el of els) if (el.type === 'text') rows.push(textField(el, 'text', 'Metin', true));
+  }
+  rows.push(
+    h('ul', { class: 'members' }, els.map((el) => h('li', {}, memberButton(el)))),
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', onclick: toggleGroup }, grouped ? 'Grubu çöz' : 'Grupla'),
+      h('button', { type: 'button', onclick: rotateQuarter }, '90° döndür'),
+      h('button', { type: 'button', onclick: () => insertCopies(selectedEls(), 2) }, 'Çoğalt'),
+      h('button', { type: 'button', class: 'danger', onclick: () => removeElements([...selection]) }, 'Sil')),
+  );
+  return rows;
+}
+
 function renderProps() {
-  const el = selected();
   const root = $('props');
   propInputs = {};
   updateSheetTitle();
+  if (selection.length > 1) {
+    root.replaceChildren(...multiPanel());
+    return;
+  }
+  const el = selected();
   if (!el) {
     root.replaceChildren(h('p', { class: 'hint' },
-      'Düzenlemek için etiketteki bir ögeye dokunun. Sürükleyerek taşıyın, köşedeki yuvarlak tutamaçla boyutlandırın.'));
+      'Düzenlemek için etiketteki bir ögeye dokunun. Sürükleyerek taşıyın; köşelerdeki rozetlerle silin, döndürün, boyutlandırın. Birkaç ögeyi birlikte seçmek için etiketin altındaki çoklu seçim düğmesini açın.'));
     return;
   }
   const rows = [];
+  if (el.group) {
+    rows.push(h('button', {
+      type: 'button', class: 'back-link',
+      onclick: () => { enteredGroup = null; setSelection(idsOf(groupMembers(el.group))); },
+    }, icon('i-group'), h('span', {}, 'Gruba dön')));
+  }
   const W = state.doc.width;
   const H = state.doc.height;
 
@@ -1043,12 +1482,13 @@ function renderProps() {
       h('button', { type: 'button', onclick: () => centerElement(el, 'y') }, 'Dikeyde ortala'),
       h('button', {
         type: 'button',
-        onclick: () => addElement({ ...structuredClone(el), x: el.x + 2, y: el.y + 2 }),
+        onclick: () => insertCopies([el], 2),
       }, 'Çoğalt'),
       h('button', { type: 'button', class: 'danger', onclick: () => removeElement(el.id) }, 'Sil')),
     h('div', { class: 'row' },
       numField(el, 'x', 'Soldan (mm)', { min: -W, max: W }),
       numField(el, 'y', 'Üstten (mm)', { min: -H, max: H })),
+    numField(el, 'rot', 'Döndürme (°)', { min: -360, max: 360, step: 15 }),
     confirmable(
       h('button', { type: 'button', class: 'reset' }, icon('i-reset'), h('span', {}, 'Biçimi sıfırla')),
       () => resetElementStyle(el)),
@@ -1208,7 +1648,7 @@ const STYLE_DEFAULTS = {
 };
 
 function resetElementStyle(el) {
-  Object.assign(el, STYLE_DEFAULTS[el.type]);
+  Object.assign(el, STYLE_DEFAULTS[el.type], { rot: 0 });
   if (el.type === 'qr') el.size = Math.min(20, state.doc.width - 6, state.doc.height - 6);
   renderProps();
   changed();
@@ -1218,15 +1658,15 @@ function resetElementStyle(el) {
 // ---------- Yazıcı ----------
 
 let statusTimer = 0;
-function setStatus(text, kind = '') {
+function setStatus(text, kind = '', ttl = kind === 'ok' ? 4000 : 0) {
   const el = $('status');
   clearTimeout(statusTimer);
   el.textContent = text;
   el.dataset.kind = kind;
   layoutStage();
   positionSelection();
-  // Başarı iletisi birkaç saniye sonra kalkar; hata, yenisi gelene kadar durur.
-  if (text && kind === 'ok') statusTimer = setTimeout(() => setStatus(''), 4000);
+  // Başarı iletisi ve ipuçları birkaç saniye sonra kalkar; hata, yenisi gelene kadar durur.
+  if (text && ttl) statusTimer = setTimeout(() => setStatus(''), ttl);
 }
 
 function log(text) {
@@ -1392,6 +1832,11 @@ $('btnUndo').addEventListener('click', undo);
 $('btnRedo').addEventListener('click', redo);
 $('btnCopy').addEventListener('click', copySelected);
 $('btnPaste').addEventListener('click', pasteElement);
+$('btnMulti').addEventListener('click', () => {
+  multiMode = !multiMode;
+  $('btnMulti').setAttribute('aria-pressed', String(multiMode));
+  setStatus(multiMode ? 'Çoklu seçim açık: seçmek istediğiniz ögelere tek tek dokunun' : '', '', 5000);
+});
 $('btnRulers').addEventListener('click', () => {
   state.settings.rulers = !state.settings.rulers;
   layoutStage();

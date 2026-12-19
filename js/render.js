@@ -305,23 +305,89 @@ function drawIconEl(ctx, el) {
   return { x, y, w: size, h: size };
 }
 
+function drawElement(ctx, el, onAssetReady, smooth) {
+  if (el.type === 'text') return drawText(ctx, el, onAssetReady);
+  if (el.type === 'qr') return drawQr(ctx, el);
+  if (el.type === 'barcode') return drawBarcode(ctx, el);
+  if (el.type === 'image') return drawImageEl(ctx, el, onAssetReady, smooth);
+  if (el.type === 'icon') return drawIconEl(ctx, el);
+  return null;
+}
+
+// Döndürülmüş ögenin kutusunu önceden bilmek için ölçüm tuvali (çizim boşa gider).
+let scratch = null;
+
+export const normAngle = (deg) => (((Math.round(deg) % 360) + 360) % 360);
+
 // Ögeleri nokta birimleriyle çizer; kutularını (tıklama ve seçim için) döndürür.
+// Kutu, ögenin döndürülmemiş hâlidir; döndürülmüşse rot (derece) ve dönme merkezi
+// (px, py) eklenir. Merkez tam noktaya yuvarlanır: 90° ve katlarında çizim nokta
+// ızgarasına oturur, QR ve barkod kenarları keskin kalır.
 function paint(ctx, doc, onAssetReady, smooth) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, dots(doc.width), dots(doc.height));
   const boxes = new Map();
   for (const el of doc.elements) {
-    ctx.save();
+    const rot = normAngle(el.rot || 0);
     let box;
-    if (el.type === 'text') box = drawText(ctx, el, onAssetReady);
-    else if (el.type === 'qr') box = drawQr(ctx, el);
-    else if (el.type === 'barcode') box = drawBarcode(ctx, el);
-    else if (el.type === 'image') box = drawImageEl(ctx, el, onAssetReady, smooth);
-    else if (el.type === 'icon') box = drawIconEl(ctx, el);
+    ctx.save();
+    if (!rot) {
+      box = drawElement(ctx, el, onAssetReady, smooth);
+    } else {
+      scratch ||= document.createElement('canvas').getContext('2d');
+      const size = drawElement(scratch, el, null, smooth);
+      if (size) {
+        const px = Math.floor(size.x + size.w / 2);
+        const py = Math.floor(size.y + size.h / 2);
+        ctx.translate(px, py);
+        ctx.rotate((rot * Math.PI) / 180);
+        ctx.translate(-px, -py);
+        box = drawElement(ctx, el, onAssetReady, smooth);
+        if (box) Object.assign(box, { rot, px, py });
+      }
+    }
     ctx.restore();
     if (box) boxes.set(el.id, box);
   }
   return boxes;
+}
+
+// Kutunun (döndürülmüşse dönmüş hâlinin) dört köşesi, nokta cinsinden.
+export function boxCorners(b) {
+  const pts = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
+  if (!b.rot) return pts.map(([x, y]) => ({ x, y }));
+  const a = (b.rot * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  return pts.map(([x, y]) => ({
+    x: b.px + (x - b.px) * cos - (y - b.py) * sin,
+    y: b.py + (x - b.px) * sin + (y - b.py) * cos,
+  }));
+}
+
+// Bir ya da birkaç kutuyu saran, eksenlere paralel dikdörtgen.
+export function boundsOf(boxes) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const b of boxes) {
+    for (const p of boxCorners(b)) {
+      x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+    }
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+// Nokta, (döndürülmüş olabilen) kutunun içinde mi? pad: çevresindeki pay.
+export function boxContains(b, pt, pad = 0) {
+  let { x, y } = pt;
+  if (b.rot) {
+    const a = (-b.rot * Math.PI) / 180;
+    const dx = x - b.px;
+    const dy = y - b.py;
+    x = b.px + dx * Math.cos(a) - dy * Math.sin(a);
+    y = b.py + dx * Math.sin(a) + dy * Math.cos(a);
+  }
+  return x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad;
 }
 
 // Etiketi baskı çözünürlüğünde çizer. Dönen değer:
