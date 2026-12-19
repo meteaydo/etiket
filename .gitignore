@@ -1,0 +1,8 @@
+# Testlerin yazdığı ekran görüntüleri (örnek fotoğraf hariç)
+tests/browser/*.png
+!tests/browser/photo.png
+__pycache__/
+# Simge üretimi için indirilen kaynak paketler
+tools/icons/*.tgz
+tools/icons/x_*/
+.DS_Store
