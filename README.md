@@ -1,0 +1,101 @@
+# Etiket Yazıcı
+
+Phomemo M108 / M110 / M120 gibi termal etiket yazıcılarına tarayıcıdan Bluetooth ile
+bağlanıp etiket yazdıran web uygulaması. Kurulum, derleme ve sunucu tarafı yoktur;
+her şey tarayıcıda çalışır.
+
+## Açma
+
+Uygulama şu adreste yayında, kurulum ya da komut gerekmez:
+
+**https://meteaydo.github.io/etiket/**
+
+- **Mac / Windows:** Chrome ya da Edge ile açın. Adres çubuğundaki "Yükle" simgesine
+  (ya da menüden "Yayınla, kaydet ve paylaş > Sayfayı uygulama olarak yükle") tıklarsanız
+  uygulama Dock'a / Launchpad'e simge olarak eklenir ve tek tıkla açılır.
+- **Android:** Chrome ile açın, menüden "Ana ekrana ekle" ya da "Uygulamayı yükle"yi seçin.
+  İlk bağlantıda Chrome "Yakındaki cihazlar" (eski sürümlerde konum) izni ister.
+- **iPhone / iPad:** iOS'taki tarayıcılar Web Bluetooth desteklemez; tasarım yapılabilir
+  ama yazdırılamaz.
+
+Bir kez açıldıktan sonra internet olmadan da çalışır. Safari ve Firefox Web Bluetooth desteklemez.
+
+### Kendi bilgisayarınızda çalıştırmak (geliştirme için)
+
+Web Bluetooth yalnızca `https://` ya da `http://localhost` adreslerinde çalışır, bu yüzden
+`index.html` dosyasına çift tıklamak yetmez:
+
+```bash
+cd ~/dev/phomemo
+python3 -m http.server 8000
+```
+
+Sonra `http://localhost:8000` adresini açın. Değişiklikleri yayına almak için depoya
+`git push` yapmanız yeterli; GitHub Pages birkaç dakika içinde günceller.
+
+## Kullanım
+
+1. Yazıcıyı açın. Telefondaki Print Master uygulamasına bağlıysa oradan bağlantıyı kesin;
+   yazıcı aynı anda tek cihaza bağlanır.
+2. **Yazıcıya bağlan**'a tıklayın, listeden yazıcıyı seçin (adı genellikle `M108…` ile başlar).
+   macOS ilk seferde Chrome için Bluetooth izni ister.
+3. Etiket boyutunu ve kağıt türünü seçin, metin / QR kod / barkod / görsel ekleyin.
+   Ögeleri sürükleyerek taşıyın, köşedeki tutamaçla boyutlandırın, ok tuşlarıyla ince ayar yapın.
+4. **Yazdır**'a tıklayın.
+
+Önizleme, yazıcıya giden görüntünün nokta nokta aynısıdır (203 dpi, 8 nokta/mm).
+Tasarım ve ayarlar tarayıcıda saklanır; sayfayı kapatıp açınca geri gelir.
+
+## Baskı beklendiği gibi çıkmazsa
+
+Sağ paneldeki **Yazıcı ayarları** bölümüne ve sayfanın altındaki **Bağlantı günlüğü**ne bakın.
+
+| Belirti | Deneyin |
+| --- | --- |
+| Baskı sağa ya da sola kayık | "Yatay kaydırma" değerini değiştirin |
+| Baskı yarım kalıyor, bozuk çıkıyor ya da hiç çıkmıyor | Paket boyutunu 20'ye düşürün ya da onaylı gönderimi açın |
+| Etiket arası boşluğa denk gelmiyor | Kağıt türünü kontrol edin (aralıklı / sürekli / siyah işaretli) |
+| Soluk baskı | Koyuluğu artırın, hızı düşürün |
+| Yazıcı listede yok | Yazıcıyı kapatıp açın, telefon bağlantısını kesin, macOS Bluetooth iznini kontrol edin |
+| "Yazılabilir bir Bluetooth ucu bulunamadı" | Günlükteki servis listesini not edin; yazıcı farklı bir servis kullanıyor olabilir (`js/printer.js` içindeki `KNOWN_SERVICES`) |
+
+50 mm genişliğindeki etiketlerde yazıcı kafası 48 mm olduğu için iki kenardan 1'er mm
+basılmaz; önizlemede bu alan taralı görünür.
+
+## Protokol
+
+M110 ailesinin kullandığı ESC/POS türevi komutlar ([phomemo-tools](https://github.com/vivier/phomemo-tools)
+projesindeki paket dökümünden):
+
+```
+1b 4e 0d <hız 1-5>           baskı hızı
+1b 4e 04 <koyuluk 1-15>      baskı koyuluğu
+1f 11 <tür>                  0a aralıklı, 0b sürekli, 26 siyah işaretli
+1d 76 30 00 wL wH hL hH      raster: satır başına bayt, satır sayısı
+...görüntü verisi            1 bit = 1 nokta, 1 = siyah
+1f f0 05 00  1f f0 03 00     işi bitir
+```
+
+Bluetooth LE: servis `ff00`, yazma ucu `ff02`, bildirim ucu `ff03`.
+
+M108'e özel yayımlanmış bir protokol belgesi yok. M108, M110 serisinin bir üyesi olduğu ve
+aynı uygulamayı (Print Master) kullandığı için M110 protokolü varsayıldı. Kod gerçek bir
+M108 üzerinde henüz denenmedi.
+
+## Dosyalar
+
+```
+index.html        sayfa iskeleti
+css/app.css       görünüm
+js/app.js         arayüz: tasarım, seçim, ayarlar, yazdırma akışı
+js/render.js      etiketi 203 dpi canvas'a çizer (metin, QR, barkod, görsel)
+js/raster.js      gri ton, eşik, dither ve bit paketleme (saf fonksiyonlar)
+js/protocol.js    yazıcı komutlarını üretir
+js/printer.js     Web Bluetooth bağlantısı ve paketli gönderim
+sw.js             çevrimdışı çalışma (service worker)
+manifest.webmanifest, icons/   kurulabilir uygulama bilgileri ve simgeler
+vendor/           qrcode-generator 2.0.4 ve JsBarcode 3.12.3 (ikisi de MIT)
+tests/            Node ile çalışan mantık testleri
+```
+
+Testler: `node tests/logic.test.mjs`

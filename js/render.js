@@ -1,0 +1,206 @@
+// Etiketi baskı çözünürlüğünde (203 dpi, 8 nokta/mm) bir canvas'a çizer.
+// Ekrandaki önizleme ile yazıcıya giden görüntü aynı canvas'tan gelir.
+
+import { toGray, threshold, ditherFloydSteinberg } from './raster.js';
+
+export const DPMM = 8; // 203 dpi yaklaşık 8 nokta/mm
+const TEXT_LEVEL = 150; // metin kenarları biraz kalınlaşsın diye 128'den yüksek
+
+export const FONTS = {
+  sans: '"Helvetica Neue", Arial, sans-serif',
+  narrow: '"Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", sans-serif',
+  serif: 'Georgia, "Times New Roman", serif',
+  mono: 'Menlo, Consolas, "Courier New", monospace',
+};
+
+const dots = (mm) => Math.round(mm * DPMM);
+
+const imageCache = new Map(); // src -> HTMLImageElement
+const monoCache = new Map(); // "src|w|h|mod|eşik" -> canvas
+
+function loadImage(src, onReady) {
+  let img = imageCache.get(src);
+  if (!img) {
+    img = new Image();
+    img.onload = () => onReady?.();
+    img.src = src;
+    imageCache.set(src, img);
+  }
+  return img.complete && img.naturalWidth ? img : null;
+}
+
+function wrapLines(ctx, text, maxWidth) {
+  const lines = [];
+  for (const paragraph of String(text).split('\n')) {
+    let line = '';
+    for (const word of paragraph.split(' ')) {
+      const trial = line ? `${line} ${word}` : word;
+      if (line && ctx.measureText(trial).width > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = trial;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function drawText(ctx, el) {
+  const size = Math.max(6, dots(el.size));
+  const x = dots(el.x);
+  const y = dots(el.y);
+  const w = Math.max(8, dots(el.w));
+  ctx.font = `${el.bold ? 700 : 400} ${size}px ${FONTS[el.font] || FONTS.sans}`;
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#000';
+  const lineHeight = Math.round(size * 1.2);
+  const lines = wrapLines(ctx, el.text, w);
+  lines.forEach((line, i) => {
+    const lw = ctx.measureText(line).width;
+    const lx = el.align === 'center' ? x + (w - lw) / 2 : el.align === 'right' ? x + w - lw : x;
+    ctx.fillText(line, Math.round(lx), y + i * lineHeight + Math.round(size * 0.1));
+  });
+  return { x, y, w, h: Math.max(lineHeight, lines.length * lineHeight) };
+}
+
+function drawPlaceholder(ctx, box, label) {
+  ctx.save();
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.strokeRect(box.x + 1, box.y + 1, box.w - 2, box.h - 2);
+  ctx.setLineDash([]);
+  ctx.font = `400 ${Math.min(22, Math.max(12, box.h / 3))}px ${FONTS.sans}`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#000';
+  ctx.fillText(label, box.x + box.w / 2, box.y + box.h / 2, box.w - 8);
+  ctx.restore();
+  return box;
+}
+
+function drawQr(ctx, el) {
+  const x = dots(el.x);
+  const y = dots(el.y);
+  const target = Math.max(21, dots(el.size));
+  if (!el.text) return drawPlaceholder(ctx, { x, y, w: target, h: target }, 'QR');
+  let qr;
+  try {
+    qr = window.qrcode(0, 'M');
+    qr.addData(el.text, 'Byte');
+    qr.make();
+  } catch {
+    return drawPlaceholder(ctx, { x, y, w: target, h: target }, 'çok uzun');
+  }
+  const n = qr.getModuleCount();
+  // Her kare tam sayıda nokta olmalı, yoksa okuyucular zorlanır.
+  const cell = Math.max(1, Math.floor(target / n));
+  ctx.fillStyle = '#000';
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (qr.isDark(r, c)) ctx.fillRect(x + c * cell, y + r * cell, cell, cell);
+    }
+  }
+  return { x, y, w: n * cell, h: n * cell };
+}
+
+function drawBarcode(ctx, el) {
+  const x = dots(el.x);
+  const y = dots(el.y);
+  const h = Math.max(16, dots(el.h));
+  const off = document.createElement('canvas');
+  try {
+    if (!el.text) throw new Error('boş');
+    window.JsBarcode(off, el.text, {
+      format: el.format || 'CODE128',
+      width: Math.max(1, Math.min(4, Math.round(el.module || 2))),
+      height: h,
+      displayValue: !!el.showText,
+      margin: 0,
+      fontSize: 20,
+      textMargin: 2,
+      font: 'Arial',
+    });
+  } catch {
+    return drawPlaceholder(ctx, { x, y, w: dots(30), h }, el.text ? 'geçersiz barkod' : 'barkod');
+  }
+  ctx.drawImage(off, x, y);
+  return { x, y, w: off.width, h: off.height };
+}
+
+function drawImageEl(ctx, el, onReady) {
+  const x = dots(el.x);
+  const y = dots(el.y);
+  const w = Math.max(8, dots(el.w));
+  const h = Math.max(8, dots(el.h));
+  const img = loadImage(el.src, onReady);
+  if (!img) return drawPlaceholder(ctx, { x, y, w, h }, 'yükleniyor');
+
+  const key = `${el.src.length}:${el.src.slice(-48)}|${w}|${h}|${el.mode}|${el.level}`;
+  let mono = monoCache.get(key);
+  if (!mono) {
+    mono = document.createElement('canvas');
+    mono.width = w;
+    mono.height = h;
+    const mctx = mono.getContext('2d', { willReadFrequently: true });
+    mctx.fillStyle = '#fff';
+    mctx.fillRect(0, 0, w, h);
+    mctx.drawImage(img, 0, 0, w, h);
+    const data = mctx.getImageData(0, 0, w, h);
+    const gray = toGray(data.data, w, h);
+    const bits =
+      el.mode === 'sharp'
+        ? threshold(gray, el.level ?? 128)
+        : ditherFloydSteinberg(gray, w, h, el.level ?? 128);
+    for (let i = 0, p = 0; i < bits.length; i++, p += 4) {
+      const v = bits[i] ? 0 : 255;
+      data.data[p] = data.data[p + 1] = data.data[p + 2] = v;
+      data.data[p + 3] = 255;
+    }
+    mctx.putImageData(data, 0, 0);
+    if (monoCache.size > 40) monoCache.clear();
+    monoCache.set(key, mono);
+  }
+  ctx.drawImage(mono, x, y);
+  return { x, y, w, h };
+}
+
+// Etiketi çizer. Dönen değer:
+//   mono   - her nokta için 0/1 (1 = siyah), yazıcıya gidecek veri
+//   boxes  - öge kimliği -> nokta cinsinden kutu (tıklama ve seçim için)
+export function renderLabel(canvas, doc, onAssetReady) {
+  const width = dots(doc.width);
+  const height = dots(doc.height);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, width, height);
+
+  const boxes = new Map();
+  for (const el of doc.elements) {
+    ctx.save();
+    let box;
+    if (el.type === 'text') box = drawText(ctx, el);
+    else if (el.type === 'qr') box = drawQr(ctx, el);
+    else if (el.type === 'barcode') box = drawBarcode(ctx, el);
+    else if (el.type === 'image') box = drawImageEl(ctx, el, onAssetReady);
+    ctx.restore();
+    if (box) boxes.set(el.id, box);
+  }
+
+  // Tüm etiketi saf siyah-beyaza indir: ekranda görünen, kağıda çıkanın aynısıdır.
+  const image = ctx.getImageData(0, 0, width, height);
+  const mono = threshold(toGray(image.data, width, height), TEXT_LEVEL);
+  for (let i = 0, p = 0; i < mono.length; i++, p += 4) {
+    const v = mono[i] ? 0 : 255;
+    image.data[p] = image.data[p + 1] = image.data[p + 2] = v;
+    image.data[p + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+
+  return { mono, width, height, boxes };
+}

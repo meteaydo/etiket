@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Etiket Yazıcı</title>
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23d6dfe4'/%3E%3Crect x='5' y='8' width='22' height='16' rx='3' fill='%23fff'/%3E%3Cpath d='M9 13h14M9 17h9' stroke='%2312181c' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>Etiket Yazıcı</h1>
+    <div class="conn">
+      <span class="led" id="led" data-state="off"></span>
+      <span id="connText">Yazıcı bağlı değil</span>
+      <button type="button" id="btnConnect">Yazıcıya bağlan</button>
+    </div>
+    <div class="bar-actions">
+      <button type="button" id="btnUndo" title="Geri al (Ctrl/⌘ + Z)">Geri al</button>
+      <button type="button" id="btnPrint" class="primary">Yazdır</button>
+    </div>
+  </header>
+
+  <p class="notice" id="notice" hidden></p>
+
+  <main>
+    <aside class="panel panel-left" aria-label="Ögeler">
+      <h2>Öge ekle</h2>
+      <div class="add-grid">
+        <button type="button" data-add="text">Metin</button>
+        <button type="button" data-add="qr">QR kod</button>
+        <button type="button" data-add="barcode">Barkod</button>
+        <button type="button" data-add="image">Görsel</button>
+      </div>
+      <input type="file" id="fileImage" accept="image/*" hidden>
+
+      <h2>Etiketteki ögeler</h2>
+      <ul class="layers" id="layers"></ul>
+      <p class="hint" id="layersEmpty" hidden>Etiket boş. Yukarıdan bir öge ekleyin.</p>
+    </aside>
+
+    <section class="stage" id="stage" aria-label="Etiket önizlemesi">
+      <div class="progress" id="progress" hidden><span id="progressBar"></span></div>
+      <div class="liner" id="liner">
+        <div class="ghost" aria-hidden="true"></div>
+        <div class="labelwrap" id="labelWrap">
+          <div class="ruler ruler-x" id="rulerX" aria-hidden="true"></div>
+          <div class="ruler ruler-y" id="rulerY" aria-hidden="true"></div>
+          <canvas id="label"></canvas>
+          <div class="dead dead-left" id="deadLeft" hidden></div>
+          <div class="dead dead-right" id="deadRight" hidden></div>
+          <div class="overlay" id="overlay" tabindex="0"
+               aria-label="Etiket tasarım alanı. Ögeyi seçip ok tuşlarıyla taşıyın, Delete ile silin.">
+            <div class="sel" id="sel" hidden><span class="handle" id="handle"></span></div>
+          </div>
+        </div>
+        <div class="ghost" aria-hidden="true"></div>
+      </div>
+      <footer class="stage-foot">
+        <span id="stageInfo"></span>
+        <span id="status" role="status" aria-live="polite"></span>
+      </footer>
+    </section>
+
+    <aside class="panel panel-right" aria-label="Ayarlar">
+      <section id="propsSection">
+        <h2 id="propsTitle">Seçili öge</h2>
+        <div id="props"></div>
+      </section>
+
+      <section>
+        <h2>Etiket</h2>
+        <label class="field">
+          <span>Hazır boyut</span>
+          <select id="preset"></select>
+        </label>
+        <div class="row">
+          <label class="field"><span>Genişlik (mm)</span>
+            <input type="number" id="docWidth" min="10" max="110" step="1"></label>
+          <label class="field"><span>Yükseklik (mm)</span>
+            <input type="number" id="docHeight" min="8" max="300" step="1"></label>
+        </div>
+        <label class="field">
+          <span>Kağıt türü</span>
+          <select id="docMedia">
+            <option value="gap">Aralıklı etiket</option>
+            <option value="continuous">Sürekli rulo</option>
+            <option value="mark">Siyah işaretli etiket</option>
+          </select>
+        </label>
+      </section>
+
+      <section>
+        <h2>Baskı</h2>
+        <label class="field"><span>Koyuluk <output id="densityOut"></output></span>
+          <input type="range" id="density" min="1" max="15" step="1"></label>
+        <label class="field"><span>Hız <output id="speedOut"></output></span>
+          <input type="range" id="speed" min="1" max="5" step="1"></label>
+        <label class="field"><span>Adet</span>
+          <input type="number" id="copies" min="1" max="50" step="1"></label>
+
+        <details class="advanced">
+          <summary>Yazıcı ayarları</summary>
+          <label class="field"><span>Kafa genişliği (nokta)</span>
+            <input type="number" id="headDots" min="96" max="1248" step="8"></label>
+          <p class="hint">M108, M110 ve M120 için 384 (48 mm).</p>
+          <label class="field"><span>Kağıdın kafadaki konumu</span>
+            <select id="align">
+              <option value="center">Ortada</option>
+              <option value="left">Sola dayalı</option>
+              <option value="right">Sağa dayalı</option>
+            </select></label>
+          <label class="field"><span>Yatay kaydırma (mm)</span>
+            <input type="number" id="offsetMm" min="-20" max="20" step="0.5"></label>
+          <p class="hint">Baskı sağa ya da sola kayık çıkıyorsa buradan düzeltin.</p>
+          <div class="row">
+            <label class="field"><span>Paket boyutu (bayt)</span>
+              <input type="number" id="chunk" min="20" max="512" step="1"></label>
+            <label class="field"><span>Paket arası (ms)</span>
+              <input type="number" id="delay" min="0" max="200" step="5"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="withResponse">
+            <span>Her paketi onaylatarak gönder (yavaş ama güvenli)</span></label>
+          <p class="hint">Baskı yarım kalıyor ya da bozuk çıkıyorsa paket boyutunu 20'ye düşürün
+            veya onaylı gönderimi açın.</p>
+        </details>
+      </section>
+    </aside>
+  </main>
+
+  <details class="log">
+    <summary>Bağlantı günlüğü</summary>
+    <pre id="log"></pre>
+  </details>
+
+  <script src="vendor/qrcode.js"></script>
+  <script src="vendor/JsBarcode.all.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
