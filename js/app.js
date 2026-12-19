@@ -1101,9 +1101,9 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Öge ekleme, silme ----------
 
-// Yeni eklenen ögeleri etiketin ortasına yerleştirir. Etiket boşsa tam ortaya gelirler;
-// başka ögeler varsa onların altına dizilir ve bütün ögeler birlikte, aralarındaki düzen
-// bozulmadan, dikeyde yeniden ortalanır (öncekiler biraz yukarı kayar). Çerçeveler sayılmaz.
+// Yeni eklenen ögeleri yerleştirir. Etiket boşsa ilk öge tam ortaya gelir. Başka ögeler
+// varsa yenisi onların altına, yatayda ortalı eklenir; öncekiler yerinden oynamaz.
+// Çerçeveler sayılmaz.
 function centerStack(list) {
   const boxOf = (el) => rendered.boxes.get(el.id);
   const fresh = list.filter(boxOf);
@@ -1111,29 +1111,25 @@ function centerStack(list) {
   const others = state.doc.elements.filter((el) => el.type !== 'border' && !list.includes(el) && boxOf(el));
   const W = state.doc.width * DPMM;
   const H = state.doc.height * DPMM;
-  // Tam nokta kadar kaydır: çizim nokta ızgarasından çıkmasın.
-  const shift = (els, dx, dy) => {
-    for (const el of els) {
-      el.x = r3(el.x + Math.round(dx) / DPMM);
-      el.y = r3(el.y + Math.round(dy) / DPMM);
-    }
-  };
   const nb = boundsOf(fresh.map(boxOf));
-  const dx = (W - nb.w) / 2 - nb.x;
-  if (!others.length) {
-    shift(fresh, dx, (H - nb.h) / 2 - nb.y);
-    return;
+  let top = (H - nb.h) / 2;
+  if (others.length) {
+    const ob = boundsOf(others.map(boxOf));
+    // En alttaki ögenin 1 mm altı; etiketin dışına tamamen düşmesin diye en az 3 mm'si içeride kalır.
+    top = Math.min(ob.y + ob.h + DPMM, H - Math.min(nb.h, 3 * DPMM));
   }
-  const gap = DPMM; // ögeler arasında 1 mm
-  const ob = boundsOf(others.map(boxOf));
-  const top = (H - (ob.h + gap + nb.h)) / 2;
-  shift(others, 0, top - ob.y);
-  shift(fresh, dx, top + ob.h + gap - nb.y);
+  // Tam nokta kadar kaydır: çizim nokta ızgarasından çıkmasın.
+  const dx = Math.round((W - nb.w) / 2 - nb.x) / DPMM;
+  const dy = Math.round(top - nb.y) / DPMM;
+  for (const el of fresh) {
+    el.x = r3(el.x + dx);
+    el.y = r3(el.y + dy);
+  }
 }
 
 // Ögeleri ekler ve seçer (birden çoksa hepsi birlikte seçilir).
 // back: en arkaya ekler (çerçeveler diğer ögelerin altında kalsın diye).
-// center: ögeleri etiketin ortasına, var olanlarla birlikte ortalanacak biçimde yerleştirir.
+// center: ilk ögeyi etiketin ortasına, sonrakileri var olanların altına yerleştirir.
 function addElements(list, { back = false, center = true } = {}) {
   stopEditing();
   for (const el of list) {

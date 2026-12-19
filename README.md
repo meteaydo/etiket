@@ -72,9 +72,8 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
 açılır; yazı doğrudan etiketin üzerinde değişir. Sol alttaki onay rozeti ya da boş bir yere dokunmak
 yazmayı bitirir. Yeni eklenen yazı yalnızca seçili gelir; klavye açılmaz.
 
-**Yerleşim:** eklenen ilk öge etiketin tam ortasına gelir. Sonraki ögeler öncekilerin altına dizilir ve
-hepsi birlikte dikeyde yeniden ortalanır; öncekiler bu yüzden biraz yukarı kayar. Çerçeveler bu
-dizilime katılmaz.
+**Yerleşim:** boş etikete eklenen ilk öge tam ortaya gelir. Sonraki ögeler öncekilerin 1 mm altına,
+yatayda ortalı eklenir; öncekiler yerinden oynamaz. Çerçeveler bu dizilime katılmaz.
 
 Seçili ögenin köşelerinde dört denetim durur: sol üstte sil, sağ üstte döndür, sağ altta
 boyutlandırma tutamacı, birden çok öge seçiliyken sol altta grupla / grubu çöz.
