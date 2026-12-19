@@ -115,9 +115,29 @@ Geniş ekranda aynı sekmeler sağdaki panelde durur.
 
 ### Şablonlar
 
-**Ekle › Şablon** hazır etiket tasarımlarını açar: Mutfak, Ev düzeni, Ofis ve okul, Satış, Kargo, Sağlık
-ve Özel gün başlıklarında 47 şablon (baharat kavanozu, saklama kutusu, kablo etiketi, Wi-Fi QR'ı, fiyat
-etiketi, ürün barkodu, alıcı adresi, kırılır, ilaç saati, hediye etiketi…). Şablonlar ölçüden bağımsız
+**Ekle › Şablon** hazır etiket tasarımlarını açar: 14 başlıkta 336 şablon.
+
+| Başlık | Örnekler |
+|---|---|
+| Mutfak ve kiler | baharat, kiler kabı, bakliyat, reçel, turşu, salça, kavanoz kapağı |
+| Buzdolabı ve tarih | dondurucu, artan yemek, açılış ve son kullanma, hazırlama etiketi, gün etiketi |
+| Ev düzeni | saklama kutusu, taşınma kolisi, oda adı, dolap rafı, valiz, bulursanız arayın |
+| Temizlik ve banyo | sprey şişesi, deterjan, çamaşır sepeti, şampuan, kozmetik açılış tarihi |
+| Kablo ve atölye | kablo, adaptör, Wi-Fi QR'ı, sigorta kutusu, ana şalter, vana, vida kutusu, bakım |
+| Bahçe ve evcil hayvan | saksı, tohum, sulama notu, mama kabı, mama saati, künye, aşı takvimi |
+| Okul ve çocuk | isim etiketi, defter, kalem, matara, okul çantası, ödül çıkartmaları, sınıf kutuları |
+| Ofis | dosya, klasör sırtı, arşiv, demirbaş, ziyaretçi kartı, gizli / taslak / onaylandı |
+| Fiyat ve mağaza | fiyat etiketi, indirim, kampanya, barkod, beden, yıkama talimatı, takı, QR'lar |
+| Ürün ve gıda | gıda etiketi, içindekiler, beslenme bildirimi, alerjen, sabun, mum, kahve |
+| Kargo ve paket | alıcı adresi, kırılır, bu taraf yukarı, kapıda ödeme, koli numarası, soğuk zincir |
+| Sağlık | ilaç saati, aç / tok karnına, kan grubu, alerji kartı, acil durum kişisi, randevu |
+| Özel gün | doğum günü, nikâh şekeri, nişan, kına, mevlid, sünnet, bayram, yılbaşı, mezuniyet |
+| Hediye ve teşekkür | kime-kimden, teşekkür, el emeği, geçmiş olsun, yeni ev |
+
+Şablon türleri ve tipik alanları; Avery, Brother, Phomemo, Niimbot gibi etiket üreticilerinin kullanım
+rehberleri, ev düzeni ve e-ticaret yazıları ile Türkçe kaynaklar taranarak seçildi. Gıda, kozmetik ve
+fiyat etiketlerindeki alanlar yalnızca bu tür etiketlerde sık görülen alanlardır; hangi bilginin yasal
+olarak zorunlu olduğunu ilgili mevzuattan kontrol edin. İlaç şablonlarındaki doz ve süreler örnektir. Şablonlar ölçüden bağımsız
 tarif edilmiştir: küçük resimler ve yerleşim, o an seçili etiket boyutuna göre hesaplanır; yazılar
 genişliğe sığacak boya indirilir. Dokunduğunuz şablon etiketteki ögelerin yerine geçer (geri al ile
 dönülür); sonra yazılara dokunup kendi metninizi yazarsınız. Tarih içeren şablonlar bugünün tarihiyle gelir.
@@ -125,6 +145,7 @@ dönülür); sonra yazılara dokunup kendi metninizi yazarsınız. Tarih içeren
 Çerçeve, simge ve şablonların türleri, Phomemo'nun Print Master uygulamasında öne çıkan kullanım
 alanlarına (ev, mutfak, ofis, satış, sağlık, özel günler) göre seçildi; çizimlerin hiçbiri o uygulamadan
 alınmadı. Çerçeveler ve şablonlar bu uygulama için çizildi, simgeler açık lisanslı setlerden geliyor.
+İçindeki adlar, fiyatlar ve tarihler yer tutucudur.
 
 ### Çerçeveler
 

@@ -1349,19 +1349,28 @@ async function showTemplates(cat) {
   $('tplInfo').textContent = state.doc.elements.length
     ? 'Şablon etiketteki ögelerin yerine geçer; geri al ile eski etikete dönersiniz.'
     : '';
-  const cells = TEMPLATES.filter((t) => t.cat === cat).map((t) => {
+  const list = TEMPLATES.filter((t) => t.cat === cat);
+  const cells = list.map((t) => {
     const thumb = h('canvas', { width: Math.round(width * DPMM), height: Math.round(height * DPMM), 'aria-hidden': 'true' });
-    const cell = h('button', { type: 'button', 'data-tpl': t.id, onclick: () => applyTemplate(t) }, thumb, h('span', {}, t.name));
-    builtTemplate(t).then((elements) => {
-      if (token !== tpl.token) return;
-      const doc = { width, height, elements };
-      renderLabel(thumb, doc, () => renderLabel(thumb, doc, null));
-      cell.dataset.ready = '1';
-    }).catch(() => { cell.dataset.ready = '0'; });
-    return cell;
+    return h('button', { type: 'button', 'data-tpl': t.id, onclick: () => applyTemplate(t) }, thumb, h('span', {}, t.name));
   });
   $('tplGrid').replaceChildren(...cells);
   $('tplGrid').scrollTop = 0;
+  // Küçük resimler sırayla çizilir ve her birinden sonra ekrana nefes aldırılır: uzun bir
+  // türde bile pencere hemen açılır, kaydırma takılmaz.
+  for (let i = 0; i < list.length; i++) {
+    if (token !== tpl.token || !$('tplDialog').open) return;
+    const cell = cells[i];
+    const thumb = cell.firstChild;
+    try {
+      const doc = { width, height, elements: await builtTemplate(list[i]) };
+      renderLabel(thumb, doc, () => renderLabel(thumb, doc, null));
+      cell.dataset.ready = '1';
+    } catch {
+      cell.dataset.ready = '0';
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
 
 function openTemplates() {
