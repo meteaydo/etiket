@@ -19,6 +19,8 @@ Uygulama şu adreste yayında, kurulum ya da komut gerekmez:
   ama yazdırılamaz.
 
 Bir kez açıldıktan sonra internet olmadan da çalışır. Safari ve Firefox Web Bluetooth desteklemez.
+Brave'de Web Bluetooth varsayılan olarak kapalıdır: Chrome kullanın ya da `brave://flags` sayfasında
+"Web Bluetooth API"yi etkinleştirip Brave'i yeniden başlatın.
 
 ### Kendi bilgisayarınızda çalıştırmak (geliştirme için)
 

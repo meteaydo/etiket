@@ -1008,8 +1008,16 @@ function updateConnection() {
   $('btnPrintTop').disabled = blocked;
 }
 
+// Brave, Web Bluetooth'u varsayılan olarak kapalı tutar; "Bluetooth kapalı" gibi görünür.
+const isBrave = !!navigator.brave;
+const BRAVE_HELP = 'Brave\'de tarayıcıdan Bluetooth kullanımı kapalı gelir. Sayfayı Chrome ile açın '
+  + 'ya da brave://flags sayfasında "Web Bluetooth API"yi etkinleştirip Brave\'i yeniden başlatın.';
+
 function explain(err) {
-  if (err?.name === 'BluetoothOffError') return 'Bluetooth kapalı. Telefonun Bluetooth\'unu açıp yeniden deneyin.';
+  if (/globally disabled/i.test(err?.message || '')) return isBrave ? BRAVE_HELP : 'Bu tarayıcıda Bluetooth kullanımı kapalı. Chrome ile açın.';
+  if (err?.name === 'BluetoothOffError') {
+    return isBrave ? BRAVE_HELP : 'Bluetooth kapalı. Telefonun Bluetooth\'unu açıp yeniden deneyin.';
+  }
   if (err?.name === 'NotFoundError') {
     return /cancel/i.test(err.message || '')
       ? 'Listeden yazıcı seçilmedi. Yazıcı listede yoksa aşağıdaki adımlara bakın.'
@@ -1123,6 +1131,16 @@ if (!Printer.supported) {
   notice.textContent = window.isSecureContext
     ? 'Bu tarayıcı Bluetooth ile yazdıramıyor. Tasarım yapabilirsiniz; yazdırmak için Android ya da bilgisayarda Chrome kullanın.'
     : 'Bluetooth yalnızca güvenli adreslerde çalışır. Sayfayı https ya da http://localhost üzerinden açın.';
+}
+
+// Brave'de Bluetooth kapalıysa, bağlanmayı denemeden önce haber ver.
+if (Printer.supported && isBrave) {
+  navigator.bluetooth.getAvailability?.().then((ok) => {
+    if (ok) return;
+    $('notice').hidden = false;
+    $('notice').textContent = BRAVE_HELP;
+    layoutStage();
+  }).catch(() => {});
 }
 
 initSettings();
