@@ -17,6 +17,9 @@ export const FONT_LIST = [
   { id: 'sour-gummy', name: 'Sour Gummy', css: '"Sour Gummy", sans-serif' },
   // İçi boş, geniş yüzeyli harfler. Çizgileri ince olduğu için küçük boyutta kopabilir.
   { id: 'rubik-doodle-shadow', name: 'Rubik Doodle Shadow', css: '"Rubik Doodle Shadow", sans-serif', bold: false },
+  { id: 'rubik-scribble', name: 'Rubik Scribble', css: '"Rubik Scribble", sans-serif', bold: false },
+  { id: 'rubik-doodle-triangles', name: 'Rubik Doodle Triangles', css: '"Rubik Doodle Triangles", sans-serif', bold: false },
+  { id: 'ribeye-marrow', name: 'Ribeye Marrow', css: '"Ribeye Marrow", serif', bold: false },
   { id: 'bungee-shade', name: 'Bungee Shade', css: '"Bungee Shade", sans-serif', bold: false },
   { id: 'oswald', name: 'Oswald', css: '"Oswald", sans-serif' },
   { id: 'bebas-neue', name: 'Bebas Neue', css: '"Bebas Neue", sans-serif', bold: false },

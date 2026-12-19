@@ -11,6 +11,9 @@ Dosyalar Fontsource paketlerinden alınmıştır (yalnızca latin ve latin-ext a
 | cherry-bomb-one | OFL-1.1 | 5.3.1 |
 | sour-gummy | OFL-1.1 | 5.3.1 |
 | rubik-doodle-shadow | OFL-1.1 | 5.3.1 |
+| rubik-scribble | OFL-1.1 | 5.3.1 |
+| rubik-doodle-triangles | OFL-1.1 | 5.3.1 |
+| ribeye-marrow | OFL-1.1 | 5.3.1 |
 | bungee-shade | OFL-1.1 | 5.3.1 |
 | oswald | OFL-1.1 | 5.3.1 |
 | bebas-neue | OFL-1.1 | 5.3.1 |

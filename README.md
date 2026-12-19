@@ -53,7 +53,7 @@ Etiketi iki parmakla yakınlaştırabilirsiniz (bilgisayarda izleme dörtgeninde
 Ctrl/⌘ + tekerlek). Yakınken boş yerden sürüklemek etiketi kaydırır; cetvelin yanında beliren
 simge etiketi yeniden ekrana sığdırır.
 
-Metin ögelerinde on dört yazı tipi vardır; aralarında etiketlere yakışan tombul, sevimli ve içi boş olanlar da bulunur. **Yazı tipi** düğmesi, her birini kendi metninizle
+Metin ögelerinde on yedi yazı tipi vardır; aralarında etiketlere yakışan tombul, sevimli ve içi boş olanlar da bulunur. **Yazı tipi** düğmesi, her birini kendi metninizle
 örnekleyen bir liste açar; dokunduğunuz yazı tipi etikete hemen uygulanır.
 Geniş ekranda aynı sekmeler sağdaki panelde durur.
 
