@@ -1,5 +1,5 @@
 // Çevrimdışı çalışma: önce ağı dener (güncel sürüm gelsin), ağ yoksa önbellekten verir.
-const CACHE = 'etiket-yazici-v1';
+const CACHE = 'etiket-yazici-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/printer.js', 'js/protocol.js', 'js/raster.js', 'js/render.js',
@@ -23,7 +23,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   event.respondWith(
-    fetch(req)
+    // no-cache: her açılışta sunucuya sorar, değişmediyse önbellekteki kopyayı kullanır.
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

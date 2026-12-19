@@ -8,12 +8,16 @@ import { renderLabel, DPMM, FONTS } from './render.js';
 const STORE_KEY = 'etiket-yazici.v1';
 const PRESETS = [[40, 30], [50, 30], [50, 80], [30, 20], [40, 20], [50, 50]];
 const TYPE_NAMES = { text: 'Metin', qr: 'QR kod', barcode: 'Barkod', image: 'Görsel' };
+const TYPE_ICONS = { text: 'i-text', qr: 'i-qr', barcode: 'i-barcode', image: 'i-image' };
 const FONT_NAMES = { sans: 'Düz', narrow: 'Dar', serif: 'Tırnaklı', mono: 'Eş aralıklı' };
+const TAB_TITLES = { items: 'Ögeler', edit: 'Düzenle', label: 'Etiket', print: 'Baskı' };
+const MEDIA_NAMES = { gap: 'Aralıklı', continuous: 'Sürekli rulo', mark: 'Siyah işaretli' };
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const snap = (mm, step = 0.5) => Math.round(mm / step) * step;
 const newId = () => Math.random().toString(36).slice(2, 10);
+const wide = window.matchMedia('(min-width: 900px)');
 
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -27,6 +31,36 @@ function h(tag, props = {}, ...kids) {
   return el;
 }
 
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'ic');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#${name}`);
+  svg.append(use);
+  return svg;
+}
+
+// Sayı alanını "− değer +" düğmeleriyle sarar: telefonda klavye açmadan ayar yapılır.
+function stepper(input) {
+  const bump = (dir) => {
+    try {
+      if (dir > 0) input.stepUp(); else input.stepDown();
+    } catch { return; }
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const name = input.getAttribute('aria-label') || '';
+  const wrap = h('div', { class: 'stepper' });
+  if (input.parentNode) input.replaceWith(wrap);
+  wrap.append(
+    h('button', { type: 'button', 'aria-label': `${name} azalt`, onclick: () => bump(-1) }, '−'),
+    input,
+    h('button', { type: 'button', 'aria-label': `${name} artır`, onclick: () => bump(1) }, '+'),
+  );
+  return wrap;
+}
+
 // ---------- Durum ----------
 
 function defaults() {
@@ -37,7 +71,7 @@ function defaults() {
       media: 'gap',
       elements: [
         { id: newId(), type: 'text', x: 3, y: 5, w: 34, size: 7, bold: true, align: 'center', font: 'sans', text: 'Merhaba' },
-        { id: newId(), type: 'text', x: 3, y: 16, w: 34, size: 3, bold: false, align: 'center', font: 'sans', text: 'Metne tıklayın, sağdaki panelden düzenleyin' },
+        { id: newId(), type: 'text', x: 3, y: 16, w: 34, size: 3, bold: false, align: 'center', font: 'sans', text: 'Bu yazıya dokunup düzenleyin' },
       ],
     },
     settings: {
@@ -64,6 +98,7 @@ const history = [JSON.stringify(state.doc)];
 let selectedId = null;
 let rendered = null;
 let busy = false;
+let activeTab = 'items';
 
 const printer = new Printer();
 const canvas = $('label');
@@ -99,6 +134,57 @@ function undo() {
 }
 
 const selected = () => state.doc.elements.find((e) => e.id === selectedId) || null;
+
+// ---------- Sekmeler ve alt panel ----------
+
+function updateSheetTitle() {
+  const el = selected();
+  $('sheetTitle').textContent = activeTab === 'edit' && el ? TYPE_NAMES[el.type] : TAB_TITLES[activeTab];
+}
+
+function setTab(name, { toggle = false, keepCollapsed = false } = {}) {
+  const dock = $('dock');
+  const previous = activeTab;
+  if (toggle && name === activeTab && !wide.matches) {
+    dock.classList.toggle('collapsed');
+  } else {
+    activeTab = name;
+    if (!keepCollapsed) dock.classList.remove('collapsed');
+  }
+  const open = !dock.classList.contains('collapsed') || wide.matches;
+  document.querySelectorAll('#tabs [data-tab]').forEach((btn) => {
+    btn.setAttribute('aria-selected', String(open && btn.dataset.tab === activeTab));
+  });
+  for (const key of Object.keys(TAB_TITLES)) $(`pane-${key}`).hidden = key !== activeTab;
+  if (previous !== activeTab) $('sheetBody').scrollTop = 0;
+  updateSheetTitle();
+}
+
+document.querySelectorAll('#tabs [data-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => setTab(btn.dataset.tab, { toggle: true }));
+});
+$('btnCollapse').addEventListener('click', () => setTab(activeTab, { toggle: true }));
+
+// Klavye açıldığında (ekran belirgin biçimde kısaldığında) sade "yazma" görünümüne geç.
+let fullHeight = window.innerHeight;
+let lastWidth = window.innerWidth;
+function updateTyping() {
+  if (window.innerWidth !== lastWidth) {
+    lastWidth = window.innerWidth;
+    fullHeight = window.innerHeight;
+  }
+  fullHeight = Math.max(fullHeight, window.innerHeight);
+  const a = document.activeElement;
+  const editing = a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['range', 'checkbox', 'file'].includes(a.type)));
+  const typing = !!editing && window.innerHeight < fullHeight - 140;
+  if (document.body.classList.contains('typing') !== typing) {
+    document.body.classList.toggle('typing', typing);
+    if (typing) a.scrollIntoView({ block: 'nearest' });
+  }
+}
+window.addEventListener('resize', updateTyping);
+document.addEventListener('focusin', updateTyping);
+document.addEventListener('focusout', () => setTimeout(updateTyping, 50));
 
 // ---------- Çizim ----------
 
@@ -136,17 +222,19 @@ function layoutStage() {
   const stage = $('stage');
   const liner = $('liner');
   const { width, height, media } = state.doc;
-  const availW = stage.clientWidth - 120;
-  const availH = stage.clientHeight - 130;
-  const mm = Math.max(2.5, Math.min(14, availW / width, availH / height));
+  const small = stage.clientWidth < 600;
+  const foot = stage.querySelector('.stage-foot').offsetHeight;
+  const availW = stage.clientWidth - (small ? 70 : 120);
+  const availH = stage.clientHeight - foot - (small ? 54 : 92);
+  const mm = Math.max(2, Math.min(14, availW / width, availH / height));
   const continuous = media === 'continuous';
   liner.classList.toggle('continuous', continuous);
   liner.style.setProperty('--mm', `${mm}px`);
   liner.style.setProperty('--label-w', `${width * mm}px`);
   liner.style.setProperty('--label-h', `${height * mm}px`);
   liner.style.setProperty('--radius', continuous ? '0px' : `${1.5 * mm}px`);
-  liner.style.setProperty('--gap', continuous ? '0px' : `${Math.max(3 * mm, 24)}px`);
-  liner.style.setProperty('--side', continuous ? '0px' : `${Math.max(3 * mm, 30)}px`);
+  liner.style.setProperty('--gap', continuous ? '0px' : `${Math.max(3 * mm, 22)}px`);
+  liner.style.setProperty('--side', continuous ? '0px' : `${Math.max(3 * mm, small ? 26 : 30)}px`);
 
   const marks = (len) => {
     const out = [];
@@ -181,9 +269,8 @@ function updateDeadZones() {
   set($('deadRight'), g.cutRight);
 
   const { width, height } = state.doc;
-  let info = `${width} × ${height} mm, ${g.labelDots} × ${Math.round(height * DPMM)} nokta`;
-  const cut = g.cutLeft + g.cutRight;
-  if (cut > 0) {
+  let info = `${width} × ${height} mm`;
+  if (g.cutLeft + g.cutRight > 0) {
     info += `. Yazıcı kafası ${(g.headDots / DPMM).toFixed(0)} mm: taralı kenar basılmaz`;
   }
   $('stageInfo').textContent = info;
@@ -199,10 +286,10 @@ function positionSelection() {
   }
   const k = overlay.clientWidth / rendered.width;
   sel.hidden = false;
-  sel.style.left = `${box.x * k - 3}px`;
-  sel.style.top = `${box.y * k - 3}px`;
-  sel.style.width = `${box.w * k + 6}px`;
-  sel.style.height = `${box.h * k + 6}px`;
+  sel.style.left = `${box.x * k - 4}px`;
+  sel.style.top = `${box.y * k - 4}px`;
+  sel.style.width = `${box.w * k + 8}px`;
+  sel.style.height = `${box.h * k + 8}px`;
 }
 
 function select(id) {
@@ -218,11 +305,13 @@ function pointerDots(e) {
   return {
     x: ((e.clientX - r.left) / r.width) * rendered.width,
     y: ((e.clientY - r.top) / r.height) * rendered.height,
+    k: r.width / rendered.width,
   };
 }
 
-function hitTest(pt) {
-  const pad = 5;
+function hitTest(pt, touch) {
+  // Parmak fareden kaba olduğu için dokunmada pay daha geniş.
+  const pad = (touch ? 12 : 5) / pt.k;
   for (let i = state.doc.elements.length - 1; i >= 0; i--) {
     const el = state.doc.elements[i];
     const b = rendered.boxes.get(el.id);
@@ -241,13 +330,19 @@ overlay.addEventListener('pointerdown', (e) => {
   if (e.target === handle && selected()) {
     drag = { mode: 'resize', el: selected(), start: pt, orig: { ...selected() } };
   } else {
-    const el = hitTest(pt);
+    // Seçili öge üst üste binen başka bir ögenin altında kalsa bile onu taşımaya devam et.
+    const current = selected();
+    const box = current && rendered.boxes.get(current.id);
+    const pad = (e.pointerType === 'touch' ? 12 : 5) / pt.k;
+    const onCurrent = box && pt.x >= box.x - pad && pt.x <= box.x + box.w + pad
+      && pt.y >= box.y - pad && pt.y <= box.y + box.h + pad;
+    const el = onCurrent ? current : hitTest(pt, e.pointerType === 'touch');
     select(el ? el.id : null);
     if (!el) return;
     drag = { mode: 'move', el, start: pt, orig: { x: el.x, y: el.y } };
   }
   overlay.setPointerCapture(e.pointerId);
-  overlay.focus({ preventScroll: true });
+  if (e.pointerType === 'mouse') overlay.focus({ preventScroll: true });
   e.preventDefault();
 });
 
@@ -280,6 +375,9 @@ const endDrag = () => {
   if (!drag) return;
   drag = null;
   persist();
+  // Parmak kalkınca seçili ögenin ayarlarını göster (sürükleme sırasında ekran oynamasın).
+  // Kullanıcı paneli kapattıysa kapalı kalır; büyük önizlemede rahatça sürükleyebilsin.
+  if (selected()) setTab('edit', { keepCollapsed: true });
 };
 overlay.addEventListener('pointerup', endDrag);
 overlay.addEventListener('pointercancel', endDrag);
@@ -320,12 +418,16 @@ function addElement(el) {
   draw();
   renderLayers();
   renderProps();
+  setTab('edit');
   persist();
 }
 
 function removeElement(id) {
   state.doc.elements = state.doc.elements.filter((e) => e.id !== id);
-  if (selectedId === id) selectedId = null;
+  if (selectedId === id) {
+    selectedId = null;
+    if (activeTab === 'edit') setTab('items');
+  }
   draw();
   renderLayers();
   renderProps();
@@ -393,12 +495,12 @@ function renderLayers() {
     h('li', {},
       h('button', {
         type: 'button', class: 'pick', 'aria-pressed': String(el.id === selectedId),
-        onclick: () => { select(el.id); overlay.focus({ preventScroll: true }); },
-      }, h('span', {}, TYPE_NAMES[el.type]), h('small', {}, summary(el))),
+        onclick: () => { select(el.id); setTab('edit'); },
+      }, icon(TYPE_ICONS[el.type]), h('span', {}, TYPE_NAMES[el.type], h('small', {}, summary(el)))),
       h('button', {
-        type: 'button', class: 'del', title: 'Sil', 'aria-label': `${TYPE_NAMES[el.type]} ögesini sil`,
+        type: 'button', class: 'del', 'aria-label': `${TYPE_NAMES[el.type]} ögesini sil`,
         onclick: () => removeElement(el.id),
-      }, '×'),
+      }, icon('i-close')),
     ));
   $('layers').replaceChildren(...items);
   $('layersEmpty').hidden = items.length > 0;
@@ -418,7 +520,7 @@ function syncPropInputs() {
 
 function numField(el, key, label, { min = 0, max = 500, step = 0.5 } = {}) {
   const input = h('input', {
-    type: 'number', min, max, step, value: el[key],
+    type: 'number', min, max, step, value: el[key], inputMode: 'decimal', 'aria-label': label,
     oninput: () => {
       const v = parseFloat(input.value);
       if (Number.isNaN(v)) return;
@@ -427,7 +529,7 @@ function numField(el, key, label, { min = 0, max = 500, step = 0.5 } = {}) {
     },
   });
   propInputs[key] = input;
-  return h('label', { class: 'field' }, h('span', {}, label), input);
+  return h('div', { class: 'field' }, h('span', {}, label), stepper(input));
 }
 
 function selectField(el, key, label, options) {
@@ -444,23 +546,22 @@ function checkField(el, key, label) {
 
 function textField(el, key, label, multiline) {
   const input = h(multiline ? 'textarea' : 'input', {
-    value: el[key] ?? '',
+    value: el[key] ?? '', 'aria-label': label, enterKeyHint: multiline ? 'enter' : 'done',
     oninput: () => { el[key] = input.value; changed(); },
   });
   if (!multiline) input.type = 'text';
   return h('label', { class: 'field' }, h('span', {}, label), input);
 }
 
-function alignField(el) {
-  const names = { left: 'Sola', center: 'Ortaya', right: 'Sağa' };
-  const group = h('div', { class: 'seg', role: 'group', 'aria-label': 'Metin hizası' });
+function segField(label, names, get, set) {
+  const group = h('div', { class: 'seg', role: 'group', 'aria-label': label });
   const paint = () => group.replaceChildren(...Object.entries(names).map(([value, text]) =>
     h('button', {
-      type: 'button', 'aria-pressed': String(el.align === value),
-      onclick: () => { el.align = value; paint(); changed(); },
+      type: 'button', 'aria-pressed': String(get() === value),
+      onclick: () => { set(value); paint(); },
     }, text)));
   paint();
-  return h('div', { class: 'field' }, h('span', {}, 'Hizalama'), group);
+  return h('div', { class: 'field' }, h('span', {}, label), group);
 }
 
 function centerElement(el, axis) {
@@ -476,12 +577,12 @@ function renderProps() {
   const el = selected();
   const root = $('props');
   propInputs = {};
+  updateSheetTitle();
   if (!el) {
-    $('propsTitle').textContent = 'Seçili öge';
-    root.replaceChildren(h('p', { class: 'hint' }, 'Düzenlemek için etiketteki bir ögeye tıklayın. Sürükleyerek taşıyın, köşesinden boyutlandırın.'));
+    root.replaceChildren(h('p', { class: 'hint' },
+      'Düzenlemek için etiketteki bir ögeye dokunun. Sürükleyerek taşıyın, köşedeki yuvarlak tutamaçla boyutlandırın.'));
     return;
   }
-  $('propsTitle').textContent = TYPE_NAMES[el.type];
   const rows = [];
   const W = state.doc.width;
   const H = state.doc.height;
@@ -492,8 +593,8 @@ function renderProps() {
       h('div', { class: 'row' },
         numField(el, 'size', 'Yazı boyu (mm)', { min: 1, max: 60 }),
         selectField(el, 'font', 'Yazı tipi', Object.fromEntries(Object.keys(FONTS).map((k) => [k, FONT_NAMES[k]])))),
-      alignField(el),
-      checkField(el, 'bold', 'Kalın'),
+      segField('Hizalama', { left: 'Sola', center: 'Ortaya', right: 'Sağa' }, () => el.align, (v) => { el.align = v; changed(); }),
+      checkField(el, 'bold', 'Kalın yaz'),
       numField(el, 'w', 'Kutu genişliği (mm)', { min: 4, max: 300 }),
     );
   } else if (el.type === 'qr') {
@@ -518,7 +619,8 @@ function renderProps() {
     });
     rows.push(
       wField,
-      selectField(el, 'mode', 'Siyah-beyaza çevirme', { dither: 'Noktalı (fotoğraf için)', sharp: 'Keskin (logo için)' }),
+      segField('Siyah-beyaza çevirme', { dither: 'Noktalı (fotoğraf)', sharp: 'Keskin (logo)' },
+        () => el.mode, (v) => { el.mode = v; changed(); }),
       (() => {
         const input = h('input', { type: 'range', min: 40, max: 215, step: 5, value: el.level, oninput: () => { el.level = Number(input.value); changed(); } });
         return h('label', { class: 'field' }, h('span', {}, 'Koyuluk eşiği'), input);
@@ -527,9 +629,6 @@ function renderProps() {
   }
 
   rows.push(
-    h('div', { class: 'row' },
-      numField(el, 'x', 'Soldan (mm)', { min: -W, max: W }),
-      numField(el, 'y', 'Üstten (mm)', { min: -H, max: H })),
     h('div', { class: 'actions' },
       h('button', { type: 'button', onclick: () => centerElement(el, 'x') }, 'Yatayda ortala'),
       h('button', { type: 'button', onclick: () => centerElement(el, 'y') }, 'Dikeyde ortala'),
@@ -538,50 +637,58 @@ function renderProps() {
         onclick: () => addElement({ ...structuredClone(el), x: el.x + 2, y: el.y + 2 }),
       }, 'Çoğalt'),
       h('button', { type: 'button', class: 'danger', onclick: () => removeElement(el.id) }, 'Sil')),
+    h('div', { class: 'row' },
+      numField(el, 'x', 'Soldan (mm)', { min: -W, max: W }),
+      numField(el, 'y', 'Üstten (mm)', { min: -H, max: H })),
   );
   root.replaceChildren(...rows);
 }
 
 // ---------- Etiket ve baskı ayarları ----------
 
+function setDocSize(w, hh) {
+  state.doc.width = w;
+  state.doc.height = hh;
+  syncDocInputs();
+  refreshAll();
+  persist();
+}
+
 function syncDocInputs() {
   const { width, height, media } = state.doc;
   $('docWidth').value = width;
   $('docHeight').value = height;
-  $('docMedia').value = media;
-  const key = `${width}x${height}`;
-  $('preset').value = PRESETS.some(([w, hh]) => `${w}x${hh}` === key) ? key : 'custom';
+  document.querySelectorAll('#presets button').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.size === `${width}x${height}`));
+  });
+  document.querySelectorAll('#mediaSeg button').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.media === media));
+  });
 }
 
 function initSettings() {
-  $('preset').replaceChildren(
-    ...PRESETS.map(([w, hh]) => h('option', { value: `${w}x${hh}` }, `${w} × ${hh} mm`)),
-    h('option', { value: 'custom' }, 'Özel boyut'),
-  );
-  $('preset').addEventListener('change', () => {
-    if ($('preset').value === 'custom') return;
-    const [w, hh] = $('preset').value.split('x').map(Number);
-    state.doc.width = w;
-    state.doc.height = hh;
-    syncDocInputs();
-    refreshAll();
-    persist();
-  });
+  // Hazır boyutlar gerçek en-boy oranında küçük etiketler olarak gösterilir.
+  $('presets').replaceChildren(...PRESETS.map(([w, hh]) =>
+    h('button', { type: 'button', 'data-size': `${w}x${hh}`, onclick: () => setDocSize(w, hh) },
+      h('i', { style: `width:${w * 0.72}px;height:${hh * 0.72}px` }),
+      `${w} × ${hh}`)));
 
-  const bindDoc = (id, key, min, max) => $(id).addEventListener('change', () => {
-    const v = Math.min(max, Math.max(min, parseFloat($(id).value) || min));
-    state.doc[key] = v;
-    syncDocInputs();
-    refreshAll();
-    persist();
-  });
+  $('mediaSeg').replaceChildren(...Object.entries(MEDIA_NAMES).map(([value, text]) =>
+    h('button', {
+      type: 'button', 'data-media': value,
+      onclick: () => { state.doc.media = value; syncDocInputs(); refreshAll(); persist(); },
+    }, text)));
+
+  const bindDoc = (id, key, min, max) => {
+    stepper($(id));
+    $(id).addEventListener('change', () => {
+      const v = Math.min(max, Math.max(min, parseFloat($(id).value) || min));
+      if (key === 'width') setDocSize(v, state.doc.height);
+      else setDocSize(state.doc.width, v);
+    });
+  };
   bindDoc('docWidth', 'width', 10, 110);
   bindDoc('docHeight', 'height', 8, 300);
-  $('docMedia').addEventListener('change', () => {
-    state.doc.media = $('docMedia').value;
-    refreshAll();
-    persist();
-  });
 
   const s = state.settings;
   const bind = (id, key, parse = Number) => {
@@ -590,6 +697,7 @@ function initSettings() {
     if (input.type === 'checkbox') input.checked = !!s[key];
     else input.value = s[key];
     if (out) out.textContent = s[key];
+    if (input.type === 'number') stepper(input);
     input.addEventListener('input', () => {
       const v = input.type === 'checkbox' ? input.checked : parse(input.value);
       if (typeof v === 'number' && Number.isNaN(v)) return;
@@ -617,6 +725,8 @@ function setStatus(text, kind = '') {
   const el = $('status');
   el.textContent = text;
   el.dataset.kind = kind;
+  layoutStage();
+  positionSelection();
 }
 
 function log(text) {
@@ -628,24 +738,30 @@ function log(text) {
 
 function updateConnection() {
   const on = printer.connected;
-  $('led').dataset.state = busy ? 'busy' : on ? 'on' : 'off';
-  $('connText').textContent = on ? `${printer.name} bağlı` : 'Yazıcı bağlı değil';
-  $('btnConnect').textContent = on ? 'Bağlantıyı kes' : 'Yazıcıya bağlan';
-  $('btnConnect').disabled = busy || !Printer.supported;
-  $('btnPrint').disabled = busy || !Printer.supported;
+  const ledState = busy ? 'busy' : on ? 'on' : 'off';
+  $('led').dataset.state = ledState;
+  $('led2').dataset.state = ledState;
+  $('connText').textContent = on ? printer.name : 'Yazıcıya bağlan';
+  $('connText2').textContent = on ? `${printer.name} bağlı` : 'Yazıcı bağlı değil';
+  $('btnConnect2').textContent = on ? 'Bağlantıyı kes' : 'Bağlan';
+  const blocked = busy || !Printer.supported;
+  $('btnConnect').disabled = blocked;
+  $('btnConnect2').disabled = blocked;
+  $('btnPrint').disabled = blocked;
+  $('btnPrintTop').disabled = blocked;
 }
 
 function explain(err) {
   if (err?.name === 'NotFoundError') return 'Yazıcı seçilmedi.';
-  if (err?.name === 'SecurityError') return 'Tarayıcı Bluetooth iznini vermedi. Sayfayı http://localhost ya da https üzerinden açın.';
-  if (err?.name === 'NetworkError') return 'Yazıcıya ulaşılamadı. Açık ve yakında olduğundan, telefondaki uygulamaya bağlı olmadığından emin olun.';
+  if (err?.name === 'SecurityError') return 'Tarayıcı Bluetooth iznini vermedi. Sayfayı https ya da http://localhost üzerinden açın.';
+  if (err?.name === 'NetworkError') return 'Yazıcıya ulaşılamadı. Açık ve yakında olduğundan, başka bir uygulamaya bağlı olmadığından emin olun.';
   return err?.message || String(err);
 }
 
 async function connect() {
   busy = true;
   updateConnection();
-  setStatus('Yazıcı seçin…');
+  setStatus('Listeden yazıcıyı seçin…');
   try {
     await printer.connect();
     setStatus(`${printer.name} bağlandı`, 'ok');
@@ -668,7 +784,7 @@ async function print() {
   updateConnection();
   try {
     if (!printer.connected) {
-      setStatus('Yazıcı seçin…');
+      setStatus('Listeden yazıcıyı seçin…');
       await printer.connect();
     }
     const s = state.settings;
@@ -685,7 +801,8 @@ async function print() {
         onProgress: (p) => {
           const total = (i + p) / copies;
           $('progressBar').style.width = `${total * 100}%`;
-          setStatus(copies > 1 ? `Gönderiliyor: ${i + 1}/${copies}` : `Gönderiliyor: %${Math.round(p * 100)}`);
+          $('status').textContent = copies > 1 ? `Gönderiliyor: ${i + 1}/${copies}` : `Gönderiliyor: %${Math.round(p * 100)}`;
+          $('status').dataset.kind = '';
         },
       });
       if (i < copies - 1) await sleep(600);
@@ -709,8 +826,11 @@ printer.addEventListener('state', () => {
   updateConnection();
 });
 
-$('btnConnect').addEventListener('click', () => (printer.connected ? printer.disconnect() : connect()));
+// Üstteki düğme: bağlı değilken bağlanır, bağlıyken baskı ayarlarını açar.
+$('btnConnect').addEventListener('click', () => (printer.connected ? setTab('print') : connect()));
+$('btnConnect2').addEventListener('click', () => (printer.connected ? printer.disconnect() : connect()));
 $('btnPrint').addEventListener('click', print);
+$('btnPrintTop').addEventListener('click', print);
 $('btnUndo').addEventListener('click', undo);
 
 // ---------- Başlangıç ----------
@@ -719,13 +839,15 @@ if (!Printer.supported) {
   const notice = $('notice');
   notice.hidden = false;
   notice.textContent = window.isSecureContext
-    ? 'Bu tarayıcı Web Bluetooth desteklemiyor. Tasarım yapabilirsiniz ama yazdırmak için Chrome ya da Edge kullanın (Safari ve Firefox desteklemez).'
-    : 'Bluetooth yalnızca güvenli adreslerde çalışır. Sayfayı http://localhost ya da https üzerinden açın.';
+    ? 'Bu tarayıcı Bluetooth ile yazdıramıyor. Tasarım yapabilirsiniz; yazdırmak için Android ya da bilgisayarda Chrome kullanın.'
+    : 'Bluetooth yalnızca güvenli adreslerde çalışır. Sayfayı https ya da http://localhost üzerinden açın.';
 }
 
 initSettings();
 $('btnUndo').disabled = true;
+setTab('items');
 new ResizeObserver(() => { layoutStage(); positionSelection(); }).observe($('stage'));
+wide.addEventListener('change', () => setTab(activeTab));
 refreshAll();
 updateConnection();
 // Yazı tipleri sonradan yüklenirse önizleme güncel kalsın.

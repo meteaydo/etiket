@@ -2,46 +2,46 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- interactive-widget: klavye açılınca sayfa küçülür, böylece yazarken etiket görünür kalır -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Etiket Yazıcı</title>
   <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23d6dfe4'/%3E%3Crect x='5' y='8' width='22' height='16' rx='3' fill='%23fff'/%3E%3Cpath d='M9 13h14M9 17h9' stroke='%2312181c' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-items" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19 4 20zM13.5 7l3.5 3.5"/></symbol>
+    <symbol id="i-label" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10.5h10M7 13.5h6"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6L4.5 10.5 9 15"/><path d="M5 10.5h9a4.5 4.5 0 0 1 0 9h-3"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM20 14v1M14 20v-1"/></symbol>
+    <symbol id="i-barcode" viewBox="0 0 24 24"><path d="M4 6v12M7 6v12M10.5 6v12M13 6v12M16.5 6v12M20 6v12"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></symbol>
+  </svg>
+
   <header class="bar">
     <h1>Etiket Yazıcı</h1>
-    <div class="conn">
+    <button type="button" class="chip" id="btnConnect">
       <span class="led" id="led" data-state="off"></span>
-      <span id="connText">Yazıcı bağlı değil</span>
-      <button type="button" id="btnConnect">Yazıcıya bağlan</button>
-    </div>
-    <div class="bar-actions">
-      <button type="button" id="btnUndo" title="Geri al (Ctrl/⌘ + Z)">Geri al</button>
-      <button type="button" id="btnPrint" class="primary">Yazdır</button>
-    </div>
+      <span id="connText">Yazıcıya bağlan</span>
+    </button>
+    <button type="button" class="icon-btn" id="btnUndo" aria-label="Geri al" title="Geri al">
+      <svg class="ic"><use href="#i-undo"/></svg>
+    </button>
+    <button type="button" class="primary print-top" id="btnPrintTop">Yazdır</button>
   </header>
 
   <p class="notice" id="notice" hidden></p>
 
   <main>
-    <aside class="panel panel-left" aria-label="Ögeler">
-      <h2>Öge ekle</h2>
-      <div class="add-grid">
-        <button type="button" data-add="text">Metin</button>
-        <button type="button" data-add="qr">QR kod</button>
-        <button type="button" data-add="barcode">Barkod</button>
-        <button type="button" data-add="image">Görsel</button>
-      </div>
-      <input type="file" id="fileImage" accept="image/*" hidden>
-
-      <h2>Etiketteki ögeler</h2>
-      <ul class="layers" id="layers"></ul>
-      <p class="hint" id="layersEmpty" hidden>Etiket boş. Yukarıdan bir öge ekleyin.</p>
-    </aside>
-
     <section class="stage" id="stage" aria-label="Etiket önizlemesi">
       <div class="progress" id="progress" hidden><span id="progressBar"></span></div>
       <div class="liner" id="liner">
@@ -53,7 +53,7 @@
           <div class="dead dead-left" id="deadLeft" hidden></div>
           <div class="dead dead-right" id="deadRight" hidden></div>
           <div class="overlay" id="overlay" tabindex="0"
-               aria-label="Etiket tasarım alanı. Ögeyi seçip ok tuşlarıyla taşıyın, Delete ile silin.">
+               aria-label="Etiket tasarım alanı. Ögeye dokunup sürükleyerek taşıyın.">
             <div class="sel" id="sel" hidden><span class="handle" id="handle"></span></div>
           </div>
         </div>
@@ -65,76 +65,102 @@
       </footer>
     </section>
 
-    <aside class="panel panel-right" aria-label="Ayarlar">
-      <section id="propsSection">
-        <h2 id="propsTitle">Seçili öge</h2>
-        <div id="props"></div>
-      </section>
+    <div class="dock" id="dock">
+      <section class="sheet" id="sheet">
+        <header class="sheet-head">
+          <h2 id="sheetTitle">Ögeler</h2>
+          <button type="button" class="icon-btn" id="btnCollapse" aria-label="Paneli kapat">
+            <svg class="ic"><use href="#i-down"/></svg>
+          </button>
+        </header>
+        <div class="sheet-body" id="sheetBody">
 
-      <section>
-        <h2>Etiket</h2>
-        <label class="field">
-          <span>Hazır boyut</span>
-          <select id="preset"></select>
-        </label>
-        <div class="row">
-          <label class="field"><span>Genişlik (mm)</span>
-            <input type="number" id="docWidth" min="10" max="110" step="1"></label>
-          <label class="field"><span>Yükseklik (mm)</span>
-            <input type="number" id="docHeight" min="8" max="300" step="1"></label>
-        </div>
-        <label class="field">
-          <span>Kağıt türü</span>
-          <select id="docMedia">
-            <option value="gap">Aralıklı etiket</option>
-            <option value="continuous">Sürekli rulo</option>
-            <option value="mark">Siyah işaretli etiket</option>
-          </select>
-        </label>
-      </section>
-
-      <section>
-        <h2>Baskı</h2>
-        <label class="field"><span>Koyuluk <output id="densityOut"></output></span>
-          <input type="range" id="density" min="1" max="15" step="1"></label>
-        <label class="field"><span>Hız <output id="speedOut"></output></span>
-          <input type="range" id="speed" min="1" max="5" step="1"></label>
-        <label class="field"><span>Adet</span>
-          <input type="number" id="copies" min="1" max="50" step="1"></label>
-
-        <details class="advanced">
-          <summary>Yazıcı ayarları</summary>
-          <label class="field"><span>Kafa genişliği (nokta)</span>
-            <input type="number" id="headDots" min="96" max="1248" step="8"></label>
-          <p class="hint">M108, M110 ve M120 için 384 (48 mm).</p>
-          <label class="field"><span>Kağıdın kafadaki konumu</span>
-            <select id="align">
-              <option value="center">Ortada</option>
-              <option value="left">Sola dayalı</option>
-              <option value="right">Sağa dayalı</option>
-            </select></label>
-          <label class="field"><span>Yatay kaydırma (mm)</span>
-            <input type="number" id="offsetMm" min="-20" max="20" step="0.5"></label>
-          <p class="hint">Baskı sağa ya da sola kayık çıkıyorsa buradan düzeltin.</p>
-          <div class="row">
-            <label class="field"><span>Paket boyutu (bayt)</span>
-              <input type="number" id="chunk" min="20" max="512" step="1"></label>
-            <label class="field"><span>Paket arası (ms)</span>
-              <input type="number" id="delay" min="0" max="200" step="5"></label>
+          <div class="pane" id="pane-items">
+            <div class="add-grid">
+              <button type="button" data-add="text"><svg class="ic"><use href="#i-text"/></svg>Metin</button>
+              <button type="button" data-add="qr"><svg class="ic"><use href="#i-qr"/></svg>QR kod</button>
+              <button type="button" data-add="barcode"><svg class="ic"><use href="#i-barcode"/></svg>Barkod</button>
+              <button type="button" data-add="image"><svg class="ic"><use href="#i-image"/></svg>Görsel</button>
+            </div>
+            <input type="file" id="fileImage" accept="image/*" hidden>
+            <ul class="layers" id="layers"></ul>
+            <p class="hint" id="layersEmpty" hidden>Etiket boş. Yukarıdan bir öge ekleyin.</p>
           </div>
-          <label class="check"><input type="checkbox" id="withResponse">
-            <span>Her paketi onaylatarak gönder (yavaş ama güvenli)</span></label>
-          <p class="hint">Baskı yarım kalıyor ya da bozuk çıkıyorsa paket boyutunu 20'ye düşürün
-            veya onaylı gönderimi açın.</p>
-        </details>
-      </section>
-    </aside>
-  </main>
 
-  <details class="log">
-    <summary>Bağlantı günlüğü</summary>
-    <pre id="log"></pre>
-  </details>
+          <div class="pane" id="pane-edit" hidden>
+            <div id="props"></div>
+          </div>
+
+          <div class="pane" id="pane-label" hidden>
+            <div class="presets" id="presets" role="group" aria-label="Hazır boyutlar"></div>
+            <div class="row">
+              <div class="field"><span>Genişlik (mm)</span>
+                <input type="number" id="docWidth" min="10" max="110" step="1" inputmode="decimal" aria-label="Genişlik (mm)"></div>
+              <div class="field"><span>Yükseklik (mm)</span>
+                <input type="number" id="docHeight" min="8" max="300" step="1" inputmode="decimal" aria-label="Yükseklik (mm)"></div>
+            </div>
+            <div class="field"><span>Kağıt türü</span>
+              <div class="seg" id="mediaSeg" role="group" aria-label="Kağıt türü"></div>
+            </div>
+          </div>
+
+          <div class="pane" id="pane-print" hidden>
+            <div class="printer-card">
+              <span class="led" id="led2" data-state="off"></span>
+              <span id="connText2">Yazıcı bağlı değil</span>
+              <button type="button" id="btnConnect2">Bağlan</button>
+            </div>
+            <label class="field"><span>Koyuluk <output id="densityOut"></output></span>
+              <input type="range" id="density" min="1" max="15" step="1"></label>
+            <label class="field"><span>Hız <output id="speedOut"></output></span>
+              <input type="range" id="speed" min="1" max="5" step="1"></label>
+            <div class="field"><span>Adet</span>
+              <input type="number" id="copies" min="1" max="50" step="1" inputmode="numeric" aria-label="Adet"></div>
+
+            <details class="more">
+              <summary>Yazıcı ayarları</summary>
+              <div class="field"><span>Kafa genişliği (nokta)</span>
+                <input type="number" id="headDots" min="96" max="1248" step="8" inputmode="numeric" aria-label="Kafa genişliği (nokta)"></div>
+              <p class="hint">M108, M110 ve M120 için 384 (48 mm).</p>
+              <label class="field"><span>Kağıdın kafadaki konumu</span>
+                <select id="align">
+                  <option value="center">Ortada</option>
+                  <option value="left">Sola dayalı</option>
+                  <option value="right">Sağa dayalı</option>
+                </select></label>
+              <div class="field"><span>Yatay kaydırma (mm)</span>
+                <input type="number" id="offsetMm" min="-20" max="20" step="0.5" inputmode="decimal" aria-label="Yatay kaydırma (mm)"></div>
+              <p class="hint">Baskı sağa ya da sola kayık çıkıyorsa buradan düzeltin.</p>
+              <div class="row">
+                <div class="field"><span>Paket boyutu (bayt)</span>
+                  <input type="number" id="chunk" min="20" max="512" step="1" inputmode="numeric" aria-label="Paket boyutu (bayt)"></div>
+                <div class="field"><span>Paket arası (ms)</span>
+                  <input type="number" id="delay" min="0" max="200" step="5" inputmode="numeric" aria-label="Paket arası (ms)"></div>
+              </div>
+              <label class="check"><input type="checkbox" id="withResponse">
+                <span>Her paketi onaylatarak gönder (yavaş ama güvenli)</span></label>
+              <p class="hint">Baskı yarım kalıyor ya da bozuk çıkıyorsa paket boyutunu 20'ye düşürün
+                veya onaylı gönderimi açın.</p>
+            </details>
+
+            <details class="more">
+              <summary>Bağlantı günlüğü</summary>
+              <pre id="log"></pre>
+            </details>
+          </div>
+
+        </div>
+      </section>
+
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Bölümler">
+        <button type="button" role="tab" data-tab="items"><svg class="ic"><use href="#i-items"/></svg>Ögeler</button>
+        <button type="button" role="tab" data-tab="edit"><svg class="ic"><use href="#i-edit"/></svg>Düzenle</button>
+        <button type="button" role="tab" data-tab="label"><svg class="ic"><use href="#i-label"/></svg>Etiket</button>
+        <button type="button" role="tab" data-tab="print"><svg class="ic"><use href="#i-tune"/></svg>Baskı</button>
+        <button type="button" class="tab-print" id="btnPrint"><svg class="ic"><use href="#i-print"/></svg>Yazdır</button>
+      </nav>
+    </div>
+  </main>
 
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/JsBarcode.all.min.js"></script>

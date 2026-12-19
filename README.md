@@ -35,20 +35,27 @@ Sonra `http://localhost:8000` adresini açın. Değişiklikleri yayına almak i�
 
 ## Kullanım
 
+Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler başparmağın altında.
+
 1. Yazıcıyı açın. Telefondaki Print Master uygulamasına bağlıysa oradan bağlantıyı kesin;
    yazıcı aynı anda tek cihaza bağlanır.
-2. **Yazıcıya bağlan**'a tıklayın, listeden yazıcıyı seçin (adı genellikle `M108…` ile başlar).
-   macOS ilk seferde Chrome için Bluetooth izni ister.
-3. Etiket boyutunu ve kağıt türünü seçin, metin / QR kod / barkod / görsel ekleyin.
-   Ögeleri sürükleyerek taşıyın, köşedeki tutamaçla boyutlandırın, ok tuşlarıyla ince ayar yapın.
-4. **Yazdır**'a tıklayın.
+2. Üstteki **Yazıcıya bağlan**'a dokunun, listeden yazıcıyı seçin (adı genellikle `M108…` ile başlar).
+3. **Etiket** sekmesinden boyutu ve kağıt türünü seçin. **Ögeler** sekmesinden metin, QR kod,
+   barkod ya da görsel ekleyin.
+4. Etiketteki bir ögeye dokununca **Düzenle** sekmesi açılır. Ögeyi sürükleyerek taşıyın,
+   köşedeki yuvarlak tutamaçla boyutlandırın, − / + düğmeleriyle ince ayar yapın.
+   Yazı yazarken klavye açıldığında ekranda yalnızca etiket ve yazdığınız alan kalır.
+5. **Yazdır**'a dokunun.
+
+Aktif sekmeye ya da paneldeki oka tekrar dokunmak paneli kapatır ve etiketi büyütür.
+Geniş ekranda aynı sekmeler sağdaki panelde durur.
 
 Önizleme, yazıcıya giden görüntünün nokta nokta aynısıdır (203 dpi, 8 nokta/mm).
 Tasarım ve ayarlar tarayıcıda saklanır; sayfayı kapatıp açınca geri gelir.
 
 ## Baskı beklendiği gibi çıkmazsa
 
-Sağ paneldeki **Yazıcı ayarları** bölümüne ve sayfanın altındaki **Bağlantı günlüğü**ne bakın.
+**Baskı** sekmesindeki **Yazıcı ayarları** ve **Bağlantı günlüğü** bölümlerine bakın.
 
 | Belirti | Deneyin |
 | --- | --- |
