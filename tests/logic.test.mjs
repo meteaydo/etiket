@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { buildJob, toHex, MEDIA } from '../js/protocol.js';
-import { toGray, threshold, ditherFloydSteinberg, packRows, leftMargin, countBlack } from '../js/raster.js';
+import { toGray, threshold, ditherFloydSteinberg, ditherAtkinson, ditherOrdered, halftone, edges, toMono, packRows, leftMargin, countBlack } from '../js/raster.js';
 
 // 1) phomemo-tools M110 dökümündeki başlıkla aynı mı? (hız 5, koyuluk 15, aralıklı, 43 bayt x 240 satır)
 {
@@ -61,5 +61,30 @@ import { toGray, threshold, ditherFloydSteinberg, packRows, leftMargin, countBla
   assert.ok(ratio > 0.45 && ratio < 0.55, `oran ${ratio}`);
   assert.equal(countBlack(ditherFloydSteinberg(new Float32Array(100).fill(255), 10, 10)), 0);
   assert.equal(countBlack(ditherFloydSteinberg(new Float32Array(100).fill(0), 10, 10)), 100);
+}
+// 6) diğer siyah-beyaza çevirme yöntemleri
+{
+  const flat = (v) => new Float32Array(64 * 64).fill(v);
+  for (const [name, fn] of [['atkinson', ditherAtkinson], ['bayer', ditherOrdered], ['gazete', halftone]]) {
+    assert.equal(countBlack(fn(flat(255), 64, 64)), 0, `${name}: beyaz alan boş kalmalı`);
+    assert.equal(countBlack(fn(flat(0), 64, 64)), 64 * 64, `${name}: siyah alan dolu olmalı`);
+    const mid = countBlack(fn(flat(127.5), 64, 64)) / 4096;
+    assert.ok(mid > 0.4 && mid < 0.6, `${name}: %50 gri için oran ${mid}`);
+    const dark = countBlack(fn(flat(64), 64, 64)) / 4096;
+    const light = countBlack(fn(flat(190), 64, 64)) / 4096;
+    assert.ok(dark > mid && mid > light, `${name}: koyu alan daha çok nokta almalı (${dark}, ${mid}, ${light})`);
+    // eşik yükseldikçe görüntü koyulaşır
+    assert.ok(countBlack(fn(flat(127.5), 64, 64, 180)) > countBlack(fn(flat(127.5), 64, 64, 80)), `${name}: eşik`);
+  }
+  // çizgi: düz alanda hiçbir şey, ton geçişinde ince bir çizgi
+  assert.equal(countBlack(edges(flat(100), 64, 64)), 0);
+  const step = new Float32Array(64 * 64).map((_, i) => (i % 64 < 32 ? 0 : 255));
+  const e = edges(step, 64, 64);
+  const cols = new Set(); e.forEach((v, i) => { if (v) cols.add(i % 64); });
+  assert.ok(cols.size >= 2 && cols.size <= 6 && [...cols].every((c) => c >= 28 && c <= 35), `kenar sütunları ${[...cols]}`);
+  // toMono yöntemi adına göre seçer; bilinmeyen ad noktalıya düşer
+  assert.deepEqual(Array.from(toMono(step, 64, 64, 'sharp', 128)), Array.from(threshold(step, 128)));
+  assert.deepEqual(Array.from(toMono(flat(127.5), 64, 64, 'yok')), Array.from(ditherFloydSteinberg(flat(127.5), 64, 64)));
+  assert.deepEqual(Array.from(toMono(flat(127.5), 64, 64, 'halftone')), Array.from(halftone(flat(127.5), 64, 64)));
 }
 console.log('mantık testleri: hepsi geçti');

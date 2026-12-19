@@ -13,8 +13,9 @@ const PRESETS = [[40, 30], [50, 30], [50, 80], [30, 20], [40, 20], [50, 50]];
 const TYPE_NAMES = { text: 'Metin', qr: 'QR kod', barcode: 'Barkod', image: 'Görsel', icon: 'Simge', border: 'Çerçeve' };
 const TYPE_ICONS = { text: 'i-text', qr: 'i-qr', barcode: 'i-barcode', image: 'i-image', icon: 'i-shapes', border: 'i-frame' };
 const FRAME_NAMES = { none: 'Yok', ban: 'Yasak', tri: 'Uyarı', disc: 'Zorunlu', dia: 'Karo' };
-const TAB_TITLES = { edit: 'Düzenle', label: 'Etiket', print: 'Baskı' };
+const TAB_TITLES = { edit: 'Düzenle', settings: 'Ayarlar' };
 const MEDIA_NAMES = { gap: 'Aralıklı', continuous: 'Sürekli rulo', mark: 'Siyah işaretli' };
+const MEDIA_SHORT = { gap: 'Aralıklı', continuous: 'Sürekli', mark: 'İşaretli' }; // Ayarlar'daki dar düğmeler için
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1299,11 +1300,17 @@ function openAddMenu() {
   // Menü düğmenin üstünde açılır; üstte yer yoksa (geniş ekran) altında.
   const btn = $('btnAdd').getBoundingClientRect();
   const { width, height } = menu.getBoundingClientRect();
-  const above = btn.top >= height + 12;
-  menu.style.left = `${Math.max(8, Math.min(btn.left + 6, window.innerWidth - width - 8))}px`;
-  menu.style.top = above ? `${btn.top - height - 6}px` : `${btn.bottom + 6}px`;
+  const above = btn.top >= height + 14;
+  const left = Math.max(8, Math.min(btn.left + 6, window.innerWidth - width - 8));
+  menu.style.left = `${left}px`;
+  menu.style.top = above ? `${btn.top - height - 9}px` : `${btn.bottom + 9}px`;
+  // Menünün oku düğmenin ortasını gösterir; düğme de açıkken vurgulanır.
+  menu.classList.toggle('below', !above);
+  menu.style.setProperty('--caret-x', `${Math.max(16, Math.min(width - 16, btn.left + btn.width / 2 - left))}px`);
+  $('btnAdd').setAttribute('aria-expanded', 'true');
 }
 $('btnAdd').addEventListener('click', openAddMenu);
+$('addDialog').addEventListener('close', () => $('btnAdd').setAttribute('aria-expanded', 'false'));
 $('addDialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 document.querySelectorAll('[data-add]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -1312,33 +1319,159 @@ document.querySelectorAll('[data-add]').forEach((btn) => {
   });
 });
 
+// ---------- Görsel ekleme ve kırpma ----------
+
+// Kaynak görseli en uzun kenarı "max" olacak biçimde beyaz zeminli bir canvas'a çizer.
+function toCanvas(source, sw, sh, max, sx = 0, sy = 0) {
+  const scale = Math.min(1, max / Math.max(sw, sh));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(sw * scale));
+  c.height = Math.max(1, Math.round(sh * scale));
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+
 $('fileImage').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
   try {
     const bitmap = await createImageBitmap(file);
-    // Büyük fotoğrafları küçült: etiket zaten en fazla birkaç yüz nokta genişliğinde.
-    const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(bitmap.width * scale));
-    c.height = Math.max(1, Math.round(bitmap.height * scale));
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(bitmap, 0, 0, c.width, c.height);
-    const { width, height } = state.doc;
-    const ratio = c.height / c.width;
-    let w = Math.min(width - 4, 30);
-    if (w * ratio > height - 4) w = (height - 4) / ratio;
-    w = Math.max(3, snap(w));
-    addElement({
-      type: 'image', x: snap((width - w) / 2), y: snap((height - w * ratio) / 2),
-      w, h: Math.round(w * ratio * 8) / 8, mode: 'dither', level: 128, src: c.toDataURL('image/png'),
-    });
+    // Kırpılacak bölüm net kalsın diye kaynak, etikete konacak görselden büyük tutulur.
+    openCrop(toCanvas(bitmap, bitmap.width, bitmap.height, 1600), null);
   } catch {
     setStatus('Bu dosya görsel olarak açılamadı. PNG ya da JPEG deneyin.', 'error');
   }
+});
+
+// Kırpma penceresi. crop.rect kaynağın piksellerindedir; crop.k ekrandaki ölçektir.
+const crop = { source: null, rect: null, target: null, k: 1, drag: null };
+const CROP_MIN = 24; // kutunun ekrandaki en küçük kenarı (px)
+
+function layoutCrop() {
+  if (!crop.source) return;
+  const stage = $('cropStage');
+  const availW = stage.clientWidth - 28;
+  const availH = stage.clientHeight - 28;
+  crop.k = Math.min(availW / crop.source.width, availH / crop.source.height);
+  const frame = $('cropFrame');
+  frame.style.width = `${crop.source.width * crop.k}px`;
+  frame.style.height = `${crop.source.height * crop.k}px`;
+  const { x, y, w, h: hh } = crop.rect;
+  Object.assign($('cropBox').style, {
+    left: `${x * crop.k}px`, top: `${y * crop.k}px`, width: `${w * crop.k}px`, height: `${hh * crop.k}px`,
+  });
+}
+
+function openCrop(source, target) {
+  crop.source = source;
+  crop.target = target;
+  crop.rect = { x: 0, y: 0, w: source.width, h: source.height };
+  const view = $('cropCanvas');
+  view.width = source.width;
+  view.height = source.height;
+  view.getContext('2d').drawImage(source, 0, 0);
+  $('cropApply').textContent = target ? 'Kırp' : 'Ekle';
+  $('cropDialog').showModal();
+  layoutCrop();
+}
+
+// Seçili görseli yeniden kırpmak için pencereyi ögenin kendi görseliyle açar.
+async function cropElement(el) {
+  const img = new Image();
+  img.src = el.src;
+  try {
+    await img.decode();
+  } catch {
+    setStatus('Görsel açılamadı.', 'error');
+    return;
+  }
+  openCrop(toCanvas(img, img.naturalWidth, img.naturalHeight, 1600), el);
+}
+
+$('cropFrame').addEventListener('pointerdown', (e) => {
+  const corner = e.target.dataset?.corner;
+  if (!corner && e.target !== $('cropBox')) return;
+  e.preventDefault();
+  $('cropFrame').setPointerCapture(e.pointerId);
+  crop.drag = { corner, x: e.clientX, y: e.clientY, rect: { ...crop.rect } };
+});
+$('cropFrame').addEventListener('pointermove', (e) => {
+  const d = crop.drag;
+  if (!d) return;
+  const dx = (e.clientX - d.x) / crop.k;
+  const dy = (e.clientY - d.y) / crop.k;
+  const W = crop.source.width;
+  const H = crop.source.height;
+  const min = Math.min(CROP_MIN / crop.k, W, H);
+  let { x, y, w, h: hh } = d.rect;
+  if (!d.corner) {
+    x = Math.max(0, Math.min(W - w, x + dx));
+    y = Math.max(0, Math.min(H - hh, y + dy));
+  } else {
+    let x1 = x + w;
+    let y1 = y + hh;
+    if (d.corner.includes('w')) x = Math.max(0, Math.min(x1 - min, x + dx));
+    else x1 = Math.min(W, Math.max(x + min, x1 + dx));
+    if (d.corner.includes('n')) y = Math.max(0, Math.min(y1 - min, y + dy));
+    else y1 = Math.min(H, Math.max(y + min, y1 + dy));
+    w = x1 - x;
+    hh = y1 - y;
+  }
+  crop.rect = { x, y, w, h: hh };
+  layoutCrop();
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  $('cropFrame').addEventListener(type, () => { crop.drag = null; });
+}
+window.addEventListener('resize', () => { if ($('cropDialog').open) layoutCrop(); });
+$('cropAll').addEventListener('click', () => {
+  crop.rect = { x: 0, y: 0, w: crop.source.width, h: crop.source.height };
+  layoutCrop();
+});
+$('cropCancel').addEventListener('click', () => $('cropDialog').close());
+$('cropDialog').addEventListener('close', () => { crop.source = null; crop.target = null; crop.drag = null; });
+
+$('cropApply').addEventListener('click', () => {
+  const { source, target } = crop;
+  const r = {
+    x: Math.round(crop.rect.x), y: Math.round(crop.rect.y),
+    w: Math.max(1, Math.round(crop.rect.w)), h: Math.max(1, Math.round(crop.rect.h)),
+  };
+  // Büyük fotoğrafları küçült: etiket zaten en fazla birkaç yüz nokta genişliğinde.
+  const src = toCanvas(source, r.w, r.h, 800, r.x, r.y).toDataURL('image/png');
+  const ratio = r.h / r.w;
+  $('cropDialog').close();
+  if (target) {
+    // Kalan bölüm etikette olduğu yerde ve boyutta kalır (döndürülmüş görsel merkezinde kalır).
+    const mmPerPx = target.w / source.width;
+    const before = rendered?.boxes.get(target.id);
+    const pin = before && centerOf(boundsOf([before]));
+    if (!target.rot) {
+      target.x = r3(target.x + r.x * mmPerPx);
+      target.y = r3(target.y + r.y * mmPerPx);
+    }
+    target.w = Math.max(3, Math.round(r.w * mmPerPx * 8) / 8);
+    target.h = Math.max(1, Math.round(target.w * ratio * 8) / 8);
+    target.src = src;
+    draw();
+    if (target.rot && pin && recenter([target], pin)) draw();
+    renderProps();
+    persist();
+    setStatus('Görsel kırpıldı', 'ok');
+    return;
+  }
+  const { width, height } = state.doc;
+  let w = Math.min(width - 4, 30);
+  if (w * ratio > height - 4) w = (height - 4) / ratio;
+  w = Math.max(3, snap(w));
+  addElement({
+    type: 'image', x: snap((width - w) / 2), y: snap((height - w * ratio) / 2),
+    w, h: Math.round(w * ratio * 8) / 8, mode: 'dither', level: 128, src,
+  });
 });
 
 // ---------- Simge kütüphanesi ----------
@@ -1955,6 +2088,28 @@ function segField(label, names, get, set) {
   return h('div', { class: 'field' }, h('span', {}, label), group);
 }
 
+// Görseli siyah-beyaza çevirme yöntemleri: [ad, ne işe yaradığı]
+const IMAGE_MODES = {
+  dither: ['Noktalı', 'Fotoğraflar için: gri tonlar ince, dağınık noktalara çevrilir'],
+  atkinson: ['Net noktalı', 'Fotoğraflar için: daha seyrek nokta, daha temiz açık ve koyu alanlar'],
+  bayer: ['Desenli', 'Gri tonlar düzenli, dokuma gibi bir desene çevrilir'],
+  halftone: ['Gazete', 'Gazete baskısı gibi: koyulukla büyüyen yuvarlak noktalar'],
+  sharp: ['Keskin', 'Logo ve yazılar için: her nokta ya siyah ya beyaz'],
+  edge: ['Çizgi', 'Yalnızca kenar çizgileri: karakalem çizim gibi'],
+};
+
+// Üçerli düğme ızgarasıyla seçim. options: { değer: [ad, açıklama] }
+function modeField(label, options, get, set) {
+  const group = h('div', { class: 'modes', role: 'group', 'aria-label': label });
+  const paint = () => group.replaceChildren(...Object.entries(options).map(([value, [name, title]]) =>
+    h('button', {
+      type: 'button', 'data-mode': value, title, 'aria-pressed': String(get() === value),
+      onclick: () => { set(value); paint(); },
+    }, name)));
+  paint();
+  return h('div', { class: 'field' }, h('span', {}, label), group);
+}
+
 // Bölmeli seçim, yazı yerine simgelerle. options: { değer: [simge adı, açıklama] }
 function iconSegField(label, options, get, set) {
   const group = h('div', { class: 'seg icons', role: 'group', 'aria-label': label });
@@ -2086,11 +2241,11 @@ function renderProps() {
       also: () => { el.h = Math.round(el.w * ratio * 8) / 8; },
     });
     rows.push(
-      segField('Siyah-beyaza çevirme', { dither: 'Noktalı (fotoğraf)', sharp: 'Keskin (logo)' },
-        () => el.mode, (v) => { el.mode = v; changed(); }),
+      h('button', { type: 'button', class: 'calib-open', onclick: () => cropElement(el) }, icon('i-crop'), h('span', {}, 'Kırp')),
+      modeField('Siyah-beyaza çevirme', IMAGE_MODES, () => el.mode, (v) => { el.mode = v; changed(); }),
       (() => {
         const input = h('input', { type: 'range', min: 40, max: 215, step: 5, value: el.level, oninput: () => { el.level = Number(input.value); changed(); } });
-        return h('label', { class: 'field' }, h('span', {}, 'Koyuluk eşiği'), input);
+        return h('label', { class: 'field' }, h('span', {}, 'Koyuluk'), input);
       })(),
     );
     nums.push(wField);
@@ -2145,14 +2300,15 @@ function initSettings() {
   // Hazır boyutlar gerçek en-boy oranında küçük etiketler olarak gösterilir.
   $('presets').replaceChildren(...PRESETS.map(([w, hh]) =>
     h('button', { type: 'button', 'data-size': `${w}x${hh}`, onclick: () => setDocSize(w, hh) },
-      h('i', { style: `width:${w * 0.72}px;height:${hh * 0.72}px` }),
+      h('i', { style: `width:${(w * 20) / Math.max(w, hh)}px;height:${(hh * 20) / Math.max(w, hh)}px` }),
       `${w} × ${hh}`)));
 
   $('mediaSeg').replaceChildren(...Object.entries(MEDIA_NAMES).map(([value, text]) =>
     h('button', {
       type: 'button', 'data-media': value,
+      'aria-label': text, title: text,
       onclick: () => { state.doc.media = value; syncDocInputs(); refreshAll(); persist(); },
-    }, text)));
+    }, MEDIA_SHORT[value])));
 
   const bindDoc = (id, key, min, max) => {
     stepper($(id));
@@ -2310,10 +2466,10 @@ function updateConnection() {
   // Yazıcı Bluetooth listesinde model adıyla değil seri numarasıyla görünür; bunu açıkla.
   const saved = state.settings.printerName;
   $('savedPrinter').hidden = !saved;
+  $('btnOtherPrinter').hidden = !saved;
   $('printerInfo').textContent = saved
-    ? `Kayıtlı yazıcının Bluetooth adı: ${saved}. "Bağlan"a basınca listede yalnızca bu yazıcı gösterilir.`
-    : 'Yazıcı listede "M108" gibi bir adla değil, seri numarasıyla (harf ve rakamlardan oluşan uzun bir kod) '
-      + 'görünür. Bu kod yazıcının üzerindeki etikette de yazar. Bir kez seçtikten sonra burada ona kendi adınızı verebilirsiniz.';
+    ? `Bluetooth adı: ${saved}. Bağlanırken listede yalnızca bu yazıcı görünür.`
+    : 'Listede yazıcı "M108" diye değil, seri numarasıyla (uzun bir kod) görünür.';
   $('btnConnect2').textContent = on ? 'Bağlantıyı kes' : 'Bağlan';
   const blocked = busy || !Printer.supported;
   $('btnConnect').disabled = blocked;
@@ -2375,11 +2531,17 @@ function reportError(err) {
   if (!printer.connected) showConnectHelp();
 }
 
-// Bağlanılamadığında Baskı sekmesindeki yardım adımlarını açar.
+// Ayarlar sayfasını yazıcı bölümünden açar.
+function showPrinterSettings() {
+  setTab('settings');
+  const body = $('sheetBody');
+  body.scrollTop += $('setPrinter').getBoundingClientRect().top - body.getBoundingClientRect().top;
+}
+
+// Bağlanılamadığında Ayarlar'daki yardım adımlarını açar.
 function showConnectHelp() {
-  setTab('print');
   $('connectHelp').open = true;
-  $('sheetBody').scrollTop = 0;
+  showPrinterSettings();
 }
 
 // Cihaz seçme penceresini açar. Daha önce bir yazıcıya bağlanıldıysa listede yalnızca
@@ -2623,7 +2785,7 @@ printer.addEventListener('state', () => {
 });
 
 // Üstteki düğme: bağlı değilken bağlanır, bağlıyken baskı ayarlarını açar.
-$('btnConnect').addEventListener('click', () => (printer.connected ? setTab('print') : connect()));
+$('btnConnect').addEventListener('click', () => (printer.connected ? showPrinterSettings() : connect()));
 $('btnConnect2').addEventListener('click', () => (printer.connected ? printer.disconnect() : connect()));
 $('btnPrint').addEventListener('click', print);
 $('btnPrintTop').addEventListener('click', print);

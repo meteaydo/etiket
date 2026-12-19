@@ -1,7 +1,7 @@
 // Etiketi baskı çözünürlüğünde (203 dpi, 8 nokta/mm) bir canvas'a çizer.
 // Ekrandaki önizleme ile yazıcıya giden görüntü aynı canvas'tan gelir.
 
-import { toGray, threshold, ditherFloydSteinberg } from './raster.js';
+import { toGray, threshold, toMono } from './raster.js';
 
 export const DPMM = 8; // 203 dpi yaklaşık 8 nokta/mm
 const TEXT_LEVEL = 150; // metin kenarları biraz kalınlaşsın diye 128'den yüksek
@@ -250,10 +250,7 @@ function drawImageEl(ctx, el, onReady, smooth) {
     mctx.drawImage(img, 0, 0, w, h);
     const data = mctx.getImageData(0, 0, w, h);
     const gray = toGray(data.data, w, h);
-    const bits =
-      el.mode === 'sharp'
-        ? threshold(gray, el.level ?? 128)
-        : ditherFloydSteinberg(gray, w, h, el.level ?? 128);
+    const bits = toMono(gray, w, h, el.mode, el.level ?? 128);
     for (let i = 0, p = 0; i < bits.length; i++, p += 4) {
       const v = bits[i] ? 0 : 255;
       data.data[p] = data.data[p + 1] = data.data[p + 2] = v;

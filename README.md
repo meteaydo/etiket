@@ -24,15 +24,15 @@ Brave'de Web Bluetooth varsayılan olarak kapalıdır: Chrome kullanın ya da `b
 
 Yazıcı, Bluetooth listesinde "M108" diye değil seri numarasıyla (harf ve rakamlardan oluşan uzun bir
 kod) görünür; bu adı yazıcı kendisi yayınlar ve listeyi tarayıcı çizdiği için uygulama değiştiremez.
-İlk bağlantıdan sonra uygulama yazıcıyı hatırlar: listede yalnızca o yazıcı gösterilir ve **Baskı**
-sekmesinden ona kendi adınızı verebilirsiniz.
+İlk bağlantıdan sonra uygulama yazıcıyı hatırlar: listede yalnızca o yazıcı gösterilir ve **Ayarlar**
+sayfasından ona kendi adınızı verebilirsiniz.
 
 ### Kalibrasyon: baskı sağa ya da sola kayık çıkıyorsa
 
 Yazıcı kafası 48 mm'dir ve daha dar etiket bunun bir kısmını kaplar. Uygulamanın, kağıdın kafanın
 neresinde durduğunu bilmesi gerekir. M108'de rulo sağa dayalı durur ve varsayılan ayar buna göredir
 (40 mm etikette ölçüldü: sol kenar cetvelde 7,5 mm). Başka bir yazıcıda ya da baskı kayık çıkarsa
-**Baskı › Kalibre et**:
+**Ayarlar › Yazıcı › Kalibre et**:
 
 1. Rulonun yazıcıda nasıl durduğunu seçin: sola dayalı, ortada ya da sağa dayalı.
 2. **Test etiketi yazdır**a dokunun. Etiketin üstüne bir cetvel, ortasına kesikli "orta" çizgisi basılır.
@@ -61,8 +61,8 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
 1. Yazıcıyı açın. Telefondaki Print Master uygulamasına bağlıysa oradan bağlantıyı kesin;
    yazıcı aynı anda tek cihaza bağlanır.
 2. Üstteki **Yazıcıya bağlan**'a dokunun, listeden yazıcıyı seçin (adı seri numarasıdır: harf ve rakamlardan oluşan uzun bir kod).
-3. **Etiket** sekmesinden boyutu ve kağıt türünü seçin. Alttaki **Ekle** düğmesinden metin, QR kod,
-   barkod, görsel, simge ya da çerçeve ekleyin.
+3. **Ayarlar** (dişli) sayfasından etiketin boyutunu ve kağıt türünü seçin. Alttaki **Ekle** düğmesinden
+   metin, QR kod, barkod, görsel, simge ya da çerçeve ekleyin; menü düğmenin üstünde açılır.
 4. Etiketteki bir ögeye dokununca **Düzenle** sekmesi açılır. Ögeyi sürükleyerek taşıyın,
    köşedeki yuvarlak tutamaçla boyutlandırın, − / + düğmeleriyle ince ayar yapın.
    Yazı yazarken klavye açıldığında ekranda yalnızca etiket ve yazdığınız alan kalır.
@@ -120,6 +120,25 @@ dikişli, köşe işaretleri, bilet, dantel, zikzak, gölgeli, oval…). Eklenen
 oturur ve diğer ögelerin arkasında kalır; biçimi, genişliği, yüksekliği ve çizgi kalınlığı **Düzenle**
 sekmesinden değişir. Çerçevenin içi boş sayılır: seçmek ya da taşımak için çizgisine dokunun.
 
+### Görsel ekleme
+
+**Ekle › Görsel** ile seçilen fotoğraf önce kırpma penceresinde açılır: köşelerden çekerek ya da kutuyu
+içinden sürükleyerek kalacak bölümü seçin, **Ekle**'ye dokunun (**Tümü** kutuyu görselin tamamına
+döndürür). Etiketteki bir görsel **Düzenle › Kırp** ile yeniden kırpılabilir; kalan bölüm yerinde kalır.
+
+Yazıcı yalnızca siyah ve beyaz basabildiği için görsel altı yöntemden biriyle çevrilir:
+
+| Yöntem | Ne yapar | Ne için |
+|---|---|---|
+| Noktalı | Gri tonları ince, dağınık noktalara çevirir | Fotoğraf (varsayılan) |
+| Net noktalı | Daha seyrek nokta, daha temiz açık ve koyu alanlar | Küçük etikette fotoğraf |
+| Desenli | Düzenli, dokuma gibi bir desen | Geniş düz tonlu görseller |
+| Gazete | Koyulukla büyüyen yuvarlak noktalar | Gazete baskısı görünümü |
+| Keskin | Her nokta ya siyah ya beyaz | Logo, yazı, çizim |
+| Çizgi | Yalnızca kenar çizgileri | Karakalem görünümü |
+
+**Koyuluk** kaydırıcısı hepsinde görseli açar ya da koyulaştırır (Çizgi'de daha çok ya da daha az çizgi).
+
 ### Tasarımı kaydetme
 
 **Düzenle › Tasarımı kaydet** ekrandaki etiketi verdiğiniz adla saklar; **Tasarımlarım** kayıtlı
@@ -151,19 +170,22 @@ başındaki "★ Favoriler" kategorisinde listelenir ve bu cihazda saklanır.
 
 Kütüphane ilk açılışta arka planda indirilir; sonrasında internetsiz de çalışır.
 
-Yazıcı 203 dpi (8 nokta/mm) basar ve her nokta ya siyah ya beyazdır. **Etiket** sekmesindeki
+Yazıcı 203 dpi (8 nokta/mm) basar ve her nokta ya siyah ya beyazdır. **Ayarlar** sayfasındaki
 **Yumuşak önizleme** açıkken (varsayılan) ekran, etiketi kağıtta göründüğü gibi pürüzsüz gösterir.
 Kapatırsanız yazıcıya giden noktaları birebir görürsünüz; çok küçük yazıların okunup
 okunmayacağını kontrol etmek için kullanışlıdır. Seçenek baskıyı değiştirmez.
 Tasarım ve ayarlar tarayıcıda saklanır; sayfayı kapatıp açınca geri gelir.
 
-Her ayar sayfasının altında bir sıfırlama düğmesi vardır (etiket, baskı, yazıcı ayarları ve seçili
-ögenin biçimi). Yanlışlıkla dokunmaya karşı ikinci bir dokunuşla onaylanır. Koyuluk ve hız yalnızca
+**Ayarlar** tek sayfadır ve üç bölümü vardır: **Etiket** (hazır boyutlar, genişlik × yükseklik, kağıt
+türü, yumuşak önizleme), **Baskı** (adet, koyuluk, hız) ve **Yazıcı** (bağlantı, yazıcının adı, kalibrasyon,
+*Gelişmiş* ayarlar ve bağlantı günlüğü). Etiket ve Baskı başlıklarının yanındaki **Sıfırla** o bölümü,
+*Gelişmiş*'in altındaki düğme yazıcı ayarlarını varsayılana döndürür; seçili ögenin biçimi **Düzenle**
+sayfasından sıfırlanır. Yanlışlıkla dokunmaya karşı ikinci bir dokunuşla onaylanır. Koyuluk ve hız yalnızca
 kağıttaki baskıyı etkiler; önizlemede fark görünmez.
 
 ## Baskı beklendiği gibi çıkmazsa
 
-**Baskı** sekmesindeki **Yazıcı ayarları** ve **Bağlantı günlüğü** bölümlerine bakın.
+**Ayarlar › Yazıcı** bölümündeki **Gelişmiş** ve **Bağlantı günlüğü** başlıklarına bakın.
 
 | Belirti | Deneyin |
 | --- | --- |
