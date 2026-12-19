@@ -1577,7 +1577,11 @@ async function loadIconIndex() {
 async function loadIconCategory(id) {
   if (!iconLib.cats.has(id)) {
     const data = await (await fetch(`icons/lib/${id}.json`)).json();
-    for (const e of data.icons) e.s = fold(`${e.l} ${e.n}`); // arama metni
+    for (const e of data.icons) {
+      // Aynı çizimi paylaşan girdiler (karabiber, yenibahar...) çizimi "shapes"ten alır.
+      if (e.r && data.shapes?.[e.r]) Object.assign(e, data.shapes[e.r]);
+      e.s = fold(`${e.l} ${e.n}`); // arama metni
+    }
     iconLib.cats.set(id, data.icons);
   }
   return iconLib.cats.get(id);

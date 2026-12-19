@@ -15,7 +15,7 @@ with sync_playwright() as p:
         if pg.evaluate("caches.match('icons/lib/saglik.json').then(r => !!r)"): break
         pg.wait_for_timeout(500)
     n = pg.evaluate("caches.keys().then(async ks => { let n = 0; for (const k of ks) for (const r of await (await caches.open(k)).keys()) if (r.url.includes('/icons/lib/')) n++; return n; })")
-    print('önbellekteki simge dosyası:', n); assert n == 22, n
+    print('önbellekteki simge dosyası:', n); assert n == 23, n
     ctx.set_offline(True); pg.reload(); pg.wait_for_timeout(800)
     pg.locator('#btnAdd').tap(); pg.wait_for_timeout(200); pg.locator('[data-add=icon]').tap(); pg.wait_for_timeout(800)
     assert pg.locator('#iconGrid button').count() > 100

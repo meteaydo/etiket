@@ -21,7 +21,7 @@ with sync_playwright() as p:
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errors.append(str(e))); pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     pg.add_init_script(MOCK); pg.goto('http://127.0.0.1:8806/index.html'); pg.wait_for_timeout(600)
     pg.locator('#btnAdd').tap(); pg.wait_for_timeout(200); pg.locator('[data-add=icon]').tap(); pg.wait_for_timeout(900)
-    chips = pg.evaluate("[...document.querySelectorAll('#iconCats button')].map(b => b.textContent)"); assert chips[0] == '★ Favoriler' and 'Çerçeveler' not in chips and len(chips) == 21, chips[:3]
+    chips = pg.evaluate("[...document.querySelectorAll('#iconCats button')].map(b => b.textContent)"); assert chips[0] == '★ Favoriler' and 'Çerçeveler' not in chips and len(chips) == 22, chips[:3]
     # favori yokken ilk kategori açılır; favoriler boş mesajı
     assert pg.get_attribute('#iconCats button[data-cat=yiyecek]', 'aria-pressed') == 'true'
     cat(pg, 'fav'); assert 'Henüz favori yok' in pg.inner_text('#iconInfo') and pg.locator('#iconGrid .cell').count() == 0

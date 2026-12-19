@@ -35,7 +35,7 @@ with sync_playwright() as p:
     pg.locator('#iconGrid .pick >> nth=1').tap(); s = st(pg); assert s['doc']['elements'][0]['type'] == 'border' and s['doc']['elements'][0]['style'] == 'round'
     # simge penceresinde çerçeve yok
     pg.locator('#btnAdd').tap(); pg.wait_for_timeout(200); pg.locator('[data-add=icon]').tap(); pg.wait_for_timeout(800)
-    chips = pg.evaluate("[...document.querySelectorAll('#iconCats button')].map(b => b.textContent)"); assert chips[0] == '★ Favoriler' and 'Çerçeveler' not in chips and len(chips) == 21, chips[:3]
+    chips = pg.evaluate("[...document.querySelectorAll('#iconCats button')].map(b => b.textContent)"); assert chips[0] == '★ Favoriler' and 'Çerçeveler' not in chips and len(chips) == 22, chips[:3]
     assert pg.inner_text('#iconTitle') == 'Simge ekle' and pg.locator('#iconCats').is_visible() and pg.locator('#iconGrid .fav').count() > 50
     pg.fill('#iconSearch', 'dantel'); pg.wait_for_timeout(1800); assert 'Dantel' not in labels(pg)
     pg.locator('#iconClose').tap()

@@ -115,7 +115,7 @@ Geniş ekranda aynı sekmeler sağdaki panelde durur.
 
 ### Şablonlar
 
-**Ekle › Şablon** hazır etiket tasarımlarını açar: 14 başlıkta 336 şablon.
+**Ekle › Şablon** hazır etiket tasarımlarını açar: 14 başlıkta 346 şablon.
 
 | Başlık | Örnekler |
 |---|---|
@@ -186,14 +186,20 @@ saklanır; tarayıcı verileri silinirse onlar da silinir.
 
 ### Simge kütüphanesi
 
-**Ekle › Simge** düğmesi uygulamaya gömülü kütüphaneyi açar: 20 kategoride yaklaşık 2.800
+**Ekle › Simge** düğmesi uygulamaya gömülü kütüphaneyi açar: 21 kategoride yaklaşık 2.950
 tek renkli simge. Hepsi termal baskıda net çıkacak dolu siyah biçimlerdir.
 
-Yiyecek ve içecek · Mutfak ve saklama · Ev düzeni ve temizlik · Bahçe ve bitkiler ·
+Yiyecek ve içecek · Mutfak ve saklama · Baharat, bakliyat ve kuruyemiş · Ev düzeni ve temizlik · Bahçe ve bitkiler ·
 Aletler ve hırdavat · Elektrik ve elektronik · Ofis ve kırtasiye · Kargo ve satış ·
 Çocuk ve bebek · Okul · Hayvanlar · Süsler ve özel günler · Uyarı ve tehlike ·
 Yasak ve zorunlu · Geri dönüşüm ve bakım · Sağlık, ilaç ve alerjen · Giyim ve takı ·
 Oklar, sayılar ve işaretler · İfadeler ve el işaretleri · Spor, hobi ve seyahat
+
+**Baharat, bakliyat ve kuruyemiş** kategorisi saklama kapları içindir: karabiber, kimyon, nane, kekik,
+tarçın; nohut, mercimek, fasulye; pirinç, bulgur, un; ceviz, fındık, badem; kuru meyveler, çay, kahve,
+bal, zeytinyağı gibi 157 malzeme kendi adıyla listelenir. Bazı malzemeler aynı çizimi paylaşır (bütün
+toz baharatlar bir toz yığını, bütün küçük tohumlar aynı tohum çizimi gibi); **+ Yazı** açıkken simgenin
+altına seçtiğiniz malzemenin adı gelir.
 
 Üstteki arama kutusu bütün kategorilerde Türkçe arar; "cekic" yazmak "çekiç"i de bulur.
 Pencere açıldığında klavye kendiliğinden açılmaz; aramak için kutuya dokunun.

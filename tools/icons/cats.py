@@ -1,6 +1,9 @@
-# Simge kütüphanesi tanımı. Biçim: "kaynak:ad=Türkçe etiket" (m = Material Design Icons,
-# f = Fluent Emoji High Contrast). Etiket ilk geçtiği yerde yazılır, sonra tekrarlanmaz.
+# Simge kütüphanesi tanımı. Biçim: "kaynak:ad=Türkçe etiket". Etiket ilk geçtiği yerde yazılır,
+# sonra tekrarlanmaz. Kaynaklar: m = Material Design Icons, f = Fluent Emoji High Contrast,
+# s = Material Symbols, g = Game Icons, p = Phosphor, h = Health Icons, e = Emoji One (tek renk),
+# o = bu uygulama için çizilenler (own.py).
 # Çerçeveli hazır işaretler: "kaynak:ad@cerceve=Etiket" (ban, tri, disc, dia).
+# Aynı çizimi birden çok adla listelemek için: "kaynak:ad#cesit=Etiket".
 
 CATS = [
 ('yiyecek', 'Yiyecek ve içecek', """
@@ -52,6 +55,63 @@ f:jar; f:honey-pot; f:salt; f:kitchen-knife=Şef bıçağı; f:spoon=Kaşık; f:
 f:fork-and-knife-with-plate=Tabak servis; f:chopsticks=Yemek çubuğu; f:bowl-with-spoon=Kase kaşık kahvaltı;
 f:amphora=Küp testi; f:ice; f:takeout-box=Paket yemek; f:teapot; f:sponge=Sünger; f:soap=Sabun; f:basket=Sepet;
 f:bucket=Kova; f:cook=Aşçı; f:butter; f:egg; f:glass-of-milk; f:bread
+"""),
+('kiler', 'Baharat, bakliyat ve kuruyemiş', """
+# Kavanoz ve saklama kabı etiketleri için. Aynı çizim birden çok malzemede kullanılır ("#çeşit").
+# --- tane ve tohum baharatlar
+o:peppercorns#karabiber=Karabiber; o:peppercorns#tane-karabiber=Tane karabiber; o:peppercorns#beyaz-biber=Beyaz biber;
+o:peppercorns#yenibahar=Yenibahar; o:peppercorns#kisnis=Kişniş; o:peppercorns#hardal=Hardal tohumu;
+g:sesame#kimyon=Kimyon; g:sesame#susam=Susam; g:sesame#corek-otu=Çörek otu; g:sesame#rezene=Rezene; g:sesame#anason=Anason;
+g:sesame#keten=Keten tohumu; g:sesame#chia=Chia tohumu; g:sesame#hashas=Haşhaş tohumu; g:sesame#mahlep=Mahlep;
+# --- toz baharatlar
+g:powder#toz-biber=Toz biber; g:powder#zerdecal=Zerdeçal; g:powder#kori=Köri; g:powder#sumak=Sumak; g:powder#toz-zencefil=Toz zencefil;
+g:powder#toz-tarcin=Toz tarçın; g:powder#sarimsak-tozu=Sarımsak tozu; g:powder#sogan-tozu=Soğan tozu; g:powder#kofte-baharati=Köfte baharatı;
+g:powder#tavuk-baharati=Tavuk baharatı; g:powder#yedi-turlu=Yedi türlü baharat; g:powder#kakao=Kakao; g:powder#salep=Salep;
+g:powder#pudra-sekeri=Pudra şekeri; g:hot-spices#aci-toz-biber=Acı toz biber; g:hot-spices#isot=İsot;
+g:chili-pepper#pul-biber=Pul biber; g:chili-pepper#aci-biber=Acı biber; g:chili-pepper#kuru-biber=Kuru biber; g:bell-pepper#tatli-biber=Tatlı kırmızı biber;
+g:pestle-mortar#baharat-karisimi=Baharat karışımı;
+# --- otlar ve yapraklar
+e:herb#nane=Nane; e:herb#feslegen=Fesleğen; e:herb#reyhan=Reyhan; e:herb#maydanoz=Maydanoz; e:herb#tarhun=Tarhun;
+g:herbs-bundle#kekik=Kekik; g:herbs-bundle#biberiye=Biberiye; g:herbs-bundle#dereotu=Dereotu; g:herbs-bundle#adacayi=Adaçayı;
+g:herbs-bundle#zahter=Zahter; g:herbs-bundle#lavanta=Lavanta; g:solid-leaf#defne=Defne yaprağı;
+# --- çubuk, çiçek, kök
+o:cinnamon#tarcin=Çubuk tarçın; o:star-anise#yildiz-anason=Yıldız anason; o:clove#karanfil=Karanfil;
+g:vanilla-flower#vanilya=Vanilya; g:vanilla-flower#safran=Safran; g:root-tip#zencefil=Zencefil; g:root-tip#kok-zerdecal=Kök zerdeçal;
+g:garlic#sarimsak=Sarımsak; f:onion#kuru-sogan=Kuru soğan;
+# --- tuz, şeker
+g:salt-shaker#tuz=Tuz; g:salt-shaker#kaya-tuzu=Kaya tuzu; g:salt-shaker#limon-tuzu=Limon tuzu; g:salt-shaker#karbonat=Karbonat;
+o:grains#toz-seker=Toz şeker; o:grains#esmer-seker=Esmer şeker; h:sugar#kup-seker=Küp şeker;
+# --- bakliyat
+o:chickpeas#nohut=Nohut; o:chickpeas#leblebi=Leblebi;
+o:lentils#mercimek=Mercimek; o:lentils#kirmizi-mercimek=Kırmızı mercimek; o:lentils#yesil-mercimek=Yeşil mercimek; o:lentils#sari-mercimek=Sarı mercimek;
+g:jelly-beans#kuru-fasulye=Kuru fasulye; g:jelly-beans#barbunya=Barbunya; g:jelly-beans#borulce=Börülce; g:jelly-beans#mas=Maş fasulyesi;
+g:jelly-beans#soya=Soya fasulyesi; g:jelly-beans#bakla=Kuru bakla; g:peas#bezelye=Bezelye; g:peas#kuru-bezelye=Kuru bezelye;
+# --- tahıl, un, makarna
+o:rice#pirinc=Pirinç; o:rice#baldo=Baldo pirinç; o:rice#osmancik=Osmancık pirinç; o:rice#basmati=Basmati pirinç; o:rice#arpa-sehriye=Arpa şehriye;
+o:grains#bulgur=Bulgur; o:grains#pilavlik-bulgur=Pilavlık bulgur; o:grains#koftelik-bulgur=Köftelik bulgur; o:grains#kuskus=Kuskus;
+o:grains#irmik=İrmik; o:grains#kinoa=Kinoa; o:grains#karabugday=Karabuğday;
+g:wheat#bugday=Buğday; g:wheat#asurelik=Aşurelik buğday; g:wheat#yarma=Yarma; g:wheat#arpa=Arpa; g:wheat#cavdar=Çavdar; g:oat#yulaf=Yulaf ezmesi;
+g:flour#un=Un; g:flour#tam-bugday-unu=Tam buğday unu; g:flour#misir-unu=Mısır unu; g:flour#pirinc-unu=Pirinç unu; g:flour#nisasta=Nişasta; g:flour#galeta=Galeta unu;
+g:powder-bag#kabartma=Kabartma tozu; g:powder-bag#vanilin=Vanilin; g:powder-bag#maya=Kuru maya; g:powder-bag#sut-tozu=Süt tozu;
+g:corn#misir=Mısır; g:corn#patlak-misir=Patlak mısır;
+m:pasta#makarna=Makarna; e:spaghetti#spagetti=Spagetti; g:noodles#eriste=Erişte; g:noodles#tel-sehriye=Tel şehriye;
+# --- kuruyemiş ve çekirdek
+o:walnut#ceviz=Ceviz; g:acorn#findik=Fındık; g:almond#badem=Badem; g:almond#antep-fistigi=Antep fıstığı; g:peanut#yer-fistigi=Yer fıstığı;
+g:jelly-beans#kaju=Kaju; e:chestnut#kestane=Kestane; g:coconuts#hindistan-cevizi=Hindistan cevizi;
+g:sunflower#aycekirdegi=Ay çekirdeği; g:pumpkin#kabak-cekirdegi=Kabak çekirdeği;
+# --- kuru meyve ve sebze
+g:grapes#kuru-uzum=Kuru üzüm; g:peach#kuru-kayisi=Kuru kayısı; g:plum#kuru-erik=Kuru erik; g:plum#kuru-incir=Kuru incir; g:plum#hurma=Hurma;
+g:raspberry#kuru-dut=Kuru dut; g:orange-slice#kuru-portakal=Kuru portakal; g:tomato#kuru-domates=Kuru domates;
+g:mushroom#kuru-mantar=Kuru mantar; g:aubergine#kuru-patlican=Kuru patlıcan;
+# --- çay, kahve
+g:coffee-beans#kahve=Kahve çekirdeği; g:coffee-beans#turk-kahvesi=Türk kahvesi; g:coffee-beans#filtre-kahve=Filtre kahve;
+g:three-leaves#siyah-cay=Siyah çay; g:three-leaves#yesil-cay=Yeşil çay; g:three-leaves#ihlamur=Ihlamur; g:three-leaves#bitki-cayi=Bitki çayı;
+p:tea-bag-fill#poset-cay=Poşet çay;
+# --- kavanoz ve şişeler
+g:honey-jar#bal=Bal; g:dripping-honey#pekmez=Pekmez; g:dripping-honey#tahin=Tahin; g:mason-jar#recel=Reçel; g:pickle#tursu=Turşu;
+g:olive#zeytin=Zeytin; m:bottle-tonic#zeytinyagi=Zeytinyağı; m:bottle-tonic#aycicek-yagi=Ayçiçek yağı; m:bottle-tonic#sirke=Sirke;
+m:bottle-tonic#nar-eksisi=Nar ekşisi; g:ketchup#salca=Salça; g:ketchup#sos=Sos; g:opened-food-can#konserve=Konserve;
+g:canned-fish#ton-baligi=Ton balığı; g:chocolate-bar#cikolata=Çikolata; g:cookie#biskuvi=Bisküvi; g:bread#peksimet=Peksimet
 """),
 ('ev', 'Ev düzeni ve temizlik', """
 m:home=Ev; m:sofa=Koltuk salon; m:bed=Yatak yatak odası; m:bunk-bed=Ranza çocuk odası; m:cradle=Beşik; m:toilet=Tuvalet;

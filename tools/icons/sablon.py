@@ -1,11 +1,14 @@
 # Şablonların kullandığı simgeleri kütüphaneden toplayıp tek dosyaya yazar (icons/lib/sablon.json).
 import json, glob, re, sys
 root = sys.argv[1]
-keys = sorted(set(re.findall(r"'([mfs]:[a-z][a-z0-9-]+(?:@\w+)?)'", open(f'{root}/js/templates.js').read())))
+keys = sorted(set(re.findall(r"'([a-z]:[a-z][a-z0-9-]+(?:#[a-z0-9-]+)?(?:@\w+)?)'", open(f'{root}/js/templates.js').read())))
 lib = {}
 for f in glob.glob(f'{root}/icons/lib/*.json'):
     if f.endswith(('index.json', 'sablon.json')): continue
-    for e in json.load(open(f))['icons']: lib.setdefault(e['k'], e)
+    data = json.load(open(f))
+    for e in data['icons']:
+        if 'r' in e: e = {**{k: v for k, v in e.items() if k != 'r'}, **data['shapes'][e['r']]}  # ortak çizimi aç
+        lib.setdefault(e['k'], e)
 missing = [k for k in keys if k not in lib]
 assert not missing, missing
 out = {k: lib[k] for k in keys}

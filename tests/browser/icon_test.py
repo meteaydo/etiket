@@ -21,7 +21,7 @@ with sync_playwright() as p:
     foc = pg.evaluate("[document.activeElement.id, document.activeElement.tagName, document.getElementById('iconDialog').open]"); print('simge penceresinde odak:', foc); assert foc[0] != 'iconSearch' and foc[1] not in ('INPUT', 'TEXTAREA') and foc[2], foc
     pg.locator('#iconSearch').tap(); pg.wait_for_timeout(200); assert pg.evaluate("document.activeElement.id") == 'iconSearch'; pg.evaluate("document.activeElement.blur()")
     assert pg.evaluate("document.getElementById('iconDialog').open")
-    assert pg.locator('#iconCats button').count() == 21
+    assert pg.locator('#iconCats button').count() == 22
     n = pg.locator('#iconGrid button').count(); assert n > 100, n
     hs = pg.evaluate("[...document.querySelectorAll('#iconGrid .pick')].slice(0, 12).map(b => Math.round(b.getBoundingClientRect().height))"); assert min(hs) >= 70, hs
     pg.screenshot(path=T+'i1_picker.png')
@@ -70,5 +70,27 @@ with sync_playwright() as p:
     black1 = pg.evaluate("(() => { const c = document.getElementById('label'); const d = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 0) n++; return n; })()")
     assert black1 == black0, (black0, black1)
     m = pg.evaluate("({sw: document.documentElement.scrollWidth, iw: innerWidth})"); assert m['sw'] <= m['iw']
+
+    # ---- baharat, bakliyat ve kuruyemiş: her malzeme kendi adıyla listelenir ----
+    ELS = S + '.doc.elements'
+    GRID = "[...document.querySelectorAll('#iconGrid span')].map(s => s.textContent)"
+    INK = "[...document.querySelectorAll('#iconGrid canvas')].map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++; return n; })"
+    pg.locator('#btnAdd').tap(); pg.wait_for_timeout(200); pg.locator('[data-add=icon]').tap(); pg.wait_for_timeout(700)
+    pg.locator('#iconCats button[data-cat=kiler]').evaluate("b => b.click()"); pg.wait_for_timeout(900)
+    names = pg.evaluate(GRID); ink = pg.evaluate(INK); print('kiler kategorisi:', len(names), names[:6])
+    assert len(names) >= 150 and len(set(names)) == len(names) and all(v > 150 for v in ink), [n for n, v in zip(names, ink) if v <= 150]
+    for w in ['Karabiber', 'Nane', 'Kekik', 'Nohut', 'Mercimek', 'Pirinç', 'Bulgur', 'Ceviz', 'Çubuk tarçın']: assert w in names, w
+    pg.screenshot(path=T+'i7_kiler.png')
+    # arama: Türkçe harf yazmadan da bulunur; aynı çizimi paylaşan malzemeler ayrı ayrı çıkar
+    for q, want in [('karabiber', 'Karabiber'), ('nohut', 'Nohut'), ('pirinc', 'Pirinç'), ('kimyon', 'Kimyon')]:
+        pg.fill('#iconSearch', q); pg.wait_for_timeout(700); hits = pg.evaluate(GRID); assert want in hits, (q, hits[:8])
+    pg.fill('#iconSearch', 'mercimek'); pg.wait_for_timeout(700); hits = pg.evaluate(GRID)
+    assert {'Mercimek', 'Kırmızı mercimek', 'Yeşil mercimek', 'Sarı mercimek'} <= set(hits), hits
+    # "+ Yazı" açıkken simgenin altına malzemenin kendi adı gelir
+    if pg.get_attribute('#iconMode', 'aria-pressed') != 'true': pg.locator('#iconMode').tap(); pg.wait_for_timeout(150)
+    n0 = len(pg.evaluate(ELS)); pg.locator('#iconGrid .pick', has_text='Kırmızı mercimek').first.tap(); pg.wait_for_timeout(600)
+    e = pg.evaluate(ELS); added = e[n0:]; print('eklenen:', [(x['type'], x.get('label') or x.get('text')) for x in added])
+    assert [x['type'] for x in added] == ['icon', 'text'] and added[0]['label'] == 'Kırmızı mercimek' and added[1]['text'] == 'Kırmızı mercimek' and added[0]['d'] and added[0]['v'] == 100
+    pg.reload(); pg.wait_for_timeout(600); assert pg.evaluate(ELS)[n0]['key'] == 'o:lentils#kirmizi-mercimek'      # çizim ögenin içinde saklanır
     b.close()
 srv.terminate(); print('hatalar:', errors); assert not errors; print('simge testi: geçti')

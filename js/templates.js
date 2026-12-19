@@ -45,7 +45,7 @@ export const TEMPLATES = [
   { id: 'recel', cat: 'mutfak', name: 'Reçel kavanozu', border: 'plaque', rows: [T('Çilek Reçeli', 1.5, { font: 'pacifico' }), T('Ev yapımı • {yil}', 0.8)] },
   { id: 'kiler', cat: 'mutfak', name: 'Kiler kabı', border: 'double', rows: [T('UN', 2.2, { bold: true, font: 'oswald' }), T('Tam buğday', 0.9)] },
   { id: 'seker', cat: 'mutfak', name: 'Şeker, tuz kabı', border: 'rdouble', rows: [T('TOZ ŞEKER', 1.6, { bold: true, font: 'oswald' })] },
-  { id: 'bakliyat', cat: 'mutfak', name: 'Bakliyat', border: 'round', rows: [I('f:beans', 1.8), T('KURU FASULYE', 1.1, bold)] },
+  { id: 'bakliyat', cat: 'mutfak', name: 'Bakliyat', border: 'round', rows: [I('g:jelly-beans#kuru-fasulye', 1.8), T('KURU FASULYE', 1.1, bold)] },
   { id: 'makarna', cat: 'mutfak', name: 'Makarna, pirinç', border: 'line', side: I('m:pasta'), rows: [T('Makarna', 1.4, { ...bold, ...L }), T('Burgu', 0.9, L)] },
   { id: 'kahve', cat: 'mutfak', name: 'Kahve', border: 'pearl', rows: [I('m:coffee', 2), T('Kahve', 1.4, { bold: true, font: 'baloo-2' })] },
   { id: 'cay', cat: 'mutfak', name: 'Çay', border: 'pearl', rows: [I('m:tea', 2), T('Çay', 1.4, { bold: true, font: 'baloo-2' })] },
@@ -66,6 +66,17 @@ export const TEMPLATES = [
   { id: 'kapak', cat: 'mutfak', name: 'Kavanoz kapağı', border: 'oval', rows: [T('Vişne Reçeli', 1.2, { bold: true, font: 'caveat' }), T('{ay}', 0.9)] },
   { id: 'hediye-kavanoz', cat: 'mutfak', name: 'Hediye kavanozu', border: 'hearts', rows: [T('Ev yapımı', 1.3, { font: 'pacifico' }), T('Afiyet olsun', 0.9), T('Ayşe\'den', 0.9)] },
   { id: 'geri-getirin', cat: 'mutfak', name: 'Lütfen geri getirin', border: 'coupon', rows: [T('Yılmaz Ailesi', 1.3, bold), T('Lütfen geri getirin', 0.9)] },
+
+  { id: 'kap-karabiber', cat: 'mutfak', name: 'Karabiber', border: 'round', rows: [I('o:peppercorns#karabiber', 2), T('KARABİBER', 1.1, bold)] },
+  { id: 'kap-nane', cat: 'mutfak', name: 'Nane', border: 'round', rows: [I('e:herb#nane', 2), T('NANE', 1.2, bold)] },
+  { id: 'kap-kekik', cat: 'mutfak', name: 'Kekik', border: 'round', rows: [I('g:herbs-bundle#kekik', 2), T('KEKİK', 1.2, bold)] },
+  { id: 'kap-kimyon', cat: 'mutfak', name: 'Kimyon', border: 'round', rows: [I('g:sesame#kimyon', 2), T('KİMYON', 1.2, bold)] },
+  { id: 'kap-nohut', cat: 'mutfak', name: 'Nohut', border: 'rdouble', rows: [I('o:chickpeas#nohut', 2), T('NOHUT', 1.2, bold)] },
+  { id: 'kap-mercimek', cat: 'mutfak', name: 'Mercimek', border: 'rdouble', side: I('o:lentils#kirmizi-mercimek'), rows: [T('Kırmızı', 1, L), T('Mercimek', 1.3, { ...bold, ...L })] },
+  { id: 'kap-pirinc', cat: 'mutfak', name: 'Pirinç', border: 'rdouble', rows: [I('o:rice#pirinc', 2), T('PİRİNÇ', 1.2, bold)] },
+  { id: 'kap-bulgur', cat: 'mutfak', name: 'Bulgur', border: 'rdouble', side: I('o:grains#bulgur'), rows: [T('Pilavlık', 1, L), T('Bulgur', 1.3, { ...bold, ...L })] },
+  { id: 'kap-un', cat: 'mutfak', name: 'Un (simgeli)', border: 'rdouble', rows: [I('g:flour#un', 2), T('UN', 1.3, bold)] },
+  { id: 'kap-ceviz', cat: 'mutfak', name: 'Ceviz', border: 'coupon', rows: [I('o:walnut#ceviz', 2), T('CEVİZ', 1.2, bold)] },
 
   // ---- Buzdolabı ve tarih ----
   { id: 'dondurucu', cat: 'tarih', name: 'Dondurucu', side: I('m:snowflake'), rows: [T('Kıyma', 1.4, { ...bold, ...L }), T('500 g', 0.9, L), T('{tarih}', 0.9, L)] },
