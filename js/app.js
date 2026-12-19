@@ -1555,9 +1555,8 @@ function designNote(text) {
 function syncDesigns() {
   const linked = linkedDesign();
   $('designsLabel').textContent = designs.length ? `Tasarımlarım (${designs.length})` : 'Tasarımlarım';
-  $('designCurrent').textContent = linked
-    ? `Açık tasarım: ${linked.name}`
-    : 'Etiketi bir adla kaydedin; sonra aynı tasarımı yeniden açıp yazdırabilirsiniz.';
+  // Yer kazanmak için açıklama yalnızca kayıtlı bir tasarım açıkken görünür.
+  $('designCurrent').textContent = linked ? `Açık tasarım: ${linked.name}` : '';
   $('designSave').textContent = linked ? 'Üzerine kaydet' : 'Kaydet';
   $('designSaveNew').hidden = !linked;
   $('designEmpty').hidden = designs.length > 0;

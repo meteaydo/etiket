@@ -541,6 +541,9 @@ body.typing .dock.collapsed .sheet { display: flex; }
 
 /* Kayıtlı tasarımlar */
 .designs-bar { margin-bottom: 4px; }
+.designs-bar button { min-height: 42px; font-size: 14px; }
+#designCurrent { margin: 4px 0 0; }
+#designCurrent:empty { display: none; }
 .designs-bar button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; padding: 0 6px; }
 .designs-bar button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 h3.section { margin: 22px 0 0; font-size: 15px; }
@@ -601,3 +604,4 @@ body.typing.editing-text .dock { display: none; }
   font-size: 15px; text-align: left;
 }
 .add-menu button:active { background: var(--liner); }
+#props > button:first-child { margin-top: 10px; }

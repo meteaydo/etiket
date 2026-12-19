@@ -114,7 +114,7 @@ sekmesinden değişir. Çerçevenin içi boş sayılır: seçmek ya da taşımak
 
 ### Tasarımı kaydetme
 
-**Etiket › Tasarımı kaydet** ekrandaki etiketi verdiğiniz adla saklar; **Tasarımlarım** kayıtlı
+**Düzenle › Tasarımı kaydet** ekrandaki etiketi verdiğiniz adla saklar; **Tasarımlarım** kayıtlı
 tasarımları küçük resimleriyle listeler. Bir tasarıma dokunmak onu açar (boyutuyla birlikte), çöp
 kutusuna iki kez dokunmak siler. Açık tasarımı değiştirdikten sonra **Üzerine kaydet** aynı kaydı
 günceller, **Yeni olarak kaydet** ayrı bir kopya oluşturur. Tasarımlar bu cihazdaki tarayıcıda
