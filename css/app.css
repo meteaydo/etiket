@@ -550,3 +550,19 @@ h3.section { margin: 22px 0 0; font-size: 15px; }
 .design-list .pick b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .design-list .del { flex: none; font-size: 13px; font-weight: 600; }
 .design-list .del.armed { color: var(--danger); border-color: var(--danger); }
+
+/* Etiketin üzerinde yazı düzenleme: görünmez metinli bir yazı alanı ögenin tam üstünde durur.
+   Görünen yazı tuvalde çizilen gerçek baskı hâlidir; burada yalnızca imleç ve seçim görünür. */
+.inline-edit {
+  position: absolute; margin: 0; padding: 0; border: 0; border-radius: 0; min-height: 0;
+  background: transparent; color: transparent; caret-color: var(--led);
+  resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: normal;
+  outline: none; box-shadow: none;
+}
+.inline-edit::selection { background: rgba(23, 71, 224, 0.28); color: transparent; }
+.inline-edit:focus, .inline-edit:focus-visible { outline: none; box-shadow: none; border: 0; }
+body.editing-text .outlines i { border-style: dashed; }
+.sel-done { color: #fff; }
+.sel-done .ic { background: var(--led); border-color: var(--led); }
+/* Klavye açıkken alt panel gizlenir; etiket ekranın kalanını kaplar. */
+body.typing.editing-text .dock { display: none; }

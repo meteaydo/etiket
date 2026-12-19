@@ -32,6 +32,7 @@
     <symbol id="i-frame" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><rect x="7" y="8.5" width="10" height="7" rx="0.5"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M5.5 4h10.5l4 4v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z"/><path d="M8 4v4.5h7V4M8 20v-6h8v6"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><rect x="8.5" y="9.5" width="7" height="5" rx="1"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5.5 13a6.5 6.5 0 1 0 1.9-5.6L5 9.5"/><path d="M5 4.5v5h5"/></symbol>
@@ -76,6 +77,8 @@
                aria-label="Etiket tasarım alanı. Ögeye dokunup sürükleyerek taşıyın.">
             <div class="outlines" id="outlines"></div>
             <div class="guides" id="guides" hidden><i></i><i></i></div>
+            <textarea class="inline-edit" id="inlineEdit" hidden aria-label="Metni düzenle"
+                      autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="enter"></textarea>
             <div class="sel" id="sel" hidden>
               <button type="button" class="badge sel-delete" id="btnDelete" aria-label="Seçili ögeyi sil" title="Sil">
                 <svg class="ic"><use href="#i-trash"/></svg>
@@ -84,6 +87,9 @@
               <button type="button" class="badge sel-rotate" id="btnRotate"
                       aria-label="Döndür: dokununca 90 derece, sürükleyince serbest" title="Döndür">
                 <svg class="ic"><use href="#i-rotate"/></svg>
+              </button>
+              <button type="button" class="badge sel-done" id="btnEditDone" hidden aria-label="Yazmayı bitir" title="Bitti">
+                <svg class="ic"><use href="#i-check"/></svg>
               </button>
               <button type="button" class="badge sel-group" id="btnGroup" hidden aria-label="Grupla" title="Grupla">
                 <svg class="ic"><use id="groupGlyph" href="#i-group"/></svg>

@@ -167,6 +167,11 @@ function persist() {
 }
 
 function restore(json) {
+  if (editingId) {
+    editingId = null;
+    editor.hidden = true;
+    document.body.classList.remove('editing-text');
+  }
   state.doc = JSON.parse(json);
   selection = selection.filter((id) => state.doc.elements.some((e) => e.id === id));
   if (enteredGroup && !state.doc.elements.some((e) => e.group === enteredGroup)) enteredGroup = null;
@@ -444,6 +449,7 @@ function positionSelection() {
   if (!boxes.length) {
     sel.hidden = true;
     outlines.replaceChildren();
+    positionEditor();
     return;
   }
   const k = overlay.clientWidth / rendered.width;
@@ -476,7 +482,9 @@ function positionSelection() {
   groupBtn.title = grouped ? 'Grubu çöz' : 'Grupla';
   groupBtn.setAttribute('aria-label', groupBtn.title);
   $('groupGlyph').setAttribute('href', grouped ? '#i-ungroup' : '#i-group');
+  $('btnEditDone').hidden = !editingId;
   placeBadges();
+  positionEditor();
 }
 
 // Rozetler seçim dikdörtgeninin köşelerinin hemen dışında durur: sol üst sil, sağ üst
@@ -496,6 +504,7 @@ function placeBadges() {
   put($('btnDelete'), 20, r.left - 10, r.top - 10);
   put($('btnRotate'), 20, r.right + 10, r.top - 10);
   put($('btnGroup'), 20, r.left - 10, r.bottom + 10);
+  put($('btnEditDone'), 20, r.left - 10, r.bottom + 10);
   put(handle, 11, r.right - 1, r.bottom - 1);
 }
 
@@ -542,6 +551,78 @@ function hitTest(pt, touch, only = null) {
   }
   return null;
 }
+
+// ---------- Etiketin üzerinde yazı düzenleme ----------
+// Seçili bir yazıya yeniden dokununca imleç yazının içinde belirir ve klavye açılır.
+// Yazı alanının metni görünmezdir; görünen yazı tuvaldeki gerçek baskı hâlidir.
+
+const editor = $('inlineEdit');
+let editingId = null;
+
+function positionEditor() {
+  const el = editingId && state.doc.elements.find((e) => e.id === editingId);
+  const b = el && rendered?.boxes.get(el.id);
+  if (!b) {
+    editor.hidden = true;
+    return;
+  }
+  const k = overlay.clientWidth / rendered.width;
+  const size = Math.max(6, Math.round(el.size * DPMM));
+  const st = editor.style;
+  editor.hidden = false;
+  st.left = `${b.x * k}px`;
+  st.top = `${b.y * k}px`;
+  st.width = `${b.w * k}px`;
+  st.height = `${b.h * k}px`;
+  st.font = `${el.bold ? 700 : 400} ${size * k}px ${fontOf(el.font).css}`;
+  st.lineHeight = `${Math.round(size * 1.2) * k}px`;
+  st.textAlign = el.align || 'left';
+  st.transform = b.rot ? `rotate(${b.rot}deg)` : '';
+  st.transformOrigin = b.rot ? `${(b.px - b.x) * k}px ${(b.py - b.y) * k}px` : '';
+}
+
+// selectAll: var olan yazı seçili gelir, yazmaya başlayınca yerini yenisi alır.
+function startEditing(el, selectAll = false) {
+  if (!el || el.type !== 'text' || !rendered) return;
+  enteredGroup = el.group || null;
+  editingId = el.id;
+  document.body.classList.add('editing-text');
+  if (selection.length === 1 && selection[0] === el.id) positionSelection();
+  else setSelection([el.id]);
+  editor.value = el.text;
+  editor.focus({ preventScroll: true });
+  if (selectAll) editor.select();
+  else editor.setSelectionRange(editor.value.length, editor.value.length);
+}
+
+function stopEditing() {
+  if (!editingId) return;
+  const id = editingId;
+  editingId = null;
+  document.body.classList.remove('editing-text');
+  editor.hidden = true;
+  if (document.activeElement === editor) editor.blur();
+  const el = state.doc.elements.find((e) => e.id === id);
+  // Boş yazı kutusu etikette görünmez ve bir daha seçilemez; kaldırılır.
+  if (el && !el.text.trim()) removeElements([id]);
+  else positionSelection();
+  persist();
+}
+
+editor.addEventListener('input', () => {
+  const el = state.doc.elements.find((e) => e.id === editingId);
+  if (!el) return;
+  el.text = editor.value;
+  changed();
+});
+// Klavye kapanınca ya da başka yere dokununca düzenleme biter.
+editor.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== editor) stopEditing(); }, 0));
+editor.addEventListener('keydown', (e) => {
+  e.stopPropagation(); // silme ve ok tuşları ögeyi değil yazıyı etkilesin
+  if (e.key === 'Escape') stopEditing();
+});
+$('btnEditDone').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('btnEditDone').addEventListener('click', stopEditing);
 
 // ---------- Gruplama ----------
 
@@ -670,6 +751,8 @@ $('btnRotate').addEventListener('click', (e) => { if (e.detail === 0) rotateQuar
 
 overlay.addEventListener('pointerdown', (e) => {
   if (!rendered || e.button > 0) return;
+  if (e.target === editor) return; // yazı düzenlenirken dokunuş imleci taşır
+  stopEditing();
   const pt = pointerDots(e);
   const touch = e.pointerType === 'touch';
   const els = selectedEls();
@@ -706,6 +789,9 @@ overlay.addEventListener('pointerdown', (e) => {
         enteredGroup = null;
         setSelection([...new Set([...selection, ...unit])]);
       }
+    } else if (was && el.type === 'text') {
+      // Seçili yazıya (tek başına ya da grubun içinde) yeniden dokunmak onu düzenlemeye açar.
+      base.tap = () => startEditing(el);
     } else if (was) {
       // Seçili grubun (ya da çoklu seçimin) bir üyesine ikinci dokunuş yalnızca onu seçer.
       if (selection.length > 1) {
@@ -918,6 +1004,8 @@ liner.addEventListener('pointerdown', (e) => {
 
 // Yakınlaştırılmışken boş yere basıp sürüklemek etiketi kaydırır.
 liner.addEventListener('pointerdown', (e) => {
+  if (e.target === editor) return;
+  if (e.target === liner) stopEditing(); // etiketin dışındaki boşluğa dokunmak yazmayı bitirir
   if (drag || pinch || view.zoom <= 1 || e.button > 0) return;
   panDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, panX: view.panX, panY: view.panY, moved: false };
 });
@@ -1018,9 +1106,41 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Öge ekleme, silme ----------
 
+// Yeni eklenen ögeleri etiketin ortasına yerleştirir. Etiket boşsa tam ortaya gelirler;
+// başka ögeler varsa onların altına dizilir ve bütün ögeler birlikte, aralarındaki düzen
+// bozulmadan, dikeyde yeniden ortalanır (öncekiler biraz yukarı kayar). Çerçeveler sayılmaz.
+function centerStack(list) {
+  const boxOf = (el) => rendered.boxes.get(el.id);
+  const fresh = list.filter(boxOf);
+  if (!fresh.length) return;
+  const others = state.doc.elements.filter((el) => el.type !== 'border' && !list.includes(el) && boxOf(el));
+  const W = state.doc.width * DPMM;
+  const H = state.doc.height * DPMM;
+  // Tam nokta kadar kaydır: çizim nokta ızgarasından çıkmasın.
+  const shift = (els, dx, dy) => {
+    for (const el of els) {
+      el.x = r3(el.x + Math.round(dx) / DPMM);
+      el.y = r3(el.y + Math.round(dy) / DPMM);
+    }
+  };
+  const nb = boundsOf(fresh.map(boxOf));
+  const dx = (W - nb.w) / 2 - nb.x;
+  if (!others.length) {
+    shift(fresh, dx, (H - nb.h) / 2 - nb.y);
+    return;
+  }
+  const gap = DPMM; // ögeler arasında 1 mm
+  const ob = boundsOf(others.map(boxOf));
+  const top = (H - (ob.h + gap + nb.h)) / 2;
+  shift(others, 0, top - ob.y);
+  shift(fresh, dx, top + ob.h + gap - nb.y);
+}
+
 // Ögeleri ekler ve seçer (birden çoksa hepsi birlikte seçilir).
 // back: en arkaya ekler (çerçeveler diğer ögelerin altında kalsın diye).
-function addElements(list, { back = false } = {}) {
+// center: ögeleri etiketin ortasına, var olanlarla birlikte ortalanacak biçimde yerleştirir.
+function addElements(list, { back = false, center = true } = {}) {
+  stopEditing();
   for (const el of list) {
     el.id = newId();
     el.rot ??= 0;
@@ -1030,6 +1150,10 @@ function addElements(list, { back = false } = {}) {
   enteredGroup = null;
   selection = idsOf(list);
   draw();
+  if (center) {
+    centerStack(list); // yerleşim ögelerin çizilmiş boyutuna göre hesaplanır
+    draw();
+  }
   renderLayers();
   renderProps();
   setTab('edit');
@@ -1039,6 +1163,11 @@ function addElements(list, { back = false } = {}) {
 const addElement = (el) => addElements([el]);
 
 function removeElements(ids) {
+  if (editingId && ids.includes(editingId)) {
+    editingId = null;
+    editor.hidden = true;
+    document.body.classList.remove('editing-text');
+  }
   const hadSelection = selection.some((id) => ids.includes(id));
   state.doc.elements = state.doc.elements.filter((e) => !ids.includes(e.id));
   normalizeGroups();
@@ -1057,7 +1186,9 @@ function addByType(type) {
   const n = state.doc.elements.length;
   const y = Math.min(height - 6, 3 + (n % 4) * 4);
   if (type === 'text') {
-    addElement({ type, x: 3, y, w: Math.max(8, width - 6), size: 4, bold: false, align: 'left', font: 'inter', text: 'Yeni metin' });
+    const el = { type, x: 3, y, w: Math.max(8, width - 6), size: 4, bold: false, align: 'center', font: 'inter', text: 'Yeni metin' };
+    addElement(el);
+    startEditing(el, true); // hemen yazılabilsin: klavye açılır, örnek yazı seçili gelir
   } else if (type === 'qr') {
     const size = Math.min(20, height - 6, width - 6);
     addElement({ type, x: snap((width - size) / 2), y: snap((height - size) / 2), size, text: 'https://example.com' });
@@ -1293,7 +1424,7 @@ function pickIcon(entry) {
     }
     const el = { type: 'border', style: entry.border, thickness: 0.5 };
     fitBorder(el);
-    addElements([el], { back: true });
+    addElements([el], { back: true, center: false });
     return;
   }
   const data = { key: entry.k, label: entry.l, v: entry.v, d: entry.d };
@@ -1669,13 +1800,9 @@ function multiPanel() {
   const grouped = !!selectedGroup();
   const rows = [
     h('p', { class: 'hint' }, grouped
-      ? 'Grup birlikte taşınır, döner ve boyutlanır. Tek bir üyeyi düzenlemek için aşağıdan seçin ya da etikette ona bir kez daha dokunun.'
+      ? 'Grup birlikte taşınır, döner ve boyutlanır. Tek bir üyeyi düzenlemek için aşağıdan seçin ya da etikette ona bir kez daha dokunun; yazıya dokununca doğrudan yazabilirsiniz.'
       : 'Seçili ögeler birlikte taşınır, döner ve boyutlanır. Hep birlikte kalsınlar diye gruplayabilirsiniz.'),
   ];
-  // Gruptaki yazılar buradan doğrudan düzeltilebilir.
-  if (grouped) {
-    for (const el of els) if (el.type === 'text') rows.push(textField(el, 'text', 'Metin', true));
-  }
   rows.push(
     h('ul', { class: 'members' }, els.map((el) => h('li', {}, memberButton(el)))),
     h('div', { class: 'actions' },
@@ -1713,7 +1840,9 @@ function renderProps() {
 
   if (el.type === 'text') {
     rows.push(
-      textField(el, 'text', 'Metin', true),
+      h('button', { type: 'button', class: 'calib-open', onclick: () => startEditing(el) },
+        icon('i-edit'), h('span', {}, 'Yazıyı düzenle')),
+      h('p', { class: 'hint' }, 'Yazıyı değiştirmek için etikette ona bir kez daha dokunun; imleç yazının içinde belirir.'),
       h('div', { class: 'row' },
         numField(el, 'size', 'Yazı boyu (mm)', { min: 1, max: 60 }),
         fontField(el)),
@@ -1938,7 +2067,7 @@ function confirmable(btn, action) {
 
 // Öge türlerinin başlangıç biçimi (içerik ve konum sıfırlanmaz).
 const STYLE_DEFAULTS = {
-  text: { size: 4, bold: false, align: 'left', font: 'inter' },
+  text: { size: 4, bold: false, align: 'center', font: 'inter' },
   qr: { size: 20 },
   barcode: { h: 10, module: 2, format: 'CODE128', showText: true },
   image: { mode: 'dither', level: 128 },
