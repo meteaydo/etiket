@@ -833,11 +833,12 @@ function moveBy(dx, dy) {
 }
 
 // Tek ögeyi köşe tutamacıyla boyutlandırır. Öge döndürülmüşse parmağın hareketi
-// ögenin kendi eksenlerine çevrilir.
+// ögenin kendi eksenlerine çevrilir. Öge merkezine göre büyüyüp küçüldüğü için boyut,
+// parmağın kaydığı mesafenin iki katı değişir; böylece tutamaç parmağın altında kalır.
 function resizeOne(el, orig, dx, dy) {
   const a = (-normAngle(el.rot || 0) * Math.PI) / 180;
-  const lx = dx * Math.cos(a) - dy * Math.sin(a);
-  const ly = dx * Math.sin(a) + dy * Math.cos(a);
+  const lx = 2 * (dx * Math.cos(a) - dy * Math.sin(a));
+  const ly = 2 * (dx * Math.sin(a) + dy * Math.cos(a));
   if (el.type === 'text') {
     el.w = Math.max(4, snap(orig.w + lx));
   } else if (el.type === 'qr' || el.type === 'icon') {
@@ -853,12 +854,14 @@ function resizeOne(el, orig, dx, dy) {
   }
 }
 
-// Birden çok ögeyi (ya da grubu) sol üst köşeye göre orantılı büyütür, küçültür.
+// Birden çok ögeyi (ya da grubu) seçimin merkezine göre orantılı büyütür, küçültür.
 function scaleSelection(dx, dy) {
   const { snapshot, bounds, boxes } = drag;
   const w0 = bounds.w / DPMM;
   const h0 = bounds.h / DPMM;
-  const f = Math.min(8, Math.max(0.2, Math.max((w0 + dx) / w0, (h0 + dy) / h0)));
+  const f = Math.min(8, Math.max(0.2, Math.max((w0 + 2 * dx) / w0, (h0 + 2 * dy) / h0)));
+  const mx = bounds.x + bounds.w / 2;
+  const my = bounds.y + bounds.h / 2;
   const q = (v, min) => Math.max(min, Math.round(v * f * 4) / 4);
   for (const [el, orig] of snapshot) {
     const b = boxes.get(el.id);
@@ -877,26 +880,45 @@ function scaleSelection(dx, dy) {
       el.w = q(orig.w, 3);
       el.h = q(orig.h, 3);
     }
-    // Ögenin merkezi, seçimin sol üst köşesine göre aynı oranda uzaklaşır.
-    const cx = bounds.x + (b.x + b.w / 2 - bounds.x) * f;
-    const cy = bounds.y + (b.y + b.h / 2 - bounds.y) * f;
+    // Ögenin merkezi, seçimin merkezine göre aynı oranda uzaklaşır ya da yaklaşır.
+    const cx = mx + (b.x + b.w / 2 - mx) * f;
+    const cy = my + (b.y + b.h / 2 - my) * f;
     el.x = r3((cx - (b.w * f) / 2) / DPMM);
     el.y = r3((cy - (b.h * f) / 2) / DPMM);
   }
 }
 
-// Boyutlandırırken seçimin sol üst köşesi yerinde kalsın. Döndürülmüş ögede kutu
-// büyüyünce dönme merkezi kayar; çizimden sonra aradaki fark geri alınır.
-function anchorResize() {
-  const b = selectionBounds();
-  const dx = drag.bounds.x - b.x;
-  const dy = drag.bounds.y - b.y;
-  if (Math.abs(dx) < 0.75 && Math.abs(dy) < 0.75) return false;
-  for (const el of drag.els) {
+// Ögeler merkezine göre büyür, küçülür: boyut değişince kutunun sol üst köşesi sabit
+// kaldığı için merkez kayar; çizimden sonra aradaki fark geri alınır. target: merkezin
+// kalması gereken yer (nokta). Kaydırma yapıldıysa true döner (yeniden çizmek gerekir).
+function recenter(els, target) {
+  const boxes = els.map((el) => rendered.boxes.get(el.id)).filter(Boolean);
+  if (!boxes.length) return false;
+  const b = boundsOf(boxes);
+  const dx = Math.round(target.x - (b.x + b.w / 2));
+  const dy = Math.round(target.y - (b.y + b.h / 2));
+  if (!dx && !dy) return false;
+  for (const el of els) {
     el.x = r3(el.x + dx / DPMM);
     el.y = r3(el.y + dy / DPMM);
   }
   return true;
+}
+
+const centerOf = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+
+// Tutamaçla boyutlandırırken seçimin merkezi sürüklemenin başındaki yerinde kalır.
+const anchorResize = () => recenter(drag.els, centerOf(drag.bounds));
+
+// Paneldeki bir boyut alanı değişince ögeyi merkezinde tutar: değişikliği uygular,
+// yeni boyutuyla çizer ve merkezi eski yerine çeker.
+function resizeAroundCenter(el, mutate) {
+  const before = rendered?.boxes.get(el.id);
+  mutate();
+  if (!before) return;
+  const target = centerOf(boundsOf([before]));
+  rendered = renderLabel(canvas, state.doc, scheduleDraw);
+  recenter([el], target);
 }
 
 overlay.addEventListener('pointermove', (e) => {
@@ -1750,13 +1772,24 @@ function syncPropInputs() {
 }
 
 // label: alanın üstünde görünen kısa ad. aria: ekran okuyucular için tam ad (verilmezse label).
-function numField(el, key, label, { min = 0, max = 500, step = 0.5, aria = label } = {}) {
+// centered: alan ögenin boyutunu değiştiriyorsa öge merkezine göre büyür, küçülür.
+// also: aynı anda değişmesi gereken başka bir alan varsa (görselin yüksekliği gibi) onu ayarlar.
+function numField(el, key, label, { min = 0, max = 500, step = 0.5, aria = label, centered = false, also = null } = {}) {
   const input = h('input', {
     type: 'number', min, max, step, value: el[key], inputMode: 'decimal', 'aria-label': aria,
     oninput: () => {
       const v = parseFloat(input.value);
       if (Number.isNaN(v)) return;
-      el[key] = Math.min(max, Math.max(min, v));
+      const apply = () => {
+        el[key] = Math.min(max, Math.max(min, v));
+        also?.();
+      };
+      if (centered) {
+        resizeAroundCenter(el, apply);
+        syncPropInputs(); // soldan / üstten değerleri de değişti
+      } else {
+        apply();
+      }
       changed();
     },
   });
@@ -1909,18 +1942,18 @@ function renderProps() {
       },
     }, 'Kalın');
     rows.push(h('div', { class: 'type-row' },
-      numField(el, 'size', 'Yazı boyu (mm)', { min: 1, max: 60 }),
+      numField(el, 'size', 'Yazı boyu (mm)', { min: 1, max: 60, centered: true }),
       fontField(el),
       bold));
     nums.push(
       iconSegField('Hizalama', {
         left: ['i-align-left', 'Sola hizala'], center: ['i-align-center', 'Ortaya hizala'], right: ['i-align-right', 'Sağa hizala'],
       }, () => el.align, (v) => { el.align = v; changed(); }),
-      numField(el, 'w', 'Genişlik (mm)', { min: 4, max: 300, aria: 'Kutu genişliği (mm)' }),
+      numField(el, 'w', 'Genişlik (mm)', { min: 4, max: 300, aria: 'Kutu genişliği (mm)', centered: true }),
     );
   } else if (el.type === 'qr') {
     rows.push(textField(el, 'text', 'İçerik (bağlantı ya da metin)', true));
-    nums.push(numField(el, 'size', 'Boyut (mm)', { min: 5, max: 100 }));
+    nums.push(numField(el, 'size', 'Boyut (mm)', { min: 5, max: 100, centered: true }));
   } else if (el.type === 'barcode') {
     rows.push(
       textField(el, 'text', 'İçerik', false),
@@ -1928,8 +1961,8 @@ function renderProps() {
       checkField(el, 'showText', 'Altına rakamları yaz'),
     );
     nums.push(
-      numField(el, 'h', 'Yükseklik (mm)', { min: 3, max: 100 }),
-      numField(el, 'module', 'Çizgi', { min: 1, max: 4, step: 1, aria: 'Çizgi kalınlığı' }),
+      numField(el, 'h', 'Yükseklik (mm)', { min: 3, max: 100, centered: true }),
+      numField(el, 'module', 'Çizgi', { min: 1, max: 4, step: 1, aria: 'Çizgi kalınlığı', centered: true }),
     );
   } else if (el.type === 'icon') {
     rows.push(
@@ -1937,7 +1970,7 @@ function renderProps() {
         h('span', {}, el.label || 'Simge'), icon('i-down')),
       segField('İşaret çerçevesi', FRAME_NAMES, () => el.frame || 'none', (v) => { el.frame = v; changed(); }),
     );
-    nums.push(numField(el, 'size', 'Boyut (mm)', { min: 3, max: 100 }));
+    nums.push(numField(el, 'size', 'Boyut (mm)', { min: 3, max: 100, centered: true }));
   } else if (el.type === 'border') {
     rows.push(
       h('button', { type: 'button', class: 'font-btn', onclick: () => openIconPicker(el) },
@@ -1950,14 +1983,14 @@ function renderProps() {
     );
     nums.push(
       numField(el, 'thickness', 'Çizgi (mm)', { min: 0.25, max: 4, step: 0.25, aria: 'Çizgi kalınlığı (mm)' }),
-      numField(el, 'w', 'Genişlik (mm)', { min: 3, max: 300 }),
-      numField(el, 'h', 'Yükseklik (mm)', { min: 3, max: 300 }),
+      numField(el, 'w', 'Genişlik (mm)', { min: 3, max: 300, centered: true }),
+      numField(el, 'h', 'Yükseklik (mm)', { min: 3, max: 300, centered: true }),
     );
   } else if (el.type === 'image') {
     const ratio = el.h / el.w;
-    const wField = numField(el, 'w', 'Genişlik (mm)', { min: 3, max: 300 });
-    wField.querySelector('input').addEventListener('input', () => {
-      el.h = Math.round(el.w * ratio * 8) / 8;
+    const wField = numField(el, 'w', 'Genişlik (mm)', {
+      min: 3, max: 300, centered: true,
+      also: () => { el.h = Math.round(el.w * ratio * 8) / 8; },
     });
     rows.push(
       segField('Siyah-beyaza çevirme', { dither: 'Noktalı (fotoğraf)', sharp: 'Keskin (logo)' },

@@ -76,7 +76,8 @@ yazmayı bitirir. Yeni eklenen yazı yalnızca seçili gelir; klavye açılmaz.
 yatayda ortalı eklenir; öncekiler yerinden oynamaz. Çerçeveler bu dizilime katılmaz.
 
 Seçili ögenin köşelerinde dört denetim durur: sol üstte sil, sağ üstte döndür, sağ altta
-boyutlandırma tutamacı, birden çok öge seçiliyken sol altta grupla / grubu çöz.
+boyutlandırma tutamacı, birden çok öge seçiliyken sol altta grupla / grubu çöz. Ögeler merkezine göre
+büyüyüp küçülür; paneldeki boyut alanları da aynı şekilde çalışır.
 
 - **Döndürme:** rozete dokunmak ögeyi 90° çevirir; rozeti sürüklemek serbest döndürür. Açı
   45°'nin katlarına yaklaşınca yakalanır; tam 0°, 90°, 180° ve 270°'de yatay ve dikey eksen

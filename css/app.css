@@ -154,9 +154,10 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* Seçim: her ögenin kendi (dönmüş olabilen) çerçevesi .outlines içinde çizilir.
    .sel hepsini saran dikdörtgendir; rozetler ve tutamaç onun köşelerinde durur. */
 .outlines, .guides { position: absolute; inset: 0; pointer-events: none; }
-.outlines i { position: absolute; border: 2px solid var(--led); border-radius: 2px; }
+/* Seçim çerçevesi yarı saydam: altındaki tasarım görünür kalır */
+.outlines i { position: absolute; border: 2px solid color-mix(in srgb, var(--led) 50%, transparent); border-radius: 2px; }
 .sel { position: absolute; border: 1px dashed transparent; border-radius: 2px; }
-.sel.multi { border-color: var(--led); }
+.sel.multi { border-color: color-mix(in srgb, var(--led) 50%, transparent); }
 .handle {
   position: absolute; left: var(--bx, 100%); top: var(--by, 100%);
   width: 22px; height: 22px; box-sizing: border-box;
