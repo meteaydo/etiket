@@ -234,21 +234,27 @@ function iconPath(d) {
   return p;
 }
 
-function fillIcon(ctx, icon, x, y, size, color) {
+// halo > 0 ise simgenin çevresine o kalınlıkta (nokta) beyaz pay bırakır;
+// böylece arkasından geçen çizgi simgeye yapışmaz.
+function fillIcon(ctx, icon, x, y, size, color, halo = 0) {
   const k = size / (icon.v || 24);
+  const paths = (icon.d || []).map(iconPath);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
-  ctx.fillStyle = color;
-  for (const d of icon.d || []) {
-    const p = iconPath(d);
-    ctx.fill(p.path, p.rule);
+  if (halo > 0) {
+    ctx.strokeStyle = '#fff';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = (halo * 2) / k;
+    for (const p of paths) ctx.stroke(p.path);
   }
+  ctx.fillStyle = color;
+  for (const p of paths) ctx.fill(p.path, p.rule);
   ctx.restore();
 }
 
 // Simgeyi, istenirse bir işaret çerçevesiyle çizer:
-//   ban  - yasak (halka ve çapraz şerit)     tri  - uyarı üçgeni
+//   ban  - yasak (halka, simgenin arkasında ince çapraz çizgi)   tri  - uyarı üçgeni
 //   disc - zorunluluk (dolu daire, beyaz simge)  dia - tehlike karosu
 export function paintIcon(ctx, icon, x, y, s, frame = 'none') {
   const cx = x + s / 2;
@@ -257,15 +263,16 @@ export function paintIcon(ctx, icon, x, y, s, frame = 'none') {
   ctx.strokeStyle = '#000';
   ctx.lineJoin = 'round';
   if (frame === 'ban') {
-    const r = s * 0.455;
-    const lw = s * 0.085;
-    fillIcon(ctx, icon, x + s * 0.21, y + s * 0.21, s * 0.58, '#000');
+    // Önce halka ve ince çapraz çizgi, sonra simge: çizgi simgenin arkasından geçer.
+    const ring = s * 0.07;
+    const r = s * 0.5 - ring / 2 - s * 0.01;
     const o = r * Math.SQRT1_2;
     ctx.lineCap = 'butt';
-    ctx.beginPath(); ctx.moveTo(cx - o, cy - o); ctx.lineTo(cx + o, cy + o);
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = lw * 2.1; ctx.stroke(); // şeridin çevresinde beyaz pay
-    ctx.strokeStyle = '#000'; ctx.lineWidth = lw; ctx.stroke();
+    ctx.lineWidth = s * 0.045;
+    ctx.beginPath(); ctx.moveTo(cx - o, cy - o); ctx.lineTo(cx + o, cy + o); ctx.stroke();
+    ctx.lineWidth = ring;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    fillIcon(ctx, icon, x + s * 0.2, y + s * 0.2, s * 0.6, '#000', s * 0.03);
   } else if (frame === 'tri') {
     ctx.lineWidth = s * 0.085;
     ctx.beginPath();
