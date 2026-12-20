@@ -30,7 +30,7 @@ with sync_playwright() as p:
     pg.screenshot(path=T+'d0_items.png')
     pg.locator('[data-add=border]').tap(); pg.wait_for_timeout(500)
     assert pg.inner_text('#iconTitle') == 'Çerçeve ekle' and len(labels(pg)) == 28
-    assert pg.locator('#iconCats').is_hidden() and pg.locator('.icon-search').is_hidden() and pg.locator('#iconMode').is_hidden() and pg.locator('#iconGrid .fav').count() == 0
+    assert pg.locator('#iconCats').is_hidden() and pg.locator('#iconDialog .icon-search').is_hidden() and pg.locator('#iconMode').is_hidden() and pg.locator('#iconGrid .fav').count() == 0
     pg.screenshot(path=T+'d1_borders.png')
     pg.locator('#iconGrid .pick >> nth=1').tap(); s = st(pg); assert s['doc']['elements'][0]['type'] == 'border' and s['doc']['elements'][0]['style'] == 'round'
     # simge penceresinde çerçeve yok

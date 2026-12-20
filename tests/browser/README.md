@@ -34,6 +34,7 @@ klasöre ekran görüntüleri (`*.png`) yazar; bunlar depoya girmez.
 | `design_test.py`, `close_test.py` | tasarım kaydetme, etiketi kapatma, Ekle menüsü |
 | `template_test.py` | bütün şablonların altı etiket boyutunda taşmadan yerleşmesi, şablon penceresi |
 | `grid_zoom_test.py` | şablon listesinde satırda üç şablon; şablon ve simge listelerini iki parmakla ve Ctrl + tekerlekle büyütme |
+| `sheet_test.py` | kartların açılış yüksekliği, üst kenardan boyutlandırma, etiket alanının kartın üstüne sığması, şablon araması |
 | `image_test.py` | görsel kırpma, siyah-beyaz yöntemleri |
 | `printer_test.py`, `reset_test.py`, `smooth_test.py`, `zoom_font_test.py` | yazıcı adı ve kalibrasyon, sıfırlama, önizleme, yakınlaştırma ve yazı tipleri |
 | `models_test.py` | yazıcı modeli seçimi, Bluetooth adından tanıma, Phomemo D30, Niimbot ve kedi yazıcıya baskı (sahte yazıcılarla) |

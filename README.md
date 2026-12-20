@@ -146,6 +146,15 @@ Liste satırda üç şablon gösterir. Şablon ve simge listelerinde iki parmağ
 büyütür, kapatmak küçültür (bilgisayarda dokunmatik yüzeyle kıstırmak ya da Ctrl + tekerlek);
 seçilen büyüklük hatırlanır.
 
+Üstteki arama kutusu şablonun adında, türünde, üzerindeki yazılarda ve simge adlarında arar.
+Yazım hatası ("bahrat"), ekler ("baharatlar"), Türkçe harfsiz yazım ("kedi mamasi") ve ilgili
+sözcükler ("hap" → ilaç şablonları) da sonuç getirir; tam eşleşenler önce, benzerleri "Benzer
+şablonlar" başlığı altında gelir.
+
+Şablon, simge ve yazı tipi kartları üst kenarlarındaki tutamaçtan sürüklenerek uzatılıp
+kısaltılır; etiket kartın üstünde kalan alana sığacak şekilde küçülüp büyür. Kart içeriği kısaysa
+yalnızca içerik kadar, uzunsa ekranın %60'ı yüksekliğinde açılır.
+
 | Başlık | Örnekler |
 |---|---|
 | Mutfak ve kiler | baharat, kiler kabı, bakliyat, reçel, turşu, salça, kavanoz kapağı |

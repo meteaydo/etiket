@@ -1,7 +1,7 @@
 // Arayüz: etiket tasarımı, önizleme, yazıcı bağlantısı ve yazdırma.
 
 import { Printer } from './printer.js';
-import { TEMPLATES, TEMPLATE_CATS, buildTemplate } from './templates.js';
+import { TEMPLATES, TEMPLATE_CATS, buildTemplate, templateIndex, searchTemplates } from './templates.js';
 import { MODELS, DEFAULT_MODEL, getModel, detectModel, modelTitle, modelCalib } from './models.js';
 import { prepareJob, runJob } from './drivers.js';
 import { leftMargin, countBlack, toGray, threshold } from './raster.js';
@@ -379,9 +379,12 @@ function layoutStage() {
   const padTop = margin + (rulers ? 20 : 0);
   const padLeft = margin + (rulers ? 24 : 0);
   const foot = stage.querySelector('.stage-foot').offsetHeight;
+  // Alttan açılan kart etiket alanının bir kısmını örtüyorsa etiket kalan yere sığdırılır.
+  const cover = sheetCover();
+  liner.style.setProperty('--cover', `${cover}px`);
   const availW = stage.clientWidth - padLeft - margin;
-  const availH = stage.clientHeight - foot - padTop - margin;
-  const fit = Math.max(2, Math.min(14, availW / width, availH / height));
+  const availH = stage.clientHeight - foot - padTop - margin - cover;
+  const fit = Math.max(cover ? 0.5 : 2, Math.min(14, availW / width, availH / height));
   Object.assign(view, { padLeft, padTop, availW, availH });
   if (view.zoom <= 1) Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
   const mm = fit * view.zoom;
@@ -1389,24 +1392,27 @@ async function builtTemplate(t) {
   return tpl.built.get(key);
 }
 
-async function showTemplates(cat) {
-  tpl.cat = cat;
-  const token = ++tpl.token;
-  document.querySelectorAll('#tplCats button')
-    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
-  const { width, height } = state.doc;
-  $('tplInfo').textContent = state.doc.elements.length
+function templateNote() {
+  return state.doc.elements.length
     ? 'Şablon etiketteki ögelerin yerine geçer; geri al ile eski etikete dönersiniz.'
     : '';
-  const list = TEMPLATES.filter((t) => t.cat === cat);
+}
+
+// Şablon listesini gösterir; similarFrom verilirse o sıradan sonrası "Benzer şablonlar" başlığı
+// altında gelir. Küçük resimler sırayla çizilir ve her birinden sonra ekrana nefes aldırılır:
+// uzun bir listede bile pencere hemen açılır, kaydırma takılmaz.
+async function showTemplateList(list, similarFrom = -1) {
+  const token = ++tpl.token;
+  const { width, height } = state.doc;
   const cells = list.map((t) => {
     const thumb = h('canvas', { width: Math.round(width * DPMM), height: Math.round(height * DPMM), 'aria-hidden': 'true' });
     return h('button', { type: 'button', 'data-tpl': t.id, onclick: () => applyTemplate(t) }, thumb, h('span', {}, t.name));
   });
-  $('tplGrid').replaceChildren(...cells);
+  const items = [...cells];
+  if (similarFrom >= 0 && similarFrom < cells.length) items.splice(similarFrom, 0, h('p', { class: 'tpl-sep' }, 'Benzer şablonlar'));
+  $('tplGrid').replaceChildren(...items);
   $('tplGrid').scrollTop = 0;
-  // Küçük resimler sırayla çizilir ve her birinden sonra ekrana nefes aldırılır: uzun bir
-  // türde bile pencere hemen açılır, kaydırma takılmaz.
+  fitSheet($('tplDialog'));
   for (let i = 0; i < list.length; i++) {
     if (token !== tpl.token || !$('tplDialog').open) return;
     const cell = cells[i];
@@ -1421,6 +1427,132 @@ async function showTemplates(cat) {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 }
+
+function showTemplates(cat) {
+  tpl.cat = cat;
+  document.querySelectorAll('#tplCats button')
+    .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
+  $('tplInfo').textContent = templateNote();
+  return showTemplateList(TEMPLATES.filter((t) => t.cat === cat));
+}
+
+// Arama: adda, türde, şablonun yazılarında ve simge adlarında; yazım hatalarını, ekleri ve
+// ilgili sözcükleri de tanır. Tam eşleşenler önce, benzerleri (en çok 30) ayrı başlık altında.
+const SIMILAR_LIMIT = 30;
+async function searchTemplateList(query) {
+  const q = query.trim();
+  if (q.length < 2) return showTemplates(tpl.cat);
+  if (!tpl.index) {
+    let labels = {};
+    try {
+      labels = Object.fromEntries(Object.entries(await templateIcons()).map(([k, e]) => [k, e.l || '']));
+    } catch { /* simge adları olmadan da aranır */ }
+    tpl.index = templateIndex(TEMPLATES, TEMPLATE_CATS, labels);
+  }
+  document.querySelectorAll('#tplCats button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  const hits = searchTemplates(q, tpl.index);
+  const strong = hits.filter((x) => x.strong).map((x) => x.t);
+  const similar = hits.filter((x) => !x.strong).slice(0, SIMILAR_LIMIT).map((x) => x.t);
+  $('tplInfo').textContent = hits.length
+    ? (strong.length ? templateNote() : `"${q}" için tam eşleşen şablon yok; benzerleri gösteriliyor.`)
+    : `"${q}" için şablon bulunamadı. Başka bir sözcük deneyin ya da türlere göz atın.`;
+  return showTemplateList([...strong, ...similar], strong.length && similar.length ? strong.length : -1);
+}
+
+let tplSearchTimer = 0;
+$('tplSearch').addEventListener('input', () => {
+  clearTimeout(tplSearchTimer);
+  tplSearchTimer = setTimeout(() => searchTemplateList($('tplSearch').value), 160);
+});
+
+// ---------- Alttan açılan kartların yüksekliği ----------
+// Simge, şablon ve yazı tipi kartları üst kenarlarındaki tutamaçtan sürüklenerek uzatılıp
+// kısaltılır; etiket alanı kartın üstünde kalan yere sığacak şekilde küçülüp büyür. Kart
+// açılırken içeriği kısa ise boş alt kısım gösterilmez, uzunsa ekranın %60'ı ile başlar.
+
+const SHEET_START = 0.6;
+const SHEET_MIN = 170;
+// Kart ne kadar uzatılırsa uzatılsın üstte etiket için en az 140 px kalır.
+const sheetMax = () => Math.max(SHEET_MIN, window.innerHeight - Math.max(96, $('liner').getBoundingClientRect().top + 140));
+let relayoutFrame = 0;
+function relayoutStage() {
+  cancelAnimationFrame(relayoutFrame);
+  relayoutFrame = requestAnimationFrame(() => { layoutStage(); positionSelection(); scheduleDraw(); });
+}
+
+// Açık kartın etiket alanını alttan ne kadar örttüğü (yan panel olarak açıldıysa 0).
+function sheetCover() {
+  const d = document.querySelector('dialog.sizable[open]');
+  if (!d) return 0;
+  const lr = $('liner').getBoundingClientRect();
+  const sr = d.getBoundingClientRect();
+  if (sr.left >= lr.right - 1 || sr.right <= lr.left + 1) return 0;
+  return Math.max(0, Math.min(lr.height - 100, lr.bottom - sr.top));
+}
+
+function setSheetHeight(d, px) {
+  d.style.height = `${Math.round(Math.min(sheetMax(), Math.max(SHEET_MIN, px)))}px`;
+  relayoutStage();
+}
+
+// İçeriğe göre yükseklik: kullanıcı kartı elle boyutlandırdıysa ya da aramaya yazıyorsa dokunulmaz.
+function fitSheet(d) {
+  if (!d.open || d.dataset.sized) return;
+  const typing = d.contains(document.activeElement) && document.activeElement.matches('input');
+  if (typing && d.dataset.fitted) return;
+  const start = window.innerHeight * SHEET_START;
+  d.style.height = 'auto';
+  const natural = d.offsetHeight;
+  d.dataset.fitted = '1';
+  setSheetHeight(d, Math.min(natural, start));
+}
+
+function openSheet(d) {
+  delete d.dataset.sized;
+  delete d.dataset.fitted;
+  d.style.height = `${Math.round(window.innerHeight * SHEET_START)}px`;
+  d.showModal();
+  relayoutStage();
+}
+
+for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
+  d.classList.add('sizable');
+  const grip = h('div', {
+    class: 'grip', role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal',
+    'aria-label': 'Kartın yüksekliği: yukarı ya da aşağı sürükleyin', title: 'Sürükleyerek uzatın ya da kısaltın',
+  });
+  d.prepend(grip);
+  let startY = 0;
+  let startH = 0;
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    startY = e.clientY;
+    startH = d.offsetHeight;
+    d.dataset.sized = '1';
+    grip.classList.add('active');
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (grip.hasPointerCapture(e.pointerId)) setSheetHeight(d, startH + startY - e.clientY);
+  });
+  const end = () => grip.classList.remove('active');
+  grip.addEventListener('pointerup', end);
+  grip.addEventListener('pointercancel', end);
+  grip.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    d.dataset.sized = '1';
+    setSheetHeight(d, d.offsetHeight + (e.key === 'ArrowUp' ? 48 : -48));
+  });
+  d.addEventListener('close', () => {
+    d.style.height = '';
+    relayoutStage();
+  });
+}
+window.addEventListener('resize', () => {
+  const d = document.querySelector('dialog.sizable[open]');
+  if (d && d.offsetHeight > sheetMax()) setSheetHeight(d, sheetMax());
+});
 
 // ---------- Listeleri iki parmakla büyütme ----------
 // Simge ve şablon listelerinde iki parmağı açmak hücreleri büyütür (satırdaki sayı azalır),
@@ -1507,7 +1639,8 @@ function openTemplates() {
     $('tplCats').replaceChildren(...TEMPLATE_CATS.map(([id, name]) =>
       h('button', { type: 'button', 'data-cat': id, onclick: () => showTemplates(id) }, name)));
   }
-  $('tplDialog').showModal();
+  $('tplSearch').value = '';
+  openSheet($('tplDialog'));
   showTemplates(tpl.cat);
 }
 
@@ -1783,6 +1916,7 @@ function showIcons(entries, info) {
   $('iconInfo').textContent = info;
   $('iconGrid').replaceChildren(...entries.map(iconCell));
   $('iconGrid').scrollTop = 0;
+  fitSheet($('iconDialog'));
 }
 
 const markCategory = (id) => document.querySelectorAll('#iconCats button')
@@ -1858,7 +1992,7 @@ async function openIconPicker(target = null, borders = target?.type === 'border'
   $('iconCats').hidden = borders;
   $('iconMode').hidden = borders || !!target; // değiştirirken yalnızca simge değişir
   syncIconMode();
-  $('iconDialog').showModal();
+  openSheet($('iconDialog'));
   iconZoom.refresh();
   if (borders) {
     showBorders();
@@ -2304,7 +2438,8 @@ function openFontPicker(el) {
     h('span', { class: 'sample', style: `font-family:${f.css};font-weight:${el.bold ? 700 : 400}` }, sample),
     h('small', {}, f.name))));
   $('fontList').replaceChildren(...rows);
-  dialog.showModal();
+  openSheet(dialog);
+  fitSheet(dialog);
   rows.find((li) => li.firstChild.getAttribute('aria-pressed') === 'true')?.scrollIntoView({ block: 'center' });
 }
 $('fontDone').addEventListener('click', () => $('fontDialog').close());

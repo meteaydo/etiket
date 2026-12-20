@@ -664,3 +664,126 @@ export async function buildTemplate(tpl, W, H, icons, now = new Date()) {
   for (const el of els) if (el.type === 'text') el.size = Math.round(el.size * 100) / 100;
   return els;
 }
+
+// ---------- Arama ----------
+// Şablonun adı, türü, üzerindeki yazılar ve simgelerinin adları içinde aranır. Yazım hatası
+// (bir-iki harf), Türkçe ekler ("kavanozlar", "baharatı") ve eş anlamlı ya da ilgili sözcükler
+// ("ilaç" → sağlık, "koli" → kargo) de sonuç getirir; tam eşleşenler önce gelir.
+
+export const foldTr = (text) => String(text).toLocaleLowerCase('tr')
+  .replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
+  .replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u');
+
+// Birbirini çağrıştıran sözcük grupları; aranan sözcük bir gruptaysa gruptakiler de aranır.
+const RELATED = [
+  'ilaç hap şurup vitamin sağlık doktor hastane tansiyon',
+  'baharat kimyon kekik nane karabiber pulbiber biber tarçın',
+  'bakliyat mercimek nohut fasulye pirinç bulgur makarna un şeker',
+  'kavanoz kap kutu saklama kiler kilerkabı',
+  'tarih skt sonkullanma açılış dondurucu buzdolabı bozulma tazelik',
+  'okul çocuk öğrenci defter kalem sınıf çanta matara',
+  'hediye teşekkür doğumgünü kutlama davetiye sürpriz',
+  'düğün nikah nişan kına söz gelin damat',
+  'bayram yılbaşı mevlid sünnet mezuniyet özelgün',
+  'fiyat indirim kampanya satış mağaza etiket ₺ tl',
+  'kargo koli paket adres gönderi alıcı posta',
+  'kablo şarj adaptör priz elektrik sigorta şalter',
+  'temizlik deterjan sprey çamaşır banyo şampuan sabun',
+  'bitki saksı çiçek tohum bahçe sulama',
+  'kedi köpek mama evcil hayvan künye',
+  'ofis dosya klasör arşiv evrak belge',
+  'wifi wi-fi internet şifre ağ qr',
+  'yemek gıda yiyecek tarif artan',
+  'içecek kahve çay şişe süt',
+  'taşınma koli oda dolap raf valiz',
+  'isim ad adı kişi',
+].map((g) => g.split(' ').map(foldTr));
+
+// İki sözcük arasındaki düzenleme uzaklığı (en çok limit+1'e kadar hesaplanır).
+function editDistance(a, b, limit) {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      best = Math.min(best, cur[j]);
+    }
+    if (best > limit) return limit + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+const words = (text) => foldTr(text).replace(/\{[a-z]+\}/g, ' ').split(/[^a-z0-9₺]+/).filter((w) => w.length > 1);
+
+// Bir sorgu sözcüğünün bir şablon sözcüğüne ne kadar uyduğu (0: hiç).
+function matchWord(q, w) {
+  if (w === q) return 3;
+  if (w.startsWith(q)) return q.length >= 3 ? 2.6 : 1.5;
+  if (q.length >= 4 && w.includes(q)) return 2.2;
+  // Türkçe ek: "kavanozlar" ↔ "kavanoz", "baharati" ↔ "baharat"
+  if (q.length >= 4 && w.length >= 4 && (q.startsWith(w) || w.startsWith(q.slice(0, Math.max(4, q.length - 3))))) return 2;
+  if (q.length >= 4) {
+    const limit = q.length >= 7 ? 2 : 1;
+    if (editDistance(q, w, limit) <= limit) return 1.6;
+    if (q.length >= 5 && w.length > q.length && editDistance(q, w.slice(0, q.length), limit) <= limit) return 1.4;
+  }
+  return 0;
+}
+
+// Şablonlar için arama dizini. iconLabels: simge anahtarı → Türkçe adı.
+export function templateIndex(templates, cats, iconLabels = {}) {
+  const catName = Object.fromEntries(cats);
+  return templates.map((t) => {
+    const text = [];
+    const icons = [];
+    const visit = (r) => {
+      if (r.text) text.push(r.text);
+      if (r.left) text.push(r.left);
+      if (r.right) text.push(r.right);
+      if (r.key) icons.push(r.key);
+      if (r.keys) icons.push(...r.keys);
+    };
+    t.rows.forEach(visit);
+    if (t.side) visit(t.side);
+    return {
+      t,
+      name: new Set(words(t.name)),
+      body: new Set([...words(text.join(' ')), ...icons.flatMap((k) => words(iconLabels[k] || ''))]),
+      cat: new Set(words(catName[t.cat] || '')),
+    };
+  });
+}
+
+// En iyi sonuçlar önce; strong: sorgudaki her sözcük şablonda doğrudan bulundu.
+export function searchTemplates(query, index) {
+  const qs = [...new Set(words(query))];
+  if (!qs.length) return [];
+  const related = qs.map((q) => {
+    const out = new Set();
+    for (const g of RELATED) if (g.some((w) => matchWord(q, w) >= 2.6 || w === q)) g.forEach((w) => w !== q && out.add(w));
+    return [...out];
+  });
+  const best = (q, set) => {
+    let s = 0;
+    for (const w of set) s = Math.max(s, matchWord(q, w));
+    return s;
+  };
+  const hits = [];
+  index.forEach((e, order) => {
+    let score = 0;
+    let direct = 0;
+    qs.forEach((q, i) => {
+      const own = Math.max(best(q, e.name) * 1.3, best(q, e.body), best(q, e.cat) * 0.8);
+      let rel = 0;
+      for (const r of related[i]) rel = Math.max(rel, best(r, e.name), best(r, e.body), best(r, e.cat) * 0.8);
+      if (own >= 1.4) direct++;
+      score += Math.max(own, rel * 0.5);
+    });
+    if (score > 0) hits.push({ t: e.t, score, strong: direct === qs.length, order });
+  });
+  hits.sort((a, b) => (b.strong - a.strong) || (b.score - a.score) || (a.order - b.order));
+  return hits;
+}

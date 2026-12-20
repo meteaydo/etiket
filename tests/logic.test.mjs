@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { buildJob, toHex, MEDIA } from '../js/protocol.js';
+import { TEMPLATES, TEMPLATE_CATS, templateIndex, searchTemplates } from '../js/templates.js';
 import { toGray, threshold, ditherFloydSteinberg, ditherAtkinson, ditherOrdered, halftone, edges, toMono, packRows, leftMargin, countBlack } from '../js/raster.js';
 
 // 1) phomemo-tools M110 dökümündeki başlıkla aynı mı? (hız 5, koyuluk 15, aralıklı, 43 bayt x 240 satır)
@@ -86,5 +87,24 @@ import { toGray, threshold, ditherFloydSteinberg, ditherAtkinson, ditherOrdered,
   assert.deepEqual(Array.from(toMono(step, 64, 64, 'sharp', 128)), Array.from(threshold(step, 128)));
   assert.deepEqual(Array.from(toMono(flat(127.5), 64, 64, 'yok')), Array.from(ditherFloydSteinberg(flat(127.5), 64, 64)));
   assert.deepEqual(Array.from(toMono(flat(127.5), 64, 64, 'halftone')), Array.from(halftone(flat(127.5), 64, 64)));
+}
+// Şablon araması: yazım hatası, ek, Türkçe harfsiz yazım ve ilgili sözcükler
+{
+  const idx = templateIndex(TEMPLATES, TEMPLATE_CATS);
+  const top = (q, n = 5) => searchTemplates(q, idx).slice(0, n).map((x) => x.t.name);
+  const strong = (q) => searchTemplates(q, idx).filter((x) => x.strong).map((x) => x.t.name);
+  assert.ok(top('baharat').every((n) => n.startsWith('Baharat')), top('baharat'));
+  assert.deepEqual(top('bahrat'), top('baharat'));                        // bir harf eksik
+  assert.ok(strong('baharatlar').length >= 5);                            // çoğul eki
+  assert.equal(top('kedi mamasi', 1)[0], 'Kedi maması');                  // ı yerine i
+  assert.ok(strong('koli').every((n) => /koli/i.test(n)), strong('koli'));
+  assert.ok(!strong('koli').includes('Kalibrasyon'));
+  // doğrudan eşleşme yoksa ilgili sözcükler benzer sonuç getirir, tam eşleşenler hep önde
+  const hits = searchTemplates('hap', idx);
+  assert.ok(hits.length > 0 && hits.some((x) => x.t.cat === 'saglik'));
+  const s = searchTemplates('koli', idx);
+  assert.ok(s.findIndex((x) => !x.strong) > s.findLastIndex((x) => x.strong));
+  assert.equal(searchTemplates('xyzqw', idx).length, 0);
+  assert.equal(searchTemplates(' ', idx).length, 0);
 }
 console.log('mantık testleri: hepsi geçti');

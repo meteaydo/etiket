@@ -123,7 +123,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .liner {
   flex: 1; min-height: 0;
   display: flex; align-items: center; justify-content: center;
-  padding: var(--pad-top, 12px) 12px 12px var(--pad-left, 12px);
+  /* --cover: alttan açılan kartın örttüğü kısım; etiket kartın üstünde kalan yerde ortalanır */
+  padding: var(--pad-top, 12px) 12px calc(12px + var(--cover, 0px)) var(--pad-left, 12px);
   overflow: hidden;
   touch-action: none; /* iki parmakla yakınlaştırmayı sayfa değil uygulama yönetir */
 }
@@ -372,6 +373,18 @@ body.typing .dock.collapsed .sheet { display: flex; }
   flex-direction: column;
 }
 .picker[open] { display: flex; }
+/* Yüksekliği sürüklenerek ayarlanan kartlar: üst kenarda tutamaç */
+.picker.sizable { max-height: calc(100dvh - 72px); }
+.grip {
+  flex: none; height: 18px; margin-bottom: -4px;
+  display: grid; place-items: center;
+  cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.grip::before { content: ""; width: 42px; height: 5px; border-radius: 3px; background: #c3ccd2; }
+.grip:hover::before, .grip.active::before, .grip:focus-visible::before { background: var(--muted); }
+.grip:focus-visible { outline: none; }
+.picker.sizable .icon-top { padding-top: 0; }
+.picker.sizable header { padding-top: 0; }
 .picker::backdrop { background: transparent; }
 .picker header {
   flex: none; display: flex; align-items: center; justify-content: space-between;
@@ -731,7 +744,6 @@ body.typing .label-close { display: none; }
 
 /* ---------- Şablonlar ---------- */
 .picker.templates { height: min(60dvh, 560px); }
-.picker.templates .icon-top h2 { position: static; width: auto; height: auto; clip-path: none; flex: 1; font-size: 16px; }
 .picker.templates .hint { flex: none; margin: 6px 14px 0; }
 .picker.templates .hint:empty { display: none; }
 .tpl-grid {
@@ -762,3 +774,4 @@ body.typing .label-close { display: none; }
 .tpl-grid[data-cols="1"] button { font-size: 14px; padding: 10px 8px 8px; }
 .tpl-grid[data-cols="5"] button span { display: none; }
 .tpl-grid button:active { border-color: var(--led); }
+.tpl-sep { grid-column: 1 / -1; margin: 8px 2px 0; font-size: 13px; font-weight: 600; color: var(--muted); }

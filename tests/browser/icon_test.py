@@ -29,7 +29,7 @@ with sync_playwright() as p:
     assert pg.locator('#iconInfo').is_hidden(); pg.screenshot(path=T+'i2_alet.png')        # sayı satırı yok, yer kazanıldı
     # pencere ekranın alt yarısında: etiket üstte tamamen görünür; başlık ve "Kapat" yazısı yok, küçük çarpı var
     g = pg.evaluate("(() => { const d = document.getElementById('iconDialog').getBoundingClientRect(), l = document.getElementById('labelWrap').getBoundingClientRect(), x = document.getElementById('iconClose').getBoundingClientRect(); return {top: Math.round(d.top), labelBottom: Math.round(l.bottom), ih: innerHeight, x: [Math.round(x.width), Math.round(x.height)], header: document.querySelectorAll('#iconDialog header').length, closeText: document.getElementById('iconClose').textContent.trim()}; })()"); print('simge penceresi:', g)
-    assert g['top'] >= g['labelBottom'] and g['top'] > g['ih'] * 0.42 and g['header'] == 0 and g['closeText'] == '' and g['x'] == [40, 40], g
+    assert g['top'] >= g['labelBottom'] and g['top'] >= g['ih'] * 0.39 and g['header'] == 0 and g['closeText'] == '' and g['x'] == [40, 40], g
     row = pg.evaluate("['.icon-search', '#iconMode', '#iconClose'].map(s => Math.round(document.querySelector('#iconDialog ' + s).getBoundingClientRect().top + document.querySelector('#iconDialog ' + s).getBoundingClientRect().height / 2))"); assert max(row) - min(row) <= 2, row
     # etikete (pencerenin dışına) dokunmak pencereyi kapatır
     bb = pg.locator('#overlay').bounding_box(); pg.touchscreen.tap(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); pg.wait_for_timeout(300)

@@ -60,7 +60,7 @@ with sync_playwright() as p:
     pg.locator('#props input[aria-label="Çizgi kalınlığı (mm)"]').fill('1'); pg.wait_for_timeout(400)
     n1 = pg.evaluate("(() => { const c = document.getElementById('label'); const d = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 0) n++; return n; })()"); assert n1 > n0 * 1.2, (n0, n1)
     pg.locator('#props .font-btn').tap(); pg.wait_for_timeout(500)
-    assert pg.inner_text('#iconTitle') == 'Çerçeveyi değiştir' and pg.locator('.icon-search').is_hidden() and pg.locator('#iconCats').is_hidden()
+    assert pg.inner_text('#iconTitle') == 'Çerçeveyi değiştir' and pg.locator('#iconDialog .icon-search').is_hidden() and pg.locator('#iconCats').is_hidden()
     assert len(labels(pg)) == 28
     pg.locator('#iconGrid .pick >> nth=9').tap(); e = els(pg); assert e[0]['style'] == 'ticket' and sum(x['type'] == 'border' for x in e) == 1
     # boyutlandır, sonra "Etikete sığdır"
