@@ -223,7 +223,7 @@ Yazıcı yalnızca siyah ve beyaz basabildiği için görsel altı yöntemden bi
 
 ### Tasarımı kaydetme
 
-**Düzenle › Kaydet** ekrandaki etiketi verdiğiniz adla saklar; **Tasarımlarım** kayıtlı
+**Düzenle › Tasarımı kaydet** ekrandaki etiketi verdiğiniz adla saklar; **Tasarımlarım** kayıtlı
 tasarımları küçük resimleriyle listeler. Bir tasarıma dokunmak onu açar (boyutuyla birlikte), çöp
 kutusuna iki kez dokunmak siler. Açık tasarımı değiştirdikten sonra **Üzerine kaydet** aynı kaydı
 günceller, **Yeni olarak kaydet** ayrı bir kopya oluşturur. Etiketin sağ üst köşesindeki çarpı etiketi
@@ -233,7 +233,7 @@ saklanır; tarayıcı verileri silinirse onlar da silinir.
 
 ### PDF olarak kaydetme
 
-**Düzenle › PDF** etiketi yazıcıya göndermeden PDF dosyası olarak kaydeder. Kağıt olarak **Tek etiket**
+**Yazdır** düğmesinin yanındaki oka dokunup **PDF olarak kaydet…** seçilince etiket yazıcıya gönderilmeden PDF dosyası olarak kaydedilir (yazıcı bağlı olmasa da çalışır). Kağıt olarak **Tek etiket**
 (her sayfa etiket boyunda; adet kadar sayfa) ya da **A4, A5, A6** seçilebilir. Kağıt seçildiğinde etiketler
 ortalanmış bir ızgaraya dizilir: yön **Otomatik**te sayfaya en çok etiketi sığdıran yön seçilir; **Sayfayı
 doldur** tek bir dolu sayfa verir, **Belirli sayıda** gerektiği kadar sayfa açar. Kenar boşluğu (varsayılan

@@ -59,7 +59,10 @@
       <span class="led" id="led" data-state="off"></span>
       <span id="connText">Yazıcıya bağlan</span>
     </button>
-    <button type="button" class="primary print-top" id="btnPrintTop">Yazdır</button>
+    <div class="print-top split">
+      <button type="button" class="primary" id="btnPrintTop">Yazdır</button>
+      <button type="button" class="primary more" id="btnPrintTopMore" aria-haspopup="menu" aria-expanded="false" aria-controls="printMenu" aria-label="Diğer yazdırma seçenekleri" title="Diğer seçenekler"><svg class="ic"><use href="#i-down"/></svg></button>
+    </div>
   </header>
 
   <div class="notice" id="notice" role="status" hidden>
@@ -158,9 +161,8 @@
 
           <div class="pane" id="pane-edit">
             <div class="row designs-bar">
-              <button type="button" id="btnDesignSave" title="Tasarımı kaydet"><svg class="ic"><use href="#i-save"/></svg><span>Kaydet</span></button>
+              <button type="button" id="btnDesignSave"><svg class="ic"><use href="#i-save"/></svg><span>Tasarımı kaydet</span></button>
               <button type="button" id="btnDesigns"><svg class="ic"><use href="#i-folder"/></svg><span id="designsLabel">Tasarımlarım</span></button>
-              <button type="button" id="btnPdf" title="PDF olarak kaydet"><svg class="ic"><use href="#i-pdf"/></svg><span>PDF</span></button>
             </div>
             <p class="hint" id="designCurrent"></p>
             <div id="props"></div>
@@ -300,7 +302,10 @@
         <button type="button" id="btnAdd" aria-haspopup="dialog" aria-expanded="false"><svg class="ic"><use href="#i-items"/></svg>Ekle</button>
         <button type="button" role="tab" data-tab="edit"><svg class="ic"><use href="#i-edit"/></svg>Düzenle</button>
         <button type="button" role="tab" data-tab="settings"><svg class="ic"><use href="#i-gear"/></svg>Ayarlar</button>
-        <button type="button" class="tab-print" id="btnPrint"><svg class="ic"><use href="#i-print"/></svg>Yazdır</button>
+        <div class="tab-print-wrap">
+          <button type="button" class="tab-print" id="btnPrint"><svg class="ic"><use href="#i-print"/></svg>Yazdır</button>
+          <button type="button" class="tab-print-more" id="btnPrintMore" aria-haspopup="menu" aria-expanded="false" aria-controls="printMenu" aria-label="Diğer yazdırma seçenekleri" title="Diğer seçenekler"><svg class="ic"><use href="#i-down"/></svg></button>
+        </div>
       </nav>
     </div>
   </main>
@@ -382,10 +387,17 @@
         <input type="checkbox" id="pdfCut">
       </label>
       <div class="pdf-preview"><canvas id="pdfPreview" aria-label="Sayfa önizlemesi"></canvas></div>
+    </div>
+    <footer class="dialog-foot">
       <p class="hint" id="pdfInfo" aria-live="polite"></p>
-      <div class="actions">
-        <button type="button" class="primary" id="pdfSave"><span class="web-only">PDF'i indir</span><span class="native-only">PDF'i kaydet ya da paylaş</span></button>
-      </div>
+      <button type="button" class="primary" id="pdfSave"><svg class="ic"><use href="#i-pdf"/></svg><span class="web-only">PDF'i indir</span><span class="native-only">PDF'i kaydet ya da paylaş</span></button>
+    </footer>
+  </dialog>
+
+  <dialog class="pop-menu" id="printMenu" aria-label="Yazdırma seçenekleri">
+    <div role="menu">
+      <button type="button" role="menuitem" id="menuPrint"><svg class="ic"><use href="#i-print"/></svg><span>Yazıcıya gönder</span></button>
+      <button type="button" role="menuitem" id="menuPdf"><svg class="ic"><use href="#i-pdf"/></svg><span>PDF olarak kaydet…</span></button>
     </div>
   </dialog>
 

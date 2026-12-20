@@ -143,9 +143,14 @@ with sync_playwright() as p:
     assert pg.evaluate('window.__app.minimized') == 1
 
     # ---- PDF: indirme yerine dosyaya yazılıp paylaşma penceresi açılır ----
-    if not pg.locator('#btnPdf').is_visible():
-        pg.locator('[data-tab=edit]').tap(); pg.wait_for_timeout(250)
-    pg.locator('#btnPdf').tap(); pg.wait_for_timeout(300)
+    # Android'in alt gezinme çubuğu: SystemBars eklentisi yüksekliğini bu değişkenle verir
+    pg.evaluate("document.documentElement.style.setProperty('--safe-area-inset-bottom', '48px')")
+    pg.locator('#btnPrintMore').tap(); pg.wait_for_timeout(200)
+    pg.locator('#menuPdf').tap(); pg.wait_for_timeout(300)
+    # telefonun alt çubuğu (48 px) kaydet düğmesini örtmez
+    sb = pg.locator('#pdfSave').bounding_box()
+    vh = pg.evaluate('innerHeight')
+    assert sb['y'] + sb['height'] <= vh - 48, (sb, vh)
     assert pg.locator('#pdfSave .native-only').is_visible() and pg.locator('#pdfSave .web-only').is_hidden()
     pg.locator('#pdfSave').tap()
     pg.wait_for_function('window.__files.shared.length === 1', timeout=10000)

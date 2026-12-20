@@ -95,6 +95,32 @@ button.danger { color: var(--danger); }
   border-color: transparent; background: none;
 }
 .print-top { display: none; }
+.print-top.split { gap: 2px; }
+.print-top.split #btnPrintTop { flex: 1; border-radius: var(--radius) 0 0 var(--radius); }
+.print-top.split .more { flex: none; width: 40px; padding: 0; display: grid; place-items: center; border-radius: 0 var(--radius) var(--radius) 0; }
+
+/* Yazdır'ın yanındaki ok: Yazıcıya gönder / PDF olarak kaydet */
+.tab-print-wrap { display: flex; min-width: 0; background: var(--led); }
+.tabs .tab-print-wrap .tab-print { flex: 1; min-width: 0; }
+.tabs .tab-print-more {
+  flex: none; width: 40px; padding: 0; background: var(--led); color: #fff;
+  border-left: 1px solid rgba(255, 255, 255, 0.35);
+}
+.tabs .tab-print-more .ic { transform: rotate(180deg); }
+.tabs .tab-print-more:active, .tabs .tab-print-more[aria-expanded="true"] { background: var(--led-dark); }
+.pop-menu {
+  position: fixed; inset: auto; margin: 0; padding: 6px; z-index: 30;
+  min-width: 220px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--paper); color: var(--ink);
+  box-shadow: 0 8px 28px rgba(18, 24, 28, 0.22);
+}
+.pop-menu [role="menu"] { display: flex; flex-direction: column; }
+.pop-menu button {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px;
+  border: 0; background: none; color: var(--ink); font-size: 15px; text-align: left; border-radius: calc(var(--radius) - 2px);
+}
+.pop-menu button:hover:not(:disabled), .pop-menu button:focus-visible { background: var(--liner); }
+.pop-menu button:disabled { color: var(--muted); }
 
 .led { width: 10px; height: 10px; flex: none; border-radius: 50%; background: #aab4ba; }
 .led[data-state="on"] { background: var(--led); box-shadow: 0 0 0 3px rgba(23, 71, 224, 0.18); }
@@ -528,8 +554,8 @@ body.typing .dock.collapsed .sheet { display: flex; }
   h1 { font-size: 24px; }
   .bar { height: 58px; padding: 0 16px; gap: 10px; }
   .chip { max-width: 340px; }
-  .print-top { display: block; min-width: 120px; }
-  .tabs .tab-print { display: none; }
+  .print-top { display: flex; min-width: 140px; }
+  .tabs .tab-print, .tabs .tab-print-wrap { display: none; }
 
   main { display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: minmax(0, 1fr); }
   .dock { border-left: 1px solid var(--line); }
@@ -560,7 +586,7 @@ body.typing .dock.collapsed .sheet { display: flex; }
 /* Kalibrasyon */
 .calib-open { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; }
 .picker.calib { height: min(86dvh, 720px); }
-.calib-body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 14px 18px; }
+.calib-body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 14px calc(18px + max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px))); }
 .calib-view { margin-top: 14px; }
 .calib-view svg { display: block; width: 100%; height: auto; }
 .nudge { display: flex; align-items: center; gap: 8px; }
@@ -574,15 +600,20 @@ body.typing .dock.collapsed .sheet { display: flex; }
 #designCurrent:empty { display: none; }
 .designs-bar button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; padding: 0 6px; }
 .designs-bar button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Kaydet ve Tasarımlarım geniş, PDF dar */
-.designs-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-.designs-bar #btnDesignSave, .designs-bar #btnPdf { padding: 0 14px; }
 
 
 /* PDF penceresi */
 .pdf-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
 .pdf-nums .field > span { min-height: 2.4em; align-items: flex-end; line-height: 1.2; }
 .pdf-nums [hidden] { display: none; }
+.dialog-foot {
+  flex: none; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 14px calc(10px + max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px)));
+  border-top: 1px solid var(--line); background: var(--panel);
+}
+.dialog-foot .hint { margin: 0; }
+.dialog-foot .primary { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#pdfDialog .calib-body { padding-bottom: 14px; }
 .pdf-preview { margin-top: 14px; display: grid; place-items: center; padding: 12px; background: var(--liner); border: 1px solid var(--liner-edge); border-radius: var(--radius); }
 .pdf-preview canvas { display: block; max-width: 100%; max-height: 300px; background: #fff; box-shadow: 0 1px 4px rgba(18, 24, 28, 0.18); }
 h3.section { margin: 22px 0 0; font-size: 15px; }

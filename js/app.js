@@ -2246,7 +2246,7 @@ function designNote(text) {
 // Boş etiketin kaydedilecek bir şeyi yoktur: kaydetme düğmeleri pasif durur.
 function syncSaveButtons() {
   const empty = !state.doc.elements.length;
-  for (const id of ['btnDesignSave', 'designSave', 'designSaveNew', 'btnPdf']) $(id).disabled = empty;
+  for (const id of ['btnDesignSave', 'designSave', 'designSaveNew']) $(id).disabled = empty;
 }
 
 function syncDesigns() {
@@ -3172,7 +3172,50 @@ function openPdfDialog() {
   $('pdfDialog').showModal();
 }
 
-$('btnPdf').addEventListener('click', openPdfDialog);
+// Yazdır düğmesinin yanındaki ok küçük bir menü açar: Yazıcıya gönder / PDF olarak kaydet.
+// PDF yazıcı olmadan da çalışır, bu yüzden ok Yazdır kapalıyken de açıktır.
+let printMenuAnchor = null;
+function closePrintMenu() {
+  if (!$('printMenu').open) return;
+  $('printMenu').close();
+}
+function openPrintMenu(anchor) {
+  const menu = $('printMenu');
+  if (menu.open && printMenuAnchor === anchor) return closePrintMenu();
+  printMenuAnchor = anchor;
+  $('menuPrint').disabled = $('btnPrint').disabled;
+  $('menuPdf').disabled = !state.doc.elements.length;
+  menu.show();
+  for (const b of [$('btnPrintMore'), $('btnPrintTopMore')]) b.setAttribute('aria-expanded', String(b === anchor));
+  const r = anchor.closest('.tab-print-wrap, .print-top')?.getBoundingClientRect() || anchor.getBoundingClientRect();
+  const w = menu.offsetWidth;
+  const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+  menu.style.left = `${left}px`;
+  if (r.top > window.innerHeight / 2) { // alttaki düğme: menü üstüne açılır
+    menu.style.top = 'auto';
+    menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
+  } else {
+    menu.style.bottom = 'auto';
+    menu.style.top = `${r.bottom + 6}px`;
+  }
+  (menu.querySelector('button:not(:disabled)') || menu).focus();
+}
+$('printMenu').addEventListener('close', () => {
+  for (const b of [$('btnPrintMore'), $('btnPrintTopMore')]) b.setAttribute('aria-expanded', 'false');
+  printMenuAnchor = null;
+});
+for (const id of ['btnPrintMore', 'btnPrintTopMore']) {
+  $(id).addEventListener('click', (e) => { e.stopPropagation(); openPrintMenu($(id)); });
+}
+document.addEventListener('pointerdown', (e) => {
+  if ($('printMenu').open && !e.target.closest('#printMenu, #btnPrintMore, #btnPrintTopMore')) closePrintMenu();
+});
+$('printMenu').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); const a = printMenuAnchor; closePrintMenu(); a?.focus(); }
+});
+window.addEventListener('resize', closePrintMenu);
+$('menuPrint').addEventListener('click', () => { closePrintMenu(); print(); });
+$('menuPdf').addEventListener('click', () => { closePrintMenu(); openPdfDialog(); });
 $('pdfClose').addEventListener('click', () => $('pdfDialog').close());
 $('pdfSave').addEventListener('click', savePdf);
 for (const [seg, key, attr] of [['pdfPaper', 'paper', 'paper'], ['pdfOrient', 'orient', 'orient'], ['pdfMode', 'mode', 'mode']]) {

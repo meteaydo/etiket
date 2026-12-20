@@ -11,8 +11,16 @@ srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8823', '--bind', '
 T = HERE
 
 def open_edit(pg):
-    if not pg.locator('#btnPdf').is_visible():
+    if not pg.locator('#btnDesignSave').is_visible():
         pg.locator('[data-tab=edit]').click(); pg.wait_for_timeout(250)
+
+def open_pdf(pg):
+    # Yazdır'ın yanındaki ok → menü → PDF olarak kaydet
+    pg.locator('#btnPrintMore').click(); pg.wait_for_timeout(200)
+    assert pg.locator('#printMenu').is_visible()
+    assert pg.locator('#btnPrintMore').get_attribute('aria-expanded') == 'true'
+    pg.locator('#menuPdf').click(); pg.wait_for_timeout(300)
+    assert not pg.locator('#printMenu').is_visible()
 
 def download(pg):
     with pg.expect_download() as d:
@@ -44,8 +52,20 @@ try:
     assert size[2] > 0, size
     W, H = size[0], size[1]
 
-    assert pg.locator('#btnPdf').is_enabled()
-    pg.locator('#btnPdf').click(); pg.wait_for_timeout(300)
+    # PDF artık düzenleme panelinde değil
+    assert pg.locator('#btnPdf').count() == 0
+    # menü dışına dokununca kapanır; menü Yazdır düğmesinin üstünde açılır
+    pg.locator('#btnPrintMore').click(); pg.wait_for_timeout(200)
+    mb = pg.locator('#printMenu').bounding_box(); tb = pg.locator('#btnPrint').bounding_box()
+    assert mb['y'] + mb['height'] <= tb['y'] + 1, (mb, tb)
+    assert mb['x'] >= 0 and mb['x'] + mb['width'] <= 384, mb
+    pg.screenshot(path=T + 'pdf_menu.png')
+    pg.mouse.click(150, 300); pg.wait_for_timeout(200)
+    assert not pg.locator('#printMenu').is_visible()
+    open_pdf(pg)
+    # kaydet düğmesi pencerenin altında sabit ve ekranın içinde
+    sb = pg.locator('#pdfSave').bounding_box()
+    assert sb['y'] + sb['height'] <= 800, sb
     assert pg.locator('#pdfDialog').is_visible()
     # varsayılan: A4, otomatik yön, sayfayı doldur
     assert pg.locator('#pdfPaper [data-paper=a4]').get_attribute('aria-pressed') == 'true'
@@ -119,8 +139,7 @@ try:
 
     pg.reload(); pg.wait_for_timeout(600)
     if pg.locator('#noticeClose').is_visible(): pg.locator('#noticeClose').click(); pg.wait_for_timeout(300)
-    open_edit(pg)
-    pg.locator('#btnPdf').click(); pg.wait_for_timeout(300)
+    open_pdf(pg)
     assert pg.locator('#pdfPaper [data-paper=label]').get_attribute('aria-pressed') == 'true'
     pg.locator('#pdfPaper [data-paper=a4]').click(); pg.locator('#pdfMode [data-mode=fill]').click(); pg.locator('#pdfCut').check()
     pg.locator('#pdfDialog').screenshot(path=T + 'pdf2_a4.png')
