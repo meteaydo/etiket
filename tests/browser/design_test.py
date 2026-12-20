@@ -23,7 +23,7 @@ with sync_playwright() as p:
     assert pg.locator('#pane-items').count() == 0 and pg.locator('#layers').count() == 0 and pg.inner_text('#btnAdd').strip() == 'Ekle'
     assert pg.get_attribute('#tabs [data-tab=edit]', 'aria-selected') == 'true' and pg.inner_text('#sheetTitle') == 'Düzenle'      # varsayılan sayfa
     pg.locator('#btnAdd').tap(); pg.wait_for_timeout(250)
-    assert pg.evaluate("document.getElementById('addDialog').open") and pg.locator('#addDialog button').count() == 9
+    assert pg.evaluate("document.getElementById('addDialog').open") and pg.locator('#addDialog button').count() == 10
     # menü düğmenin hemen üstünde, tek sütun, küçük düğmeler; ekranın altını kaplamaz
     g = pg.evaluate("(() => { const m = document.getElementById('addDialog').getBoundingClientRect(), b = document.getElementById('btnAdd').getBoundingClientRect(); const bs = [...document.querySelectorAll('#addDialog button')].map(x => x.getBoundingClientRect()); return {m: [m.left, m.top, m.width, m.height].map(Math.round), gap: Math.round(b.top - m.bottom), xs: new Set(bs.map(r => Math.round(r.left))).size, hs: bs.map(r => Math.round(r.height)), ws: bs.map(r => Math.round(r.width)), left: Math.round(b.left)}; })()"); print('ekle menüsü:', g)
     assert g['xs'] == 1 and 0 <= g['gap'] <= 12 and g['m'][2] < 240 and all(40 <= x <= 48 for x in g['hs']) and all(x >= 40 for x in g['ws']) and g['m'][0] >= 8, g

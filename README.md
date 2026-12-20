@@ -237,6 +237,11 @@ kapatıp boş bir etiketle başlatır; kaydedilmemiş değişiklik varsa önce k
 **Ekle** menüsü açık gelir ve üzerinde bir şey olmadığı sürece kaydetme düğmeleri pasiftir. Tasarımlar bu cihazdaki tarayıcıda
 saklanır; tarayıcı verileri silinirse onlar da silinir.
 
+### Tarih ve saat
+
+**Ekle › Tarih ve saat** o anki tarih ve saati yazı olarak ekler (ör. `20.12.2026 23:14`). Sıradan bir
+yazıdır: dokunup değiştirilebilir, boyutu ve yazı tipi ayarlanabilir.
+
 ### Sıra numarası
 
 **Ekle › Sıra numarası** etikete bir numara alanı ekler ve ayarlarını açar: **başlangıç**, **artış**,

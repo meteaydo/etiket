@@ -1563,6 +1563,7 @@ const removeElement = (id) => removeElements([id]);
 function addByType(type) {
   if (type === 'cuts') return openCutsDialog();
   if (type === 'serial') return addSerial();
+  if (type === 'datetime') return addDateTime();
   const { width, height } = state.doc;
   const n = state.doc.elements.length;
   const y = Math.min(height - 6, 3 + (n % 4) * 4);
@@ -3001,6 +3002,17 @@ function syncDocInputs() {
   document.querySelectorAll('#mediaSeg button').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.media === media));
   });
+}
+
+// ---------- Tarih ve saat ----------
+// Ekle › Tarih ve saat: o anki tarih ve saat yazı olarak eklenir (ör. 20.12.2026 23:14).
+const pad2 = (n) => String(n).padStart(2, '0');
+function nowText(d = new Date()) {
+  return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+function addDateTime() {
+  const size = Math.max(2.5, Math.min(4, Math.round(state.doc.height * 0.16 * 4) / 4));
+  addElement({ type: 'text', x: 2, y: 2, size, bold: false, align: 'center', font: 'inter', text: nowText() });
 }
 
 // ---------- Sıra numarası ----------
