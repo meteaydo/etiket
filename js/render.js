@@ -2,6 +2,7 @@
 // Ekrandaki önizleme ile yazıcıya giden görüntü aynı canvas'tan gelir.
 
 import { toGray, threshold, toMono } from './raster.js';
+import { cutsOf, cutRects } from './cuts.js';
 
 export const DPMM = 8; // 203 dpi yaklaşık 8 nokta/mm
 const TEXT_LEVEL = 150; // metin kenarları biraz kalınlaşsın diye 128'den yüksek
@@ -1034,6 +1035,14 @@ function paint(ctx, doc, onAssetReady, smooth) {
     }
     ctx.restore();
     if (box) boxes.set(el.id, box);
+  }
+  // Kesim çizgileri (parçalar ayrı tasarlanıyorsa): ögelerin üstüne, basılacak noktalar olarak
+  const cuts = cutsOf(doc);
+  if (cuts && !cuts.repeat) {
+    ctx.fillStyle = '#000';
+    for (const [x, y, w, hh] of cutRects(dots(doc.width), dots(doc.height), cuts.cols, cuts.rows, cuts.style)) {
+      ctx.fillRect(x, y, w, hh);
+    }
   }
   return boxes;
 }

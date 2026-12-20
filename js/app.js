@@ -7,6 +7,7 @@ import { prepareJob, runJob, rotateCW } from './drivers.js';
 import { isNativeApp, createNativeBluetooth, capacitorBluetoothPlugin } from './ble-native.js';
 import { leftMargin, countBlack, toGray, threshold } from './raster.js';
 import { PAPERS, sheetLayout, pagesFor, makePdf, toGrayBytes } from './pdf.js';
+import { cutsOf, tileMono, drawCutsMono, CUT_MAX } from './cuts.js';
 import {
   renderLabel, renderPreview, renderExport, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf,
   boundsOf, boxContains, normAngle, paintBorder, BORDER_STYLES, borderName,
@@ -450,10 +451,27 @@ function switchModel() {
 
 // Rulodaki etiketin gerçek boyutu. Etiket dik çevrildiyse (doc.turned) tasarım alanının
 // eni ile boyu yer değiştirmiştir; baskıda tasarım saat yönünde 90° döndürülüp etikete oturur.
+// Kesim çizgilerinde "her parçaya aynı tasarım" seçiliyse tasarım alanı tek parçadır;
+// rulodaki etiket parçaların toplamıdır.
 function physicalSize() {
-  const { width, height, turned } = state.doc;
+  const { turned } = state.doc;
+  const c = cutsOf(state.doc);
+  const width = c?.repeat ? state.doc.width * c.cols : state.doc.width;
+  const height = c?.repeat ? state.doc.height * c.rows : state.doc.height;
   return turned ? { w: height, h: width } : { w: width, h: height };
 }
+
+// Rulodaki etiketin boyutundan tasarım alanı (dik çevrilmiş ve parçalara bölünmüş olabilir).
+function designSizeFor(physW, physH, doc = state.doc) {
+  const c = cutsOf(doc);
+  let w = doc.turned ? physH : physW;
+  let hh = doc.turned ? physW : physH;
+  if (c?.repeat) { w /= c.cols; hh /= c.rows; }
+  return { w: Math.round(w * 1000) / 1000, h: Math.round(hh * 1000) / 1000 };
+}
+
+// Ekranda gösterilen ölçü: tam sayıysa öyle, değilse bir ondalık (virgülle)
+const fmtMm = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 
 function printGeometry() {
   const m = activeModel();
@@ -493,21 +511,26 @@ function updateDeadZones() {
     el.hidden = cut <= 0;
     el.style[side] = `${(cut / total) * 100}%`;
   };
+  // Taralı alan tasarım alanına göre: her parçaya aynı tasarım basılıyorsa kenardaki
+  // parçalar için en kötü durum, yani tek parçanın kenarı gösterilir.
+  const dw = state.doc.width * DPMM;
+  const dh = state.doc.height * DPMM;
   if (state.doc.turned) {
     // Saat yönünde döndürmede etiketin solu tasarımın altına, sağı üstüne, üstü soluna düşer.
-    set($('deadBottom'), g.cutLeft, g.labelDots, 'height');
-    set($('deadTop'), g.cutRight, g.labelDots, 'height');
-    set($('deadLeft'), g.cutTop, g.labelRows, 'width');
-    set($('deadRight'), g.cutBottom, g.labelRows, 'width');
+    set($('deadBottom'), g.cutLeft, dh, 'height');
+    set($('deadTop'), g.cutRight, dh, 'height');
+    set($('deadLeft'), g.cutTop, dw, 'width');
+    set($('deadRight'), g.cutBottom, dw, 'width');
   } else {
-    set($('deadLeft'), g.cutLeft, g.labelDots, 'width');
-    set($('deadRight'), g.cutRight, g.labelDots, 'width');
-    set($('deadTop'), g.cutTop, g.labelRows, 'height');
-    set($('deadBottom'), g.cutBottom, g.labelRows, 'height');
+    set($('deadLeft'), g.cutLeft, dw, 'width');
+    set($('deadRight'), g.cutRight, dw, 'width');
+    set($('deadTop'), g.cutTop, dh, 'height');
+    set($('deadBottom'), g.cutBottom, dh, 'height');
   }
 
   const { width, height, turned } = state.doc;
-  $('stageInfo').textContent = `${width} × ${height} mm`;
+  const cuts = cutsOf(state.doc);
+  $('stageInfo').textContent = `${fmtMm(width)} × ${fmtMm(height)} mm${cuts?.repeat ? ` ×${cuts.cols * cuts.rows}` : ''}`;
   $('btnTurn').setAttribute('aria-pressed', String(!!turned));
   $('btnTurn').querySelector('use').setAttribute('href', turned ? '#i-orient-port' : '#i-orient-land');
   $('btnTurn').setAttribute('aria-label', turned ? 'Etiketi yatay çevir' : 'Etiketi dik çevir');
@@ -1348,6 +1371,7 @@ function removeElements(ids) {
 const removeElement = (id) => removeElements([id]);
 
 function addByType(type) {
+  if (type === 'cuts') return openCutsDialog();
   const { width, height } = state.doc;
   const n = state.doc.elements.length;
   const y = Math.min(height - 6, 3 + (n % 4) * 4);
@@ -2757,8 +2781,9 @@ function renderProps() {
 // w × hh rulodaki etiketin boyutudur; etiket dik çevrildiyse tasarım alanı hh × w olur.
 function setDocSize(w, hh) {
   Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
-  state.doc.width = state.doc.turned ? hh : w;
-  state.doc.height = state.doc.turned ? w : hh;
+  const d = designSizeFor(w, hh);
+  state.doc.width = d.w;
+  state.doc.height = d.h;
   syncDocInputs();
   refreshAll();
   persist();
@@ -2777,10 +2802,172 @@ function syncDocInputs() {
   });
 }
 
+// ---------- Kesim çizgileri ----------
+// Ekle › Kesim çizgisi: etiket eşit parçalara bölünür, aralarına basılan noktalı çizgilerden
+// makasla kesilir. "Aynı tasarımı her parçaya bas" seçilirse tasarım alanı tek parça olur ve
+// baskıda parça yan yana / alt alta çoğaltılır. Pencere açıkken her seçim, pencere açıldığındaki
+// hâlden yeniden hesaplanır: deneyip vazgeçmek ögeleri bozmaz. Kapanınca tek geri alma adımı olur.
+let cutsBase = null; // pencere açıldığındaki belge: { json, width, height, cuts, elements }
+let cutsDraft = null;
+// Son boyut değişikliği: ögeler küçülüp sonra eski alana dönülürse tam eski hâlleri geri gelir.
+let lastCutsFit = null; // { from, fromW, fromH, to, toW, toH }
+
+function openCutsDialog() {
+  if (editingId) stopEditing();
+  const d = state.doc;
+  cutsBase = {
+    json: JSON.stringify({ e: d.elements, w: d.width, h: d.height, c: d.cuts }),
+    elements: JSON.stringify(d.elements),
+    width: d.width,
+    height: d.height,
+    cuts: d.cuts ? { ...d.cuts } : null,
+  };
+  // Bölme yoksa 2 × 2 ile başla: 40 × 30 etiketten 20 × 15 dört parça
+  cutsDraft = cutsOf(d) ? { ...cutsOf(d) } : { cols: 2, rows: 2, style: 'dot', repeat: false };
+  $('cutsDialog').showModal();
+  applyCuts();
+}
+
+function applyCuts() {
+  const d = state.doc;
+  const base = cutsBase;
+  // pencere açıldığındaki hâle dön
+  d.elements = JSON.parse(base.elements);
+  d.width = base.width;
+  d.height = base.height;
+  if (base.cuts) d.cuts = { ...base.cuts }; else delete d.cuts;
+  const old = cutsOf(d);
+  const fullW = old?.repeat ? base.width * old.cols : base.width;
+  const fullH = old?.repeat ? base.height * old.rows : base.height;
+  const next = cutsOf({ cuts: cutsDraft });
+  const r3m = (v) => Math.round(v * 1000) / 1000;
+  const w = r3m(next?.repeat ? fullW / next.cols : fullW);
+  const hh = r3m(next?.repeat ? fullH / next.rows : fullH);
+  if (w !== d.width || hh !== d.height) {
+    const f = lastCutsFit;
+    if (f && f.to === base.elements && f.toW === d.width && f.toH === d.height && f.fromW === w && f.fromH === hh) {
+      d.elements = JSON.parse(f.from); // az önceki küçültmeyi geri al
+    } else {
+      draw(); // kutular eski alana göre
+      fitElements(d.elements, d.width, d.height, w, hh);
+    }
+    d.width = w;
+    d.height = hh;
+    Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
+  }
+  if (next) d.cuts = { cols: next.cols, rows: next.rows, style: next.style, repeat: next.repeat };
+  else delete d.cuts;
+  selection = selection.filter((id) => d.elements.some((el) => el.id === id));
+  syncDocInputs();
+  refreshAll();
+  syncCutsDialog();
+}
+
+function syncCutsDialog() {
+  const c = cutsDraft;
+  for (const b of $('cutsCols').children) b.setAttribute('aria-pressed', String(+b.dataset.n === c.cols));
+  for (const b of $('cutsRows').children) b.setAttribute('aria-pressed', String(+b.dataset.n === c.rows));
+  for (const b of $('cutsStyle').children) b.setAttribute('aria-pressed', String(b.dataset.style === c.style));
+  const on = c.cols * c.rows > 1;
+  $('cutsRepeat').checked = !!c.repeat;
+  $('cutsRepeat').disabled = !on;
+  for (const b of $('cutsStyle').children) b.disabled = !on;
+  const phys = physicalSize();
+  const n = c.cols * c.rows;
+  const full = state.doc.turned ? { w: phys.h, h: phys.w } : phys;
+  const pw = fmtMm(full.w / c.cols);
+  const ph = fmtMm(full.h / c.rows);
+  $('cutsInfo').textContent = !on
+    ? 'Bölme yok: etiket tek parça basılır.'
+    : `${n} parça, her biri ${pw} × ${ph} mm. ` + (c.repeat
+      ? 'Tek parçayı tasarlayın; baskıda her parçaya aynısı basılır.'
+      : 'Her parçaya istediğiniz ögeleri yerleştirin.');
+}
+
+for (const [id, key] of [['cutsCols', 'cols'], ['cutsRows', 'rows']]) {
+  $(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    cutsDraft[key] = Math.min(CUT_MAX, +b.dataset.n);
+    applyCuts();
+  });
+}
+$('cutsStyle').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  cutsDraft.style = b.dataset.style;
+  applyCuts();
+});
+$('cutsRepeat').addEventListener('change', () => {
+  cutsDraft.repeat = $('cutsRepeat').checked;
+  applyCuts();
+});
+$('cutsDone').addEventListener('click', () => $('cutsDialog').close());
+$('cutsClose').addEventListener('click', () => $('cutsDialog').close());
+$('cutsDialog').addEventListener('close', () => {
+  if (!cutsBase) return;
+  const d = state.doc;
+  const changed = JSON.stringify({ e: d.elements, w: d.width, h: d.height, c: d.cuts }) !== cutsBase.json;
+  const base = cutsBase;
+  cutsBase = null;
+  if (!changed) return;
+  if (base.width !== d.width || base.height !== d.height) {
+    lastCutsFit = { from: base.elements, fromW: base.width, fromH: base.height,
+      to: JSON.stringify(d.elements), toW: d.width, toH: d.height };
+  }
+  commit();
+  const c = cutsOf(d);
+  setStatus(c
+    ? `Kesim çizgileri eklendi: ${c.cols * c.rows} parça${c.repeat ? ', her birine aynı tasarım' : ''}.`
+    : 'Kesim çizgileri kaldırıldı.', 'ok');
+});
+
 // ---------- Dik / yatay ----------
 // Rulodaki etiket aynı kalır; tasarım alanının eni ile boyu yer değiştirir ve baskıda tasarım
 // 90° çevrilerek etikete oturtulur. Ögeler yeni alana orantılı yerleştirilir; sığmayan küçülür,
 // çerçeveler yeni alana uzar. Hemen geri çevrilirse ögeler tam eski yerlerine döner.
+// Ögeleri W × H alandan W2 × H2 alana taşır: merkezler orantılı kayar, sığmayan küçülür,
+// çerçeveler yeni alana uzar. Kutular son çizimden (rendered.boxes) alınır.
+function fitElements(elements, W, H, W2, H2) {
+  const sx = W2 / W;
+  const sy = H2 / H;
+  const q = (v, min) => Math.max(min, Math.round(v * 4) / 4);
+  const qd = (v, min) => Math.max(min, Math.floor(v * 4) / 4); // küçültürken aşağı yuvarla
+  for (const el of elements) {
+    const b = rendered.boxes.get(el.id);
+    if (!b) continue;
+    const bw = b.w / DPMM;
+    const bh = b.h / DPMM;
+    const cx = ((b.x + b.w / 2) / DPMM) * sx;
+    const cy = ((b.y + b.h / 2) / DPMM) * sy;
+    let nw = bw;
+    let nh = bh;
+    if (el.type === 'border') {
+      el.w = q(el.w * sx, 3);
+      el.h = q(el.h * sy, 3);
+      nw = bw * sx;
+      nh = bh * sy;
+    } else {
+      const side = Math.abs(Math.round((el.rot || 0) / 90)) % 2 === 1;
+      const fw = side ? bh : bw;
+      const fh = side ? bw : bh;
+      // yazı, etiketin iki yanında 1 mm pay kalınca alt satıra iner: biraz daha pay bırak
+      const pad = el.type === 'text' ? 2.6 : 1;
+      const f = Math.min(1, (W2 - pad) / fw, (H2 - pad) / fh);
+      if (f < 1) {
+        if (el.type === 'text') el.size = qd(el.size * f, 1);
+        else if (el.type === 'qr' || el.type === 'icon') el.size = qd(el.size * f, el.type === 'icon' ? 3 : 5);
+        else if (el.type === 'barcode') { el.h = qd(el.h * f, 3); if (el.w) el.w = qd(el.w * f, 5); }
+        else if (el.type === 'image') { const r = el.h / el.w; el.w = qd(el.w * f, 3); el.h = Math.round(el.w * r * 8) / 8; }
+        nw = bw * f;
+        nh = bh * f;
+      }
+    }
+    el.x = r3(cx - nw / 2);
+    el.y = r3(cy - nh / 2);
+  }
+}
+
 let lastTurn = null; // { from, to }: son çevirmeden önceki ve sonraki ögeler (JSON)
 
 function turnLabel() {
@@ -2796,57 +2983,24 @@ function turnLabel() {
     d.elements = JSON.parse(lastTurn.from);
     lastTurn = { from: now, to: lastTurn.from, turned: !d.turned };
   } else {
-    const sx = W2 / W;
-    const sy = H2 / H;
-    const q = (v, min) => Math.max(min, Math.round(v * 4) / 4);
-    const qd = (v, min) => Math.max(min, Math.floor(v * 4) / 4); // küçültürken aşağı yuvarla
-    for (const el of d.elements) {
-      const b = rendered.boxes.get(el.id);
-      if (!b) continue;
-      const bw = b.w / DPMM;
-      const bh = b.h / DPMM;
-      const cx = ((b.x + b.w / 2) / DPMM) * sx;
-      const cy = ((b.y + b.h / 2) / DPMM) * sy;
-      let nw = bw;
-      let nh = bh;
-      if (el.type === 'border') {
-        el.w = q(el.w * sx, 3);
-        el.h = q(el.h * sy, 3);
-        nw = bw * sx;
-        nh = bh * sy;
-      } else {
-        const side = Math.abs(Math.round((el.rot || 0) / 90)) % 2 === 1;
-        const fw = side ? bh : bw;
-        const fh = side ? bw : bh;
-        // yazı, etiketin iki yanında 1 mm pay kalınca alt satıra iner: biraz daha pay bırak
-        const pad = el.type === 'text' ? 2.6 : 1;
-        const f = Math.min(1, (W2 - pad) / fw, (H2 - pad) / fh);
-        if (f < 1) {
-          if (el.type === 'text') el.size = qd(el.size * f, 1);
-          else if (el.type === 'qr' || el.type === 'icon') el.size = qd(el.size * f, el.type === 'icon' ? 3 : 5);
-          else if (el.type === 'barcode') { el.h = qd(el.h * f, 3); if (el.w) el.w = qd(el.w * f, 5); }
-          else if (el.type === 'image') { const r = el.h / el.w; el.w = qd(el.w * f, 3); el.h = Math.round(el.w * r * 8) / 8; }
-          nw = bw * f;
-          nh = bh * f;
-        }
-      }
-      el.x = r3(cx - nw / 2);
-      el.y = r3(cy - nh / 2);
-    }
+    fitElements(d.elements, W, H, W2, H2);
     lastTurn = { from: now, to: JSON.stringify(d.elements), turned: !d.turned };
   }
   d.width = W2;
   d.height = H2;
   d.turned = !d.turned;
+  // bölme de etiketle birlikte döner: yan yana parçalar alt alta olur
+  if (d.cuts) [d.cuts.cols, d.cuts.rows] = [d.cuts.rows, d.cuts.cols];
   if (!d.turned) delete d.turned;
   Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
   syncDocInputs();
   refreshAll();
   lastTurn.to = JSON.stringify(d.elements); // çizim sırasında yapılan küçük düzeltmeler dahil
   commit();
+  const phys = physicalSize();
   setStatus(d.turned
-    ? `Etiket dik: ${W2} × ${H2} mm. Yazdırırken rulodaki ${W} × ${H} mm etikete çevrilerek basılır.`
-    : `Etiket yatay: ${W2} × ${H2} mm.`, 'ok');
+    ? `Etiket dik: ${fmtMm(W2)} × ${fmtMm(H2)} mm. Yazdırırken rulodaki ${fmtMm(phys.w)} × ${fmtMm(phys.h)} mm etikete çevrilerek basılır.`
+    : `Etiket yatay: ${fmtMm(W2)} × ${fmtMm(H2)} mm.`, 'ok');
 }
 
 // Ayarlar'daki model listesi, markalara göre gruplu.
@@ -3684,10 +3838,15 @@ async function print() {
     await ensureFonts(state.doc);
     draw();
     const g = printGeometry();
+    let img = { mono: rendered.mono, width: rendered.width, height: rendered.height };
+    // Her parçaya aynı tasarım: parça yan yana / alt alta dizilir, aralarına kesim çizgisi çizilir.
+    const cuts = cutsOf(state.doc);
+    if (cuts?.repeat) {
+      img = tileMono(img.mono, img.width, img.height, cuts.cols, cuts.rows);
+      drawCutsMono(img.mono, img.width, img.height, cuts.cols, cuts.rows, cuts.style);
+    }
     // Dik tasarım, rulodaki etikete oturması için saat yönünde çevrilir.
-    const img = state.doc.turned
-      ? rotateCW(rendered.mono, rendered.width, rendered.height)
-      : { mono: rendered.mono, width: rendered.width, height: rendered.height };
+    if (state.doc.turned) img = rotateCW(img.mono, img.width, img.height);
     return prepareJob(g.model, img.mono, img.width, img.height, state.settings, g.left);
   }, copies, copies > 1 ? `${copies} etiket yazıcıya gönderildi` : 'Etiket yazıcıya gönderildi');
 }

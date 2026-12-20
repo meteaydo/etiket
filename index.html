@@ -35,6 +35,7 @@
     <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></symbol>
     <symbol id="i-orient-land" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="1.6" fill="#fff"/><path d="M6.5 8.2a7.5 5.5 0 0 1 10.8-.9"/><path d="M14.6 4.9l2.9 2.5-3.4 1.5"/></symbol>
     <symbol id="i-orient-port" viewBox="0 0 24 24"><rect x="7" y="10.2" width="10" height="12" rx="1.6" fill="#fff"/><path d="M5.2 7.6a7.5 5.5 0 0 1 11.6-1.4"/><path d="M14.1 3.6l2.8 2.6-3.5 1.4"/></symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8 20 16.5M8.2 16 20 7.5"/><path d="M14 12h.01M17 12h.01M20 12h.01" stroke-width="2.4" stroke-linecap="round"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-align-left" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></symbol>
@@ -319,6 +320,7 @@
     <button type="button" data-add="image"><svg class="ic"><use href="#i-image"/></svg>Görsel</button>
     <button type="button" data-add="icon"><svg class="ic"><use href="#i-shapes"/></svg>Simge</button>
     <button type="button" data-add="border"><svg class="ic"><use href="#i-frame"/></svg>Çerçeve</button>
+    <button type="button" data-add="cuts"><svg class="ic"><use href="#i-cut"/></svg>Kesim çizgisi</button>
   </dialog>
 
   <dialog class="picker" id="fontDialog" aria-labelledby="fontTitle">
@@ -390,6 +392,34 @@
     <footer class="dialog-foot">
       <p class="hint" id="pdfInfo" aria-live="polite"></p>
       <button type="button" class="primary" id="pdfSave"><svg class="ic"><use href="#i-pdf"/></svg><span class="web-only">PDF'i indir</span><span class="native-only">PDF'i kaydet ya da paylaş</span></button>
+    </footer>
+  </dialog>
+
+  <dialog class="picker calib" id="cutsDialog" aria-labelledby="cutsTitle">
+    <header>
+      <h2 id="cutsTitle">Kesim çizgileri</h2>
+      <button type="button" id="cutsClose">Kapat</button>
+    </header>
+    <div class="calib-body pdf-body">
+      <p class="hint cuts-lead">Etiket eşit parçalara bölünür ve aralarına noktalı çizgi basılır; makasla kesip küçük etiketler elde edersiniz.</p>
+      <div class="pdf-row"><span class="pdf-label" id="cutsColsLabel">Yan yana</span>
+        <div class="seg" id="cutsCols" role="group" aria-labelledby="cutsColsLabel">
+          <button type="button" data-n="1">1</button><button type="button" data-n="2">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button>
+        </div></div>
+      <div class="pdf-row"><span class="pdf-label" id="cutsRowsLabel">Alt alta</span>
+        <div class="seg" id="cutsRows" role="group" aria-labelledby="cutsRowsLabel">
+          <button type="button" data-n="1">1</button><button type="button" data-n="2">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button>
+        </div></div>
+      <div class="pdf-row"><span class="pdf-label" id="cutsStyleLabel">Çizgi</span>
+        <div class="seg" id="cutsStyle" role="group" aria-labelledby="cutsStyleLabel">
+          <button type="button" data-style="dot">Noktalı</button><button type="button" data-style="dash">Kesikli</button>
+        </div></div>
+      <label class="pdf-row pdf-check"><span class="pdf-label">Tasarım</span>
+        <input type="checkbox" id="cutsRepeat"><span>Aynı tasarımı her parçaya bas</span></label>
+    </div>
+    <footer class="dialog-foot">
+      <p class="hint" id="cutsInfo" aria-live="polite"></p>
+      <button type="button" class="primary" id="cutsDone">Tamam</button>
     </footer>
   </dialog>
 

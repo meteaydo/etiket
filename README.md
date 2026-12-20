@@ -231,6 +231,22 @@ kapatıp boş bir etiketle başlatır; kaydedilmemiş değişiklik varsa önce k
 **Ekle** menüsü açık gelir ve üzerinde bir şey olmadığı sürece kaydetme düğmeleri pasiftir. Tasarımlar bu cihazdaki tarayıcıda
 saklanır; tarayıcı verileri silinirse onlar da silinir.
 
+### Kesim çizgileri
+
+Elinizdeki etiket basacağınız şey için büyükse (örneğin 40 × 30 mm rulo, ama 20 × 15 mm yeterli),
+**Ekle › Kesim çizgisi** etiketi eşit parçalara böler ve aralarına makasla kesmek için **noktalı** ya da
+**kesikli** çizgi basar. Yan yana ve alt alta 1–4 parça seçilir; pencere her parçanın boyunu gösterir
+(2 × 2'de 20 × 15 mm). İki kullanım var:
+
+- **Parçalar ayrı:** etiket tek parça gibi tasarlanır, çizgiler ekranda da görünür; her parçaya ayrı ögeler
+  yerleştirilir.
+- **Aynı tasarımı her parçaya bas:** tasarım alanı tek parça olur (araç çubuğunda `20 × 15 mm ×4`). Ögeler
+  parçaya sığacak şekilde küçülür; baskıda tasarım parça sayısı kadar çoğaltılır ve aralarına çizgi basılır.
+  Bölme kaldırılınca ögeler eski boylarına döner.
+
+Rulodaki etiket değişmez (Ayarlar'da 40 × 30 kalır). Dik / yatay düğmesiyle bölme de döner; PDF'te
+"aynı tasarım" seçiliyse tek parça boyunda etiketler dizilir. 1 × 1 seçilince çizgiler kalkar.
+
 ### Dik / yatay
 
 Alttaki araç çubuğunda geri al ve kopyalanın yanındaki **dik / yatay** düğmesi (üstünde yay çizen
@@ -370,6 +386,7 @@ js/render.js      etiketi 203 dpi canvas'a çizer (metin, QR, barkod, görsel, s
 js/raster.js      gri ton, eşik, dither ve bit paketleme (saf fonksiyonlar)
 js/templates.js   hazır şablonlar ve etiket boyutuna göre yerleşim
 js/pdf.js         PDF olarak kaydetme: kağıda diziliş ve PDF dosyasını yazma
+js/cuts.js        kesim çizgileri: konumlar, nokta deseni, parçaları çoğaltma
 js/models.js      desteklenen yazıcı modelleri, Bluetooth adından tanıma
 js/drivers.js     markalara göre yazıcı sürücüleri ve görüntüyü yazıcıya hazırlama
 js/protocol.js    Phomemo M110 ailesinin iş paketini üretir
