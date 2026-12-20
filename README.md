@@ -1,7 +1,7 @@
 # Etiket Yazıcı
 
-Phomemo M108 / M110 / M120 gibi termal etiket yazıcılarına tarayıcıdan Bluetooth ile
-bağlanıp etiket yazdıran web uygulaması. Kurulum, derleme ve sunucu tarafı yoktur;
+Phomemo, Niimbot, Marklife ve "kedi" mini yazıcılar gibi termal etiket yazıcılarına tarayıcıdan
+Bluetooth ile bağlanıp etiket yazdıran web uygulaması. Kurulum, derleme ve sunucu tarafı yoktur;
 her şey tarayıcıda çalışır.
 
 ## Açma
@@ -26,6 +26,32 @@ Yazıcı, Bluetooth listesinde "M108" diye değil seri numarasıyla (harf ve rak
 kod) görünür; bu adı yazıcı kendisi yayınlar ve listeyi tarayıcı çizdiği için uygulama değiştiremez.
 İlk bağlantıdan sonra uygulama yazıcıyı hatırlar: listede yalnızca o yazıcı gösterilir ve **Ayarlar**
 sayfasından ona kendi adınızı verebilirsiniz.
+
+## Desteklenen yazıcılar
+
+Model **Ayarlar › Yazıcı › Model** listesinden seçilir. "Otomatik" seçiliyken uygulama modeli
+yazıcının Bluetooth adından tanır; tanıyamazsa (M108 gibi seri numarasıyla görünen yazıcılarda)
+M108 ayarlarını kullanır. Kafa genişliği, hizalama ve ters çevirme ayarları her model için ayrı
+saklanır.
+
+| Model | Durum | Not |
+| --- | --- | --- |
+| Phomemo M108 | gerçek yazıcıyla denendi | |
+| Phomemo M110 / M120 / M150 | deneysel | M108 ile aynı komutlar |
+| Phomemo M200, M220, M221 / M250 | deneysel | 72-76 mm geniş kafa |
+| Phomemo D30 / D35 / Q30 / Q30S | deneysel | dar şerit; etiket yatay tasarlanır, döndürülerek basılır |
+| Niimbot B1 / B21 | deneysel | modeli yazıcıya sorarak doğru baskı sırasını seçer; Niimbot etiketi gerekir |
+| Niimbot D11 / D110 | deneysel | dar şerit, döndürülerek basılır |
+| Marklife P12 / P15 | deneysel | Phomemo P12 komutları; Marklife P50S desteklenmiyor |
+| Kedi yazıcılar (GB01-GB03, MX05-MX11, YT01) | deneysel | düz termal kağıt, sürekli rulo |
+
+"Deneysel" modellerin komutları açık kaynak projelerin belgelerinden yazıldı ve sahte yazıcılarla
+test edildi, ama gerçek cihazla denenmedi. Baskı ters çıkarsa **Gelişmiş › Baskıyı ters çevir**,
+başka bir sorun olursa **Bağlantı günlüğü** yardımcı olur.
+
+Desteklenmeyenler: Niimbot'un 300 dpi modelleri (B1 Pro, B21 Pro, D11 Pro / H), Marklife P50S,
+Brother, Dymo, Zebra ve klasik Bluetooth kullanan kargo etiketi yazıcıları. Tarayıcı yalnızca
+Bluetooth LE yazıcılara bağlanabilir.
 
 ### Kalibrasyon: baskı sağa ya da sola kayık çıkıyorsa
 
@@ -231,7 +257,10 @@ kağıttaki baskıyı etkiler; önizlemede fark görünmez.
 
 | Belirti | Deneyin |
 | --- | --- |
-| Baskı sağa ya da sola kayık | Baskı › Kalibre et |
+| Baskı sağa ya da sola kayık | Ayarlar › Yazıcı › Kalibre et |
+| Baskı baş aşağı çıkıyor | Gelişmiş › Baskıyı ters çevir |
+| "Bu yazıcı için sürücü yok" ya da anlamsız baskı | Ayarlar › Yazıcı › Model listesinden doğru modeli seçin |
+| Niimbot: "etiket tanınmadı" | Niimbot yazıcılar kendi çipli etiketlerini ister |
 | Baskı yarım kalıyor, bozuk çıkıyor ya da hiç çıkmıyor | Paket boyutunu 20'ye düşürün ya da onaylı gönderimi açın |
 | Etiket arası boşluğa denk gelmiyor | Kağıt türünü kontrol edin (aralıklı / sürekli / siyah işaretli) |
 | Soluk baskı | Koyuluğu artırın, hızı düşürün |
@@ -243,7 +272,21 @@ basılmaz; önizlemede bu alan taralı görünür.
 
 ## Protokol
 
-M110 ailesinin kullandığı ESC/POS türevi komutlar ([phomemo-tools](https://github.com/vivier/phomemo-tools)
+Yazıcı üreticileri protokollerini yayımlamaz. Buradaki komutlar, yazıcı trafiğini dinleyerek
+protokolü belgeleyen açık kaynak projelerden yeniden yazıldı (kod kopyalanmadı, bayt dizileri alındı):
+
+| Sürücü (`js/drivers.js`) | Kaynak | Lisans |
+| --- | --- | --- |
+| Phomemo M110 ailesi | [vivier/phomemo-tools](https://github.com/vivier/phomemo-tools) | GPL-3.0 (belge) |
+| Phomemo M200/M220/M221/M250, D30 ailesi, P12 (Marklife) | [transcriptionstream/phomymo](https://github.com/transcriptionstream/phomymo) | MIT / ISC |
+| Niimbot | [MultiMote/niimbluelib](https://github.com/MultiMote/niimbluelib) | MIT |
+| Kedi yazıcılar | [rbaron/catprinter](https://github.com/rbaron/catprinter) | MIT |
+
+Marklife'ın kendi JavaScript kütüphanesi kullanılmadı: lisansı izinsiz kullanımı ve dağıtımı yasaklıyor.
+
+### Phomemo M110 ailesi
+
+ESC/POS türevi komutlar ([phomemo-tools](https://github.com/vivier/phomemo-tools)
 projesindeki paket dökümünden):
 
 ```
@@ -258,8 +301,22 @@ projesindeki paket dökümünden):
 Bluetooth LE: servis `ff00`, yazma ucu `ff02`, bildirim ucu `ff03`.
 
 M108'e özel yayımlanmış bir protokol belgesi yok. M108, M110 serisinin bir üyesi olduğu ve
-aynı uygulamayı (Print Master) kullandığı için M110 protokolü varsayıldı. Kod gerçek bir
-M108 üzerinde henüz denenmedi.
+aynı uygulamayı (Print Master) kullandığı için M110 protokolü kullanıldı ve gerçek bir M108'de çalıştı.
+
+### Diğerleri, kısaca
+
+- **Phomemo M200/M220/M221/M250:** `1b 40` sıfırla, `1b 37 07 <ısı> 02` ısıtma süresi, `1d 7c <koyuluk>`,
+  `1d 76 30 00` raster, sonunda `1b 4a 20` ilerlet.
+- **Phomemo D30 ailesi:** görüntü 90° döndürülür; `1b 37` ısı, `1f 11 0a/0b` kağıt türü, `1b 40` +
+  raster, sonunda `1b 64 00`. Sürekli şeritte kesiciye kadar boş satır eklenir.
+- **Marklife P12/P15:** altı `1f 11 …` başlangıç paketi (her birinden sonra yazıcının yanıtı beklenir),
+  `1f 11 02 <1-4>` koyuluk, döndürülmüş raster, sonunda iki kez `1b 64 0d`.
+- **Niimbot:** `55 55 <komut> <uzunluk> <veri> <xor> aa aa` paketleri, çoğu yanıt bekler. Bağlanınca
+  yazıcıya model kodu sorulur ve koda göre dört baskı sırasından biri seçilir. Satırlar boş, tekrar,
+  nokta konumu ya da tam bitmap paketi olarak gider. Hizmet `e7810a71-…`, uç `bef8d6c9-…`.
+- **Kedi yazıcılar:** `51 78 <komut> 00 <uzunluk> 00 <veri> <crc8> ff` çerçeveleri, satır başına bir
+  `a2` çerçevesi (en düşük bit soldaki nokta). Yazıcı "dur" bildirimi gönderince gönderim bekler.
+  Hizmet `ae30`, yazma `ae01`, bildirim `ae02`.
 
 ## Dosyalar
 
@@ -270,16 +327,19 @@ js/app.js         arayüz: tasarım, seçim, ayarlar, yazdırma akışı
 js/render.js      etiketi 203 dpi canvas'a çizer (metin, QR, barkod, görsel, simge, çerçeve)
 js/raster.js      gri ton, eşik, dither ve bit paketleme (saf fonksiyonlar)
 js/templates.js   hazır şablonlar ve etiket boyutuna göre yerleşim
-js/protocol.js    yazıcı komutlarını üretir
-js/printer.js     Web Bluetooth bağlantısı ve paketli gönderim
+js/models.js      desteklenen yazıcı modelleri, Bluetooth adından tanıma
+js/drivers.js     markalara göre yazıcı sürücüleri ve görüntüyü yazıcıya hazırlama
+js/protocol.js    Phomemo M110 ailesinin iş paketini üretir
+js/printer.js     Web Bluetooth bağlantısı, paketli gönderim, yazıcı bildirimleri
 sw.js             çevrimdışı çalışma (service worker)
 manifest.webmanifest, icons/   kurulabilir uygulama bilgileri ve simgeler
 icons/lib/        simge kütüphanesi (kategori başına bir JSON; icons/lib/LISANSLAR.md)
 css/fonts.css, fonts/   etiket yazı tipleri (açık lisanslı; fonts/LISANSLAR.md)
 vendor/           qrcode-generator 2.0.4 ve JsBarcode 3.12.3 (ikisi de MIT)
-tests/            mantık testleri (logic.test.mjs) ve tarayıcı testleri (tests/browser/)
+tests/            mantık ve sürücü testleri (logic.test.mjs, drivers.test.mjs), tarayıcı testleri (tests/browser/)
 tools/icons/      simge kütüphanesini üreten betikler
 ```
 
-Testler: `node tests/logic.test.mjs` (mantık) ve `tests/browser/run_all.sh` (tarayıcı; kurulum için
+Testler: `node tests/logic.test.mjs` (mantık), `node tests/drivers.test.mjs` (sürücüler) ve
+`tests/browser/run_all.sh` (tarayıcı; kurulum için
 `tests/browser/README.md`). Simge kütüphanesini yeniden üretmek için `tools/icons/README.md`.

@@ -79,6 +79,8 @@
           <canvas id="preview" aria-hidden="true"></canvas>
           <div class="dead dead-left" id="deadLeft" hidden></div>
           <div class="dead dead-right" id="deadRight" hidden></div>
+          <div class="dead dead-top" id="deadTop" hidden></div>
+          <div class="dead dead-bottom" id="deadBottom" hidden></div>
           <div class="overlay" id="overlay" tabindex="0"
                aria-label="Etiket tasarım alanı. Ögeye dokunup sürükleyerek taşıyın.">
             <button type="button" class="label-close" id="btnCloseLabel"
@@ -203,7 +205,7 @@
                 <input type="range" id="density" min="1" max="15" step="1">
                 <output id="densityOut"></output>
               </label>
-              <label class="set-row slide">
+              <label class="set-row slide" id="rowSpeed">
                 <span>Hız</span>
                 <input type="range" id="speed" min="1" max="5" step="1">
                 <output id="speedOut"></output>
@@ -220,6 +222,11 @@
                 <span id="connText2">Yazıcı bağlı değil</span>
                 <button type="button" id="btnConnect2">Bağlan</button>
               </div>
+              <label class="set-row">
+                <span>Model</span>
+                <select id="printerModel" aria-label="Yazıcı modeli"></select>
+              </label>
+              <p class="hint" id="modelNote" hidden></p>
               <p class="hint" id="printerInfo"></p>
               <label class="set-row" id="savedPrinter" hidden>
                 <span>Adı</span>
@@ -235,19 +242,20 @@
                 <ol>
                   <li>Sayfayı Chrome ile açın; Safari ve Firefox Bluetooth'u desteklemez.</li>
                   <li>Yazıcıyı açın; ışığı yanıyor olmalı.</li>
-                  <li>Print Master uygulamasını tamamen kapatın. Yazıcı aynı anda tek bir uygulamaya bağlanır.</li>
+                  <li>Yazıcının kendi uygulamasını (Print Master, Niimbot, Marklife…) tamamen kapatın.
+                    Yazıcı aynı anda tek bir uygulamaya bağlanır.</li>
                   <li>Telefonun Bluetooth'unu açın. Android'in Bluetooth ayarlarından eşleştirmeniz gerekmez.</li>
                   <li>Chrome izin isterse "Yakındaki cihazlar"a izin verin. Eski Android sürümlerinde
                     konum izni ve açık konum gerekir.</li>
                   <li>"Bağlan"a dokunun ve birkaç saniye bekleyin; tarama biraz sürer.</li>
-                  <li>Listede yazıcı "M108" diye değil, seri numarasıyla (harf ve rakamlardan oluşan uzun
-                    bir kod) görünür. Aynı kod yazıcının üzerindeki etikette yazar.</li>
+                  <li>Bazı yazıcılar listede model adıyla değil seri numarasıyla (harf ve rakamlardan oluşan
+                    uzun bir kod) görünür; M108 böyledir. Aynı kod yazıcının üzerindeki etikette yazar.</li>
                 </ol>
                 <p class="hint">Hâlâ görünmüyorsa yazıcıyı kapatıp açın ve yeniden deneyin.</p>
               </details>
               <details class="more">
                 <summary>Gelişmiş</summary>
-                <div class="set-row">
+                <div class="set-row" id="rowHeadDots">
                   <span>Kafa genişliği (nokta)</span>
                   <input type="number" id="headDots" min="96" max="1248" step="8" inputmode="numeric" aria-label="Kafa genişliği (nokta)">
                 </div>
@@ -263,8 +271,13 @@
                   <span>Her paketi onaylat (yavaş, güvenli)</span>
                   <input type="checkbox" id="withResponse">
                 </label>
+                <label class="set-row check-row">
+                  <span>Baskıyı ters çevir (180°)</span>
+                  <input type="checkbox" id="flip">
+                </label>
                 <p class="hint">M108, M110 ve M120'nin kafası 384 noktadır. Baskı yarım kalıyor ya da bozuk
-                  çıkıyorsa paket boyutunu 20'ye düşürün veya onaylı gönderimi açın.</p>
+                  çıkıyorsa paket boyutunu 20'ye düşürün veya onaylı gönderimi açın. Etiket baş aşağı
+                  çıkıyorsa baskıyı ters çevirin.</p>
                 <button type="button" class="reset mini" id="resetPrinter">
                   <svg class="ic"><use href="#i-reset"/></svg><span>Yazıcı ayarlarını sıfırla</span></button>
               </details>

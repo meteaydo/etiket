@@ -2,15 +2,15 @@
 
 import { Printer } from './printer.js';
 import { TEMPLATES, TEMPLATE_CATS, buildTemplate } from './templates.js';
-import { buildJob } from './protocol.js';
-import { packRows, leftMargin, countBlack, toGray, threshold } from './raster.js';
+import { MODELS, DEFAULT_MODEL, getModel, detectModel, modelTitle, modelCalib } from './models.js';
+import { prepareJob, runJob } from './drivers.js';
+import { leftMargin, countBlack, toGray, threshold } from './raster.js';
 import {
   renderLabel, renderPreview, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf,
   boundsOf, boxContains, normAngle, paintBorder, BORDER_STYLES, borderName,
 } from './render.js';
 
 const STORE_KEY = 'etiket-yazici.v1';
-const PRESETS = [[40, 30], [50, 30], [50, 80], [30, 20], [40, 20], [50, 50]];
 const TYPE_NAMES = { text: 'Metin', qr: 'QR kod', barcode: 'Barkod', image: 'Görsel', icon: 'Simge', border: 'Çerçeve' };
 const TYPE_ICONS = { text: 'i-text', qr: 'i-qr', barcode: 'i-barcode', image: 'i-image', icon: 'i-shapes', border: 'i-frame' };
 const FRAME_NAMES = { none: 'Yok', ban: 'Yasak', tri: 'Uyarı', disc: 'Zorunlu', dia: 'Karo' };
@@ -19,7 +19,6 @@ const MEDIA_NAMES = { gap: 'Aralıklı', continuous: 'Sürekli rulo', mark: 'Siy
 const MEDIA_SHORT = { gap: 'Aralıklı', continuous: 'Sürekli', mark: 'İşaretli' }; // Ayarlar'daki dar düğmeler için
 
 const $ = (id) => document.getElementById(id);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const snap = (mm, step = 0.5) => Math.round(mm / step) * step;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -90,6 +89,10 @@ function defaults() {
       iconText: false, // simge eklerken adını da metin olarak ekle
       printerName: '', // son bağlanılan yazıcının yayınladığı Bluetooth adı (seri numarası)
       printerNick: '', // kullanıcının yazıcıya verdiği ad
+      model: 'auto', // seçilen yazıcı modeli; 'auto' ise Bluetooth adından tanınır
+      detected: '', // son bağlanılan yazıcının adından tanınan model
+      flip: false, // baskıyı 180° çevir
+      calibs: {}, // diğer modellerin kafa genişliği, hizalama ve çevirme ayarları
     },
   };
 }
@@ -412,31 +415,77 @@ function layoutStage() {
   btn.setAttribute('aria-label', rulers ? 'Cetveli gizle' : 'Cetveli göster');
 }
 
+// ---------- Yazıcı modeli ----------
+
+// Kullanılan model: elle seçilen; "otomatik"te bağlanılan yazıcının adından tanınan,
+// o da yoksa M108.
+function activeModelId() {
+  const s = state.settings;
+  if (s.model !== 'auto' && MODELS.some((m) => m.id === s.model)) return s.model;
+  return s.detected || DEFAULT_MODEL;
+}
+const activeModel = () => getModel(activeModelId());
+
+// Ayarlardaki kafa genişliği, hizalama ve çevirme o anki modele aittir. Model
+// değişince bunlar saklanır ve yeni modelinkiler (ya da varsayılanları) yüklenir.
+const CALIB_KEYS = ['headDots', 'align', 'offsetMm', 'flip'];
+let currentModel = activeModelId();
+
+function switchModel() {
+  const next = activeModelId();
+  if (next === currentModel) return false;
+  const s = state.settings;
+  s.calibs = { ...s.calibs, [currentModel]: Object.fromEntries(CALIB_KEYS.map((k) => [k, s[k]])) };
+  Object.assign(s, modelCalib(getModel(next)), s.calibs[next] || {});
+  currentModel = next;
+  return true;
+}
+
 function printGeometry() {
+  const m = activeModel();
   const { headDots, align, offsetMm } = state.settings;
   const labelDots = Math.round(state.doc.width * DPMM);
+  const labelRows = Math.round(state.doc.height * DPMM);
+  if (m.pack === 'label') {
+    // Etiket genişliğinde gönderilir, yazıcı kendisi ortalar; kafadan geniş kısım basılmaz.
+    const cross = m.rotate ? labelRows : labelDots;
+    const over = Math.max(0, cross - m.head);
+    const a = Math.floor(over / 2);
+    const b = over - a;
+    return {
+      model: m, headDots: m.head, labelDots, labelRows, left: 0,
+      cutLeft: m.rotate ? 0 : a, cutRight: m.rotate ? 0 : b,
+      cutTop: m.rotate ? a : 0, cutBottom: m.rotate ? b : 0,
+    };
+  }
   const left = leftMargin(labelDots, headDots, align, Math.round(offsetMm * DPMM));
   return {
+    model: m,
     headDots,
     labelDots,
+    labelRows,
     left,
     cutLeft: Math.max(0, Math.min(labelDots, -left)),
     cutRight: Math.max(0, Math.min(labelDots, left + labelDots - headDots)),
+    cutTop: 0,
+    cutBottom: 0,
   };
 }
 
 function updateDeadZones() {
   const g = printGeometry();
-  const set = (el, cut) => {
+  const set = (el, cut, total, side) => {
     el.hidden = cut <= 0;
-    el.style.width = `${(cut / g.labelDots) * 100}%`;
+    el.style[side] = `${(cut / total) * 100}%`;
   };
-  set($('deadLeft'), g.cutLeft);
-  set($('deadRight'), g.cutRight);
+  set($('deadLeft'), g.cutLeft, g.labelDots, 'width');
+  set($('deadRight'), g.cutRight, g.labelDots, 'width');
+  set($('deadTop'), g.cutTop, g.labelRows, 'height');
+  set($('deadBottom'), g.cutBottom, g.labelRows, 'height');
 
   const { width, height } = state.doc;
   $('stageInfo').textContent = `${width} × ${height} mm`;
-  $('stageNote').textContent = g.cutLeft + g.cutRight > 0
+  $('stageNote').textContent = g.cutLeft + g.cutRight + g.cutTop + g.cutBottom > 0
     ? `Yazıcı kafası ${(g.headDots / DPMM).toFixed(0)} mm: taralı kenar basılmaz`
     : '';
   syncCalib();
@@ -2387,12 +2436,60 @@ function syncDocInputs() {
   });
 }
 
-function initSettings() {
+// Ayarlar'daki model listesi, markalara göre gruplu.
+function buildModelSelect() {
+  const select = $('printerModel');
+  const brands = [...new Set(MODELS.map((m) => m.brand))];
+  select.replaceChildren(
+    h('option', { value: 'auto' }, 'Otomatik (Bluetooth adından)'),
+    ...brands.map((brand) => h('optgroup', { label: brand },
+      ...MODELS.filter((m) => m.brand === brand).map((m) =>
+        h('option', { value: m.id }, m.tested ? modelTitle(m) : `${modelTitle(m)} (deneysel)`)))),
+  );
+  select.addEventListener('change', () => {
+    state.settings.model = select.value;
+    switchModel();
+    syncSettingsInputs();
+    syncModelUI();
+    refreshAll();
+    updateConnection();
+    persist();
+  });
+}
+
+// Seçili modele göre hazır boyutları, kağıt türlerini ve ilgili ayarları gösterir.
+function syncModelUI() {
+  const s = state.settings;
+  const m = activeModel();
+  $('printerModel').value = MODELS.some((x) => x.id === s.model) ? s.model : 'auto';
+  const parts = [];
+  if (s.model === 'auto') {
+    parts.push(s.detected
+      ? `Bağlanan yazıcı ${modelTitle(m)} olarak tanındı.`
+      : `Model tanınmazsa ${modelTitle(m)} ayarları kullanılır. Yazıcınız farklıysa listeden seçin.`);
+  }
+  if (!m.tested) parts.push('Deneysel: bu model gerçek yazıcıyla denenmedi. Sorun olursa bağlantı günlüğüne bakın.');
+  $('modelNote').textContent = parts.join(' ');
+  $('modelNote').hidden = !parts.length;
+
   // Hazır boyutlar gerçek en-boy oranında küçük etiketler olarak gösterilir.
-  $('presets').replaceChildren(...PRESETS.map(([w, hh]) =>
+  $('presets').replaceChildren(...m.presets.map(([w, hh]) =>
     h('button', { type: 'button', 'data-size': `${w}x${hh}`, onclick: () => setDocSize(w, hh) },
       h('i', { style: `width:${(w * 20) / Math.max(w, hh)}px;height:${(hh * 20) / Math.max(w, hh)}px` }),
       `${w} × ${hh}`)));
+
+  if (!m.media.includes(state.doc.media)) state.doc.media = m.media[0];
+  for (const btn of $('mediaSeg').children) btn.disabled = !m.media.includes(btn.dataset.media);
+
+  const head = m.pack === 'head';
+  $('rowSpeed').hidden = !m.speed;
+  $('rowHeadDots').hidden = !head;
+  $('btnCalibrate').hidden = !head;
+  syncDocInputs();
+}
+
+function initSettings() {
+  buildModelSelect();
 
   $('mediaSeg').replaceChildren(...Object.entries(MEDIA_NAMES).map(([value, text]) =>
     h('button', {
@@ -2400,6 +2497,7 @@ function initSettings() {
       'aria-label': text, title: text,
       onclick: () => { state.doc.media = value; syncDocInputs(); refreshAll(); persist(); },
     }, MEDIA_SHORT[value])));
+  syncModelUI();
 
   const bindDoc = (id, key, min, max) => {
     stepper($(id));
@@ -2434,6 +2532,7 @@ function initSettings() {
   bind('chunk', 'chunk');
   bind('delay', 'delay');
   bind('withResponse', 'withResponse');
+  bind('flip', 'flip');
   bind('smooth', 'smooth');
   stepper($('calibLeft'));
   $('printerNick').value = s.printerNick;
@@ -2443,8 +2542,10 @@ function initSettings() {
   syncDocInputs();
 
   confirmable($('resetPrint'), () => resetSettings(['density', 'speed', 'copies'], 'Baskı ayarları varsayılana döndü'));
-  confirmable($('resetPrinter'), () => resetSettings(
-    ['headDots', 'align', 'offsetMm', 'chunk', 'delay', 'withResponse'], 'Yazıcı ayarları varsayılana döndü'));
+  confirmable($('resetPrinter'), () => {
+    Object.assign(state.settings, modelCalib(activeModel()));
+    resetSettings(['chunk', 'delay', 'withResponse'], 'Yazıcı ayarları varsayılana döndü');
+  });
   confirmable($('resetLabel'), () => {
     const base = defaults();
     state.doc.media = base.doc.media;
@@ -2560,7 +2661,7 @@ function updateConnection() {
   $('btnOtherPrinter').hidden = !saved;
   $('printerInfo').textContent = saved
     ? `Bluetooth adı: ${saved}. Bağlanırken listede yalnızca bu yazıcı görünür.`
-    : 'Listede yazıcı "M108" diye değil, seri numarasıyla (uzun bir kod) görünür.';
+    : activeModel().hint;
   $('btnConnect2').textContent = on ? 'Bağlantıyı kes' : 'Bağlan';
   const blocked = busy || !Printer.supported;
   $('btnConnect').disabled = blocked;
@@ -2645,6 +2746,15 @@ async function openPrinter(all = false) {
     state.settings.printerNick = '';
     $('printerNick').value = '';
   }
+  // Model adı Bluetooth adından tanınıyorsa "otomatik" seçimde o model kullanılır.
+  state.settings.detected = detectModel(printer.advertisedName);
+  if (switchModel()) {
+    syncSettingsInputs();
+    syncModelUI();
+    refreshAll();
+  } else {
+    syncModelUI();
+  }
   store();
 }
 
@@ -2654,7 +2764,8 @@ async function connect(all = false) {
   setStatus(!all && state.settings.printerName ? 'Listeden kayıtlı yazıcıyı seçin…' : 'Listeden yazıcıyı seçin…');
   try {
     await openPrinter(all);
-    setStatus(`${state.settings.printerNick.trim() || 'Yazıcı'} bağlandı`, 'ok');
+    const found = state.settings.model === 'auto' && state.settings.detected;
+    setStatus(`${state.settings.printerNick.trim() || 'Yazıcı'} bağlandı${found ? `: ${modelTitle(activeModel())}` : ''}`, 'ok');
     $('connectHelp').open = false;
   } catch (err) {
     reportError(err);
@@ -2665,7 +2776,8 @@ async function connect(all = false) {
 }
 
 // Bir işi yazıcıya gönderir: gerekirse önce bağlanır, ilerlemeyi gösterir.
-// makeJob: gönderilecek satır verisini ({ data, bytesPerLine, lines }) hazırlar.
+// makeJob: gönderilecek satır verisini ({ data, bytesPerLine, lines }) yazıcının
+// beklediği biçimde (döndürülmüş, kafa ya da etiket genişliğinde) hazırlar.
 async function sendToPrinter(makeJob, copies, doneText) {
   busy = true;
   updateConnection();
@@ -2675,23 +2787,23 @@ async function sendToPrinter(makeJob, copies, doneText) {
       await openPrinter();
     }
     const s = state.settings;
-    const packed = await makeJob();
-    const job = buildJob({ ...packed, speed: s.speed, density: s.density, media: state.doc.media });
-    log(`iş: ${packed.bytesPerLine} bayt × ${packed.lines} satır, toplam ${job.length} bayt, ${copies} adet`);
+    const model = activeModel();
+    const job = await makeJob();
+    log(`${modelTitle(model)}: ${job.bytesPerLine * 8} nokta × ${job.lines} satır`);
 
     $('progress').hidden = false;
-    for (let i = 0; i < copies; i++) {
-      await printer.send(job, {
-        chunk: s.chunk, delay: s.delay, withResponse: s.withResponse,
-        onProgress: (p) => {
-          const total = (i + p) / copies;
-          $('progressBar').style.width = `${total * 100}%`;
-          $('status').textContent = copies > 1 ? `Gönderiliyor: ${i + 1}/${copies}` : `Gönderiliyor: %${Math.round(p * 100)}`;
-          $('status').dataset.kind = '';
-        },
-      });
-      if (i < copies - 1) await sleep(600);
-    }
+    await runJob(model, printer, job, {
+      copies, density: s.density, speed: s.speed, media: state.doc.media,
+      transport: { chunk: s.chunk, delay: s.delay, withResponse: s.withResponse },
+      log,
+      onProgress: (p) => {
+        $('progressBar').style.width = `${p * 100}%`;
+        $('status').textContent = copies > 1
+          ? `Gönderiliyor: ${Math.min(copies, Math.floor(p * copies) + 1)}/${copies}`
+          : `Gönderiliyor: %${Math.round(p * 100)}`;
+        $('status').dataset.kind = '';
+      },
+    });
     setStatus(doneText, 'ok');
     log('gönderim tamam');
     return true;
@@ -2718,7 +2830,7 @@ async function print() {
     await ensureFonts(state.doc);
     draw();
     const g = printGeometry();
-    return packRows(rendered.mono, rendered.width, rendered.height, g.headDots, g.left);
+    return prepareJob(g.model, rendered.mono, rendered.width, rendered.height, state.settings, g.left);
   }, copies, copies > 1 ? `${copies} etiket yazıcıya gönderildi` : 'Etiket yazıcıya gönderildi');
 }
 
@@ -2765,7 +2877,7 @@ async function calibrationJob() {
   }
   const image = ctx.getImageData(0, 0, head, height);
   const mono = threshold(toGray(image.data, head, height), 150);
-  return packRows(mono, head, height, head, 0);
+  return prepareJob(activeModel(), mono, head, height, state.settings, 0);
 }
 
 // ---------- Kalibrasyon penceresi ----------
@@ -2857,7 +2969,7 @@ $('btnCalibApply').addEventListener('click', () => {
 });
 
 confirmable($('calibReset'), () => {
-  const base = defaults().settings;
+  const base = modelCalib(activeModel());
   Object.assign(state.settings, { align: base.align, offsetMm: base.offsetMm });
   calibChanged();
 });

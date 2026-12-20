@@ -1,8 +1,8 @@
 // Çevrimdışı çalışma: önce ağı dener (güncel sürüm gelsin), ağ yoksa önbellekten verir.
-const CACHE = 'etiket-yazici-v33';
+const CACHE = 'etiket-yazici-v34';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/fonts.css',
-  'js/app.js', 'js/printer.js', 'js/protocol.js', 'js/raster.js', 'js/render.js', 'js/templates.js',
+  'js/app.js', 'js/printer.js', 'js/protocol.js', 'js/models.js', 'js/drivers.js', 'js/raster.js', 'js/render.js', 'js/templates.js',
   'vendor/qrcode.js', 'vendor/JsBarcode.all.min.js',
   'icons/icon-192.png', 'icons/icon-512.png',
   'icons/lib/index.json', 'icons/lib/sablon.json',

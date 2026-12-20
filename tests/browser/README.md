@@ -19,6 +19,7 @@ Bilgisayardaki Chrome'u kullanmak için `CHROME` değişkenine yolunu verin, ör
 tests/browser/run_all.sh          # hepsi (yaklaşık 10 dakika)
 python3 tests/browser/template_test.py   # tek bir test
 node tests/logic.test.mjs         # tarayıcısız mantık testleri
+node tests/drivers.test.mjs       # yazıcı sürücüleri, sahte yazıcılarla
 ```
 
 Her test kendi küçük web sunucusunu açar; ayrıca bir şey başlatmak gerekmez. Testler çalışırken bu
@@ -34,3 +35,4 @@ klasöre ekran görüntüleri (`*.png`) yazar; bunlar depoya girmez.
 | `template_test.py` | bütün şablonların altı etiket boyutunda taşmadan yerleşmesi, şablon penceresi |
 | `image_test.py` | görsel kırpma, siyah-beyaz yöntemleri |
 | `printer_test.py`, `reset_test.py`, `smooth_test.py`, `zoom_font_test.py` | yazıcı adı ve kalibrasyon, sıfırlama, önizleme, yakınlaştırma ve yazı tipleri |
+| `models_test.py` | yazıcı modeli seçimi, Bluetooth adından tanıma, Phomemo D30, Niimbot ve kedi yazıcıya baskı (sahte yazıcılarla) |
