@@ -74,23 +74,29 @@ export function toGrayBytes(rgba, width, height) {
 
 // image: { width, height, gray } etiket resmi; label: [w, h] mm; pages: her sayfadaki etiket sayısı.
 // cutLines: her etiketin çevresine ince kesim çizgisi.
-export async function makePdf({ image, label, layout, pages, cutLines = false, title = 'Etiket' }) {
+// images: her etiket ayrı resimse (ör. sıra numaralı) sırayla resimler; yoksa tek resim (image)
+// bütün etiketlerde kullanılır. Resimler bir kez gömülür, sayfalar onlara başvurur.
+export async function makePdf({ image, images, label, layout, pages, cutLines = false, title = 'Etiket' }) {
   const [lw, lh] = label;
   const H = layout.pageH;
   const objects = []; // her biri Uint8Array parçaları
   const add = (parts) => { objects.push(parts); return objects.length; };
   const str = (s) => enc.encode(s);
+  const list = images && images.length ? images : [image];
 
-  const imgData = await deflate(image.gray);
-  const imageId = 3;
+  let next = 0; // sıradaki etiketin numarası (bütün sayfalarda)
+  const imgFor = () => Math.min(list.length - 1, list.length > 1 ? next++ : 0);
   const pageIds = [];
   const contentFor = (n) => {
     const ops = [];
+    const used = new Set();
     for (let i = 0; i < n; i++) {
       const { x, y } = layout.cells[i];
       const px = x * PT;
       const py = (H - y - lh) * PT;
-      ops.push(`q ${num(lw * PT)} 0 0 ${num(lh * PT)} ${num(px)} ${num(py)} cm /Im0 Do Q`);
+      const k = imgFor();
+      used.add(k);
+      ops.push(`q ${num(lw * PT)} 0 0 ${num(lh * PT)} ${num(px)} ${num(py)} cm /Im${k} Do Q`);
     }
     if (cutLines) {
       ops.push('q 0.35 w 0.55 G [2.5 2] 0 d');
@@ -100,20 +106,26 @@ export async function makePdf({ image, label, layout, pages, cutLines = false, t
       }
       ops.push('Q');
     }
-    return str(ops.join('\n'));
+    return { bytes: str(ops.join('\n')), used };
   };
 
-  // 1 katalog, 2 sayfalar, 3 resim, sonra her sayfa için sayfa + içerik
+  // 1 katalog, 2 sayfalar, sonra resimler, sonra her sayfa için içerik + sayfa
   add(null);
   add(null);
-  add([str(`<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} `
-    + `/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${imgData.length} >>\nstream\n`),
-  imgData, str('\nendstream')]);
+  const imageIds = [];
+  for (const img of list) {
+    const data = await deflate(img.gray);
+    imageIds.push(add([str(`<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} `
+      + `/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${data.length} >>\nstream\n`),
+    data, str('\nendstream')]));
+  }
   for (const n of pages) {
-    const content = await deflate(contentFor(n));
+    const { bytes, used } = contentFor(n);
+    const content = await deflate(bytes);
     const contentId = add([str(`<< /Length ${content.length} /Filter /FlateDecode >>\nstream\n`), content, str('\nendstream')]);
+    const xobjects = [...used].map((k) => `/Im${k} ${imageIds[k]} 0 R`).join(' ');
     const pageId = add([str(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(layout.pageW * PT)} ${num(H * PT)}] `
-      + `/Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`)]);
+      + `/Resources << /XObject << ${xobjects} >> >> /Contents ${contentId} 0 R >>`)]);
     pageIds.push(pageId);
   }
   objects[0] = [str('<< /Type /Catalog /Pages 2 0 R >>')];

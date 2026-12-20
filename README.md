@@ -237,6 +237,20 @@ kapatıp boş bir etiketle başlatır; kaydedilmemiş değişiklik varsa önce k
 **Ekle** menüsü açık gelir ve üzerinde bir şey olmadığı sürece kaydetme düğmeleri pasiftir. Tasarımlar bu cihazdaki tarayıcıda
 saklanır; tarayıcı verileri silinirse onlar da silinir.
 
+### Sıra numarası
+
+**Ekle › Sıra numarası** etikete bir numara alanı ekler ve ayarlarını açar: **başlangıç**, **artış**,
+**basamak** (1, 01, 001, 0001) ve **kaç tane**. Numara, yazının içindeki `{no}` yerine gelir; yazıya
+dokunup önüne arkasına yazı eklenebilir (ör. `Masa {no}`, `A-{no}`). QR kod ve barkod içeriğinde de
+`{no}` çalışır. Düzenlerken etikette ilk numara görünür; ortalı yazı numara uzayınca ortasında kalır.
+
+Yazdır menüsündeki **Yazıcıya gönder** satırının altında hangi numaraların basılacağı yazar
+(ör. `No 001–010, 10 etiket`). Her etiket kendi numarasıyla sırayla basılır; ilerleme ve **Durdur**
+düğmesi görünür. Baskı bitince sonraki baskı kaldığı yerden başlar (011'den). Kesim çizgilerinde
+**Aynı tasarımı her parçaya bas** seçiliyse her parça sıradaki numarayı alır (2 × 2'de ilk etikette
+1–4, sonrakinde 5–8). PDF'te her etiket kendi numarasıyla dizilir. Ayarlara düzenleme panelindeki
+**Sıra numarası: …** düğmesinden de dönülür.
+
 ### Kesim çizgileri
 
 Elinizdeki etiket basacağınız şey için büyükse (örneğin 40 × 30 mm rulo, ama 20 × 15 mm yeterli),
@@ -393,6 +407,7 @@ js/raster.js      gri ton, eşik, dither ve bit paketleme (saf fonksiyonlar)
 js/templates.js   hazır şablonlar ve etiket boyutuna göre yerleşim
 js/pdf.js         PDF olarak kaydetme: kağıda diziliş ve PDF dosyasını yazma
 js/cuts.js        kesim çizgileri: konumlar, nokta deseni, parçaları çoğaltma
+js/serial.js      sıra numarası: {no} yerine numara, numara listesi, etiketlere bölme
 js/models.js      desteklenen yazıcı modelleri, Bluetooth adından tanıma
 js/drivers.js     markalara göre yazıcı sürücüleri ve görüntüyü yazıcıya hazırlama
 js/protocol.js    Phomemo M110 ailesinin iş paketini üretir

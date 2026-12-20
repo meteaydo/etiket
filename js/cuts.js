@@ -65,17 +65,25 @@ export function drawCutsMono(mono, width, height, cols, rows, style) {
   return mono;
 }
 
-// Tek parçanın verisini cols × rows kez yan yana / alt alta dizer.
-export function tileMono(mono, width, height, cols, rows) {
+// Parçaları soldan sağa, yukarıdan aşağı dizer; her parça ayrı olabilir (ör. her birinde
+// başka sıra numarası). null parça boş (beyaz) kalır.
+export function tileMonos(monos, width, height, cols, rows) {
   const W = width * cols;
   const H = height * rows;
   const out = new Uint8Array(W * H);
   for (let r = 0; r < rows; r++) {
-    for (let y = 0; y < height; y++) {
-      const src = mono.subarray(y * width, (y + 1) * width);
-      const row = (r * height + y) * W;
-      for (let c = 0; c < cols; c++) out.set(src, row + c * width);
+    for (let c = 0; c < cols; c++) {
+      const mono = monos[r * cols + c];
+      if (!mono) continue;
+      for (let y = 0; y < height; y++) {
+        out.set(mono.subarray(y * width, (y + 1) * width), (r * height + y) * W + c * width);
+      }
     }
   }
   return { mono: out, width: W, height: H };
+}
+
+// Tek parçanın verisini cols × rows kez yan yana / alt alta dizer.
+export function tileMono(mono, width, height, cols, rows) {
+  return tileMonos(Array(cols * rows).fill(mono), width, height, cols, rows);
 }

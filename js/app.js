@@ -7,7 +7,8 @@ import { prepareJob, runJob, rotateCW } from './drivers.js';
 import { isNativeApp, createNativeBluetooth, capacitorBluetoothPlugin } from './ble-native.js';
 import { leftMargin, countBlack, toGray, threshold } from './raster.js';
 import { PAPERS, sheetLayout, pagesFor, makePdf, toGrayBytes } from './pdf.js';
-import { cutsOf, tileMono, drawCutsMono, CUT_MAX } from './cuts.js';
+import { cutsOf, tileMono, tileMonos, drawCutsMono, CUT_MAX } from './cuts.js';
+import { hasSerial, serialOf, seriesNumbers, seriesPages, formatNo, SERIAL_TOKEN, SERIAL_MAX } from './serial.js';
 import {
   renderLabel, renderPreview, renderExport, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf,
   boundsOf, boxContains, normAngle, paintBorder, BORDER_STYLES, borderName,
@@ -1460,6 +1461,7 @@ const removeElement = (id) => removeElements([id]);
 
 function addByType(type) {
   if (type === 'cuts') return openCutsDialog();
+  if (type === 'serial') return addSerial();
   const { width, height } = state.doc;
   const n = state.doc.elements.length;
   const y = Math.min(height - 6, 3 + (n % 4) * 4);
@@ -2790,6 +2792,16 @@ function renderProps() {
         left: ['i-align-left', 'Sola hizala'], center: ['i-align-center', 'Ortaya hizala'], right: ['i-align-right', 'Sağa hizala'],
       }, () => el.align, (v) => { el.align = v; changed(); }),
     );
+  }
+  // Sıra numaralı yazı, QR ya da barkod: numara ayarlarına kısayol
+  if (/\{no\}/i.test(el.text || '')) {
+    const s = serialOf(state.doc);
+    const last = s.start + (s.count - 1) * s.step;
+    rows.push(h('button', { type: 'button', class: 'calib-open', onclick: openSerialDialog },
+      icon('i-hash'), h('span', {}, `Sıra numarası: ${formatNo(s.start, s.digits)}–${formatNo(last, s.digits)}`)));
+  }
+  if (el.type === 'text') {
+    // (yazı ayarları yukarıda)
   } else if (el.type === 'qr') {
     rows.push(textField(el, 'text', 'İçerik (bağlantı ya da metin)', true));
     nums.push(numField(el, 'size', 'Boyut (mm)', { min: 5, max: 100, centered: true }));
@@ -2889,6 +2901,104 @@ function syncDocInputs() {
     btn.setAttribute('aria-pressed', String(btn.dataset.media === media));
   });
 }
+
+// ---------- Sıra numarası ----------
+// Ekle › Sıra numarası: etikete {no} içeren bir yazı eklenir (zaten varsa yalnızca ayarlar açılır).
+// Yazdırınca her etikete sıradaki numara basılır; kesim çizgili "her parçaya aynı tasarım"da her
+// parça sıradaki numarayı alır. Ayarlar belgede saklanır (doc.serial).
+let serialBase = null;
+
+function addSerial() {
+  if (!hasSerial(state.doc)) {
+    const { height } = state.doc;
+    addElement({
+      type: 'text', x: 2, y: 2, size: Math.max(3, Math.min(10, Math.round(height * 0.35 * 4) / 4)),
+      bold: true, align: 'center', font: 'inter', text: SERIAL_TOKEN,
+    });
+  }
+  openSerialDialog();
+}
+
+// Numara ayarı (başlangıç, basamak) yazının genişliğini değiştirir: numaralı yazılar
+// ortalıysa ortasında, sağa yaslıysa sağ kenarında kalsın.
+function keepSerialAnchors(mutate) {
+  const els = state.doc.elements.filter((el) => el.type === 'text' && /\{no\}/i.test(el.text || ''));
+  const before = new Map(els.map((el) => [el, rendered?.boxes.get(el.id)]).filter(([, b]) => b));
+  mutate();
+  draw();
+  let moved = false;
+  for (const [el, b] of before) {
+    const a = rendered.boxes.get(el.id);
+    if (!a || el.align === 'left') continue;
+    const k = el.align === 'right' ? 1 : 0.5;
+    const dx = Math.round((b.x + b.w * k) - (a.x + a.w * k));
+    if (dx) { el.x = r3(el.x + dx / DPMM); moved = true; }
+  }
+  if (moved) draw();
+}
+
+function openSerialDialog() {
+  serialBase = JSON.stringify(state.doc.serial || null);
+  state.doc.serial = serialOf(state.doc);
+  syncSerialDialog();
+  $('serialDialog').showModal();
+}
+
+function syncSerialDialog() {
+  const s = serialOf(state.doc);
+  for (const [id, key] of [['serialStart', 'start'], ['serialStep', 'step'], ['serialCount', 'count']]) {
+    if (document.activeElement !== $(id)) $(id).value = s[key];
+  }
+  for (const b of $('serialDigits').children) b.setAttribute('aria-pressed', String(+b.dataset.d === s.digits));
+  const nums = seriesNumbers(s);
+  const fmt = (n) => formatNo(n, s.digits);
+  const cuts = cutsOf(state.doc);
+  const per = cuts?.repeat ? cuts.cols * cuts.rows : 1;
+  const labels = Math.ceil(nums.length / per);
+  const range = nums.length > 1 ? `${fmt(nums[0])}, ${fmt(nums[1])} … ${fmt(nums.at(-1))}` : fmt(nums[0]);
+  let info = `${range}: ${nums.length} numara, `;
+  if (per > 1) {
+    const empty = labels * per - nums.length;
+    info += `her etikette ${per} numara, ${labels} etiket basılır`
+      + (empty ? ` (sonuncuda ${empty} parça boş kalır).` : '.');
+  } else {
+    info += `${labels} etiket basılır.`;
+  }
+  if (!hasSerial(state.doc)) info += ' Etikette {no} yok: Ekle › Sıra numarası ile ekleyin.';
+  $('serialInfo').textContent = info;
+}
+
+for (const [id, key] of [['serialStart', 'start'], ['serialStep', 'step'], ['serialCount', 'count']]) {
+  $(id).addEventListener('input', () => {
+    if ($(id).value === '' || $(id).value === '-') return;
+    keepSerialAnchors(() => {
+      state.doc.serial = serialOf({ serial: { ...serialOf(state.doc), [key]: Number($(id).value) } });
+    });
+    syncSerialDialog();
+  });
+  $(id).addEventListener('change', syncSerialDialog);
+}
+$('serialDigits').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  keepSerialAnchors(() => { state.doc.serial = { ...serialOf(state.doc), digits: +b.dataset.d }; });
+  syncSerialDialog();
+});
+$('serialDone').addEventListener('click', () => $('serialDialog').close());
+$('serialClose').addEventListener('click', () => $('serialDialog').close());
+$('serialDialog').addEventListener('close', () => {
+  if (serialBase === null) return;
+  const changed = JSON.stringify(state.doc.serial || null) !== serialBase;
+  serialBase = null;
+  draw();
+  renderProps(); // düzenleme panelindeki "Sıra numarası: …" düğmesi güncellensin
+  if (changed) commit(); else persist();
+  const s = serialOf(state.doc);
+  if (hasSerial(state.doc)) {
+    const nums = seriesNumbers(s);
+    setStatus(`Sıra numarası: ${formatNo(nums[0], s.digits)}–${formatNo(nums.at(-1), s.digits)}. Yazdırınca her etikete sıradaki numara basılır.`, 'ok');
+  }
+});
 
 // ---------- Kesim çizgileri ----------
 // Ekle › Kesim çizgisi: etiket eşit parçalara bölünür, aralarına basılan noktalı çizgilerden
@@ -3369,10 +3479,12 @@ function pdfLayout() {
   const clampNum = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
   const margin = clampNum(o.margin, 0, 40, 8);
   const gap = clampNum(o.gap, 0, 20, 2);
-  const count = Math.round(clampNum(o.count, 1, 999, 1));
+  const serial = hasSerial(state.doc) ? serialOf(state.doc) : null;
+  // Sıra numarası varsa her numara bir etiket: adet numara sayısıdır.
+  const count = serial ? serial.count : Math.round(clampNum(o.count, 1, 999, 1));
   const layout = sheetLayout({ paper: o.paper, label: [state.doc.width, state.doc.height], margin, gap, orientation: o.orient });
-  const pages = o.paper === 'label' ? Array(count).fill(1) : pagesFor(layout, o.mode === 'count' ? count : 0);
-  return { o, layout, pages, count };
+  const pages = o.paper === 'label' ? Array(count).fill(1) : pagesFor(layout, serial || o.mode === 'count' ? count : 0);
+  return { o, layout, pages, count, serial, numbers: serial ? seriesNumbers(serial) : null };
 }
 
 function syncPdfDialog() {
@@ -3381,10 +3493,11 @@ function syncPdfDialog() {
   for (const b of $('pdfPaper').children) b.setAttribute('aria-pressed', String(b.dataset.paper === o.paper));
   for (const b of $('pdfOrient').children) b.setAttribute('aria-pressed', String(b.dataset.orient === o.orient));
   for (const b of $('pdfMode').children) b.setAttribute('aria-pressed', String(b.dataset.mode === o.mode));
+  const { serial } = pdfLayout();
   $('pdfOrientRow').hidden = !sheet;
-  $('pdfModeRow').hidden = !sheet;
+  $('pdfModeRow').hidden = !sheet || !!serial;
   $('pdfSpaceRow').hidden = !sheet;
-  $('pdfCountRow').hidden = sheet && o.mode !== 'count';
+  $('pdfCountRow').hidden = !!serial || (sheet && o.mode !== 'count');
   $('pdfCountLabel').textContent = sheet ? 'Sayı' : 'Sayfa';
   $('pdfCount').setAttribute('aria-label', sheet ? 'Etiket sayısı' : 'Sayfa sayısı (her sayfada bir etiket)');
   if (document.activeElement !== $('pdfCount')) $('pdfCount').value = o.count;
@@ -3402,6 +3515,11 @@ function syncPdfDialog() {
     const dir = layout.orientation === 'landscape' ? 'yatay' : 'dikey';
     $('pdfInfo').textContent = `${PAPERS[o.paper].name} ${dir}: ${layout.cols} sütun × ${layout.rows} satır, sayfada ${layout.perPage} etiket.`
       + (pages.length > 1 ? ` ${pages.length} sayfa, toplam ${total} etiket.` : '');
+  }
+  if (serial && pages.length) {
+    const nums = seriesNumbers(serial);
+    $('pdfInfo').textContent = `No ${formatNo(nums[0], serial.digits)}–${formatNo(nums.at(-1), serial.digits)} (${nums.length} etiket). `
+      + $('pdfInfo').textContent;
   }
   $('pdfSave').disabled = !pages.length;
   drawPdfPreview(layout, pages[0] || 0, o.cut);
@@ -3444,11 +3562,15 @@ function drawPdfPreview(layout, n, cut) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const s = (canvas.width / layout.pageW); // tuval noktası / mm
+  const thumbW = Math.min(4096, state.doc.width * s * 1.5);
   const thumb = document.createElement('canvas');
-  renderPreview(thumb, state.doc, Math.min(4096, state.doc.width * s * 1.5), 1);
+  renderPreview(thumb, state.doc, thumbW, 1);
+  // Sıra numarasında her etiket kendi numarasıyla görünür (ilk sayfa)
+  const nums = hasSerial(state.doc) ? seriesNumbers(serialOf(state.doc)) : null;
   ctx.imageSmoothingQuality = 'high';
   for (let i = 0; i < n; i++) {
     const { x, y } = layout.cells[i];
+    if (nums && i > 0) renderPreview(thumb, { ...state.doc, no: nums[i] }, thumbW, 1);
     ctx.drawImage(thumb, x * s, y * s, state.doc.width * s, state.doc.height * s);
     if (cut) {
       ctx.save();
@@ -3573,10 +3695,15 @@ function pdfFileName() {
 }
 
 async function buildPdf() {
-  const { o, layout, pages } = pdfLayout();
-  const img = renderExport(document.createElement('canvas'), state.doc, PDF_PX_PER_MM);
+  const { o, layout, pages, numbers } = pdfLayout();
+  const canvas = document.createElement('canvas');
+  const grab = (doc) => {
+    const img = renderExport(canvas, doc, PDF_PX_PER_MM);
+    return { width: img.width, height: img.height, gray: toGrayBytes(img.rgba, img.width, img.height) };
+  };
   return makePdf({
-    image: { width: img.width, height: img.height, gray: toGrayBytes(img.rgba, img.width, img.height) },
+    image: numbers ? null : grab(state.doc),
+    images: numbers ? numbers.map((no) => grab({ ...state.doc, no })) : null,
     label: [state.doc.width, state.doc.height],
     layout,
     pages,
@@ -3650,6 +3777,12 @@ function openPrintMenu(anchor) {
   if (menu.open && printMenuAnchor === anchor) return closePrintMenu();
   printMenuAnchor = anchor;
   $('menuPrint').disabled = busy || !Printer.supported;
+  const plan = printPlan();
+  $('menuPrintSub').hidden = !plan.serial;
+  if (plan.serial) {
+    const nums = plan.pages.flat().filter((v) => v != null);
+    $('menuPrintSub').textContent = `No ${plan.fmt(nums[0])}–${plan.fmt(nums.at(-1))}, ${plan.pages.length} etiket`;
+  }
   $('menuPdf').disabled = !state.doc.elements.length;
   menu.show();
   for (const b of [$('btnPrint'), $('btnPrintTop')]) b.setAttribute('aria-expanded', String(b === anchor));
@@ -3874,8 +4007,13 @@ async function connect(all = false) {
 // Bir işi yazıcıya gönderir: gerekirse önce bağlanır, ilerlemeyi gösterir.
 // makeJob: gönderilecek satır verisini ({ data, bytesPerLine, lines }) yazıcının
 // beklediği biçimde (döndürülmüş, kafa ya da etiket genişliğinde) hazırlar.
-async function sendToPrinter(makeJob, copies, doneText) {
+// makeJob(i): i. etiketin işi. total > 1 ise etiketler sırayla, her biri ayrı iş olarak
+// gönderilir (sıra numarası); Durdur'a basılırsa o anki etiket bitince durulur.
+// Dönen değer: gönderilen etiket sayısı (hata olursa false).
+let stopRequested = false;
+async function sendToPrinter(makeJob, copies, doneText, total = 1) {
   busy = true;
+  stopRequested = false;
   updateConnection();
   try {
     if (!printer.connected) {
@@ -3884,30 +4022,38 @@ async function sendToPrinter(makeJob, copies, doneText) {
     }
     const s = state.settings;
     const model = activeModel();
-    const job = await makeJob();
-    log(`${modelTitle(model)}: ${job.bytesPerLine * 8} nokta × ${job.lines} satır`);
-
     $('progress').hidden = false;
-    await runJob(model, printer, job, {
-      copies, density: s.density, speed: s.speed, media: state.doc.media,
-      transport: { chunk: s.chunk, delay: s.delay, withResponse: s.withResponse },
-      log,
-      onProgress: (p) => {
-        $('progressBar').style.width = `${p * 100}%`;
-        $('status').textContent = copies > 1
-          ? `Gönderiliyor: ${Math.min(copies, Math.floor(p * copies) + 1)}/${copies}`
-          : `Gönderiliyor: %${Math.round(p * 100)}`;
-        $('status').dataset.kind = '';
-      },
-    });
-    setStatus(doneText, 'ok');
+    $('btnStopPrint').hidden = total < 2;
+    let sent = 0;
+    for (let i = 0; i < total; i++) {
+      if (stopRequested) break;
+      const job = await makeJob(i);
+      if (i === 0) log(`${modelTitle(model)}: ${job.bytesPerLine * 8} nokta × ${job.lines} satır`);
+      await runJob(model, printer, job, {
+        copies, density: s.density, speed: s.speed, media: state.doc.media,
+        transport: { chunk: s.chunk, delay: s.delay, withResponse: s.withResponse },
+        log,
+        onProgress: (p) => {
+          $('progressBar').style.width = `${((i + p) / total) * 100}%`;
+          $('status').textContent = total > 1
+            ? `Gönderiliyor: etiket ${i + 1}/${total}`
+            : copies > 1
+              ? `Gönderiliyor: ${Math.min(copies, Math.floor(p * copies) + 1)}/${copies}`
+              : `Gönderiliyor: %${Math.round(p * 100)}`;
+          $('status').dataset.kind = '';
+        },
+      });
+      sent = i + 1;
+    }
+    setStatus(typeof doneText === 'function' ? doneText(sent) : doneText, 'ok');
     log('gönderim tamam');
-    return true;
+    return sent;
   } catch (err) {
     reportError(err);
     return false;
   } finally {
     busy = false;
+    $('btnStopPrint').hidden = true;
     $('progress').hidden = true;
     $('progressBar').style.width = '0';
     updateConnection();
@@ -3921,23 +4067,60 @@ async function print() {
     return;
   }
   const copies = Math.max(1, Math.min(50, Math.round(state.settings.copies) || 1));
-  await sendToPrinter(async () => {
+  const plan = printPlan();
+  const scratchCanvas = document.createElement('canvas');
+  const cellMono = (n) => (n == null ? null : renderLabel(scratchCanvas, { ...state.doc, no: n }).mono);
+  const sent = await sendToPrinter(async (i) => {
     // Yazı tipi dosyası henüz inmediyse bekle; yoksa yedek yazı tipiyle basılır.
-    await ensureFonts(state.doc);
+    if (i === 0) await ensureFonts(state.doc);
     draw();
     const g = printGeometry();
     let img = { mono: rendered.mono, width: rendered.width, height: rendered.height };
-    // Her parçaya aynı tasarım: parça yan yana / alt alta dizilir, aralarına kesim çizgisi çizilir.
+    const page = plan.pages[i]; // bu etiketin numaraları (numara yoksa null)
     const cuts = cutsOf(state.doc);
     if (cuts?.repeat) {
-      img = tileMono(img.mono, img.width, img.height, cuts.cols, cuts.rows);
+      // Her parçaya aynı tasarım: parçalar yan yana / alt alta dizilir, aralarına kesim çizgisi
+      // çizilir; sıra numarası varsa her parça sıradaki numarayı alır.
+      img = page
+        ? tileMonos(page.map(cellMono), img.width, img.height, cuts.cols, cuts.rows)
+        : tileMono(img.mono, img.width, img.height, cuts.cols, cuts.rows);
       drawCutsMono(img.mono, img.width, img.height, cuts.cols, cuts.rows, cuts.style);
+    } else if (page) {
+      img.mono = cellMono(page[0]);
     }
     // Dik tasarım, rulodaki etikete oturması için saat yönünde çevrilir.
     if (state.doc.turned) img = rotateCW(img.mono, img.width, img.height);
     return prepareJob(g.model, img.mono, img.width, img.height, state.settings, g.left);
-  }, copies, copies > 1 ? `${copies} etiket yazıcıya gönderildi` : 'Etiket yazıcıya gönderildi');
+  }, copies, (n) => {
+    if (!plan.serial) return copies > 1 ? `${copies} etiket yazıcıya gönderildi` : 'Etiket yazıcıya gönderildi';
+    const nums = plan.pages.slice(0, n).flat().filter((v) => v != null);
+    return `${n} etiket yazıcıya gönderildi (No ${plan.fmt(nums[0])}–${plan.fmt(nums.at(-1))}).`;
+  }, plan.pages.length);
+  // Sıra numarası kaldığı yerden devam eder: sonraki baskı basılmayan ilk numaradan başlar.
+  if (plan.serial && sent) {
+    const printed = plan.pages.slice(0, sent).flat().filter((v) => v != null);
+    const s = serialOf(state.doc);
+    keepSerialAnchors(() => { state.doc.serial = { ...s, start: printed.at(-1) + s.step }; });
+    commit();
+    refreshAll();
+    $('status').textContent += ` Sonraki baskı ${plan.fmt(state.doc.serial.start)} numarasından başlar.`;
+  }
 }
+
+// Yazdırılacak etiketler: sıra numarası varsa her etiketin numaraları, yoksa tek etiket.
+function printPlan() {
+  if (!hasSerial(state.doc)) return { serial: null, pages: [null], fmt: String };
+  const serial = serialOf(state.doc);
+  const cuts = cutsOf(state.doc);
+  const per = cuts?.repeat ? cuts.cols * cuts.rows : 1;
+  return { serial, per, pages: seriesPages(serial, per), fmt: (n) => formatNo(n, serial.digits) };
+}
+
+$('btnStopPrint').addEventListener('click', () => {
+  stopRequested = true;
+  $('btnStopPrint').hidden = true;
+  $('status').textContent = 'Bu etiket bitince duracak…';
+});
 
 // ---------- Yatay hizalama testi ----------
 

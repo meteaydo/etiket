@@ -3,6 +3,14 @@
 
 import { toGray, threshold, toMono } from './raster.js';
 import { cutsOf, cutRects } from './cuts.js';
+import { serialOf, fillSerial } from './serial.js';
+
+// Yazıdaki {no} yerine konacak numara: baskıda doc.no, düzenlerken ilk numara.
+const serialText = (text, doc) => {
+  if (typeof text !== 'string' || !/\{no\}/i.test(text)) return text;
+  const s = serialOf(doc);
+  return fillSerial(text, doc && doc.no != null ? doc.no : s.start, s.digits);
+};
 
 export const DPMM = 8; // 203 dpi yaklaşık 8 nokta/mm
 const TEXT_LEVEL = 150; // metin kenarları biraz kalınlaşsın diye 128'den yüksek
@@ -144,17 +152,25 @@ function drawText(ctx, el, onReady, doc) {
   const size = Math.max(6, dots(el.size));
   const spec = fontSpec(el, size);
   ctx.font = spec;
-  requestFont(spec, el.text, onReady);
+  requestFont(spec, serialText(el.text, doc), onReady);
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#000';
   if (el.w != null) migrateText(ctx, el, spec);
+  const text = serialText(el.text, doc); // eski yazı dönüştürüldüyse yeni hâli
   const legacy = el.w != null; // yazı tipi henüz inmedi: bu kare eski düzenle çizilir
   const limit = legacy ? Math.max(8, dots(el.w)) : textLimit(el, doc);
   const lineHeight = Math.round(size * 1.2);
-  const lines = wrapLines(ctx, el.text, limit);
+  const lines = wrapLines(ctx, text, limit);
   const widths = lines.map((line) => ctx.measureText(line).width);
   const w = legacy ? limit : Math.max(Math.round(size * 0.4), Math.ceil(Math.max(...widths)));
-  const x = dots(el.x);
+  let x = dots(el.x);
+  // Numara baskıda düzenlemedekinden geniş ya da dar olabilir (9 → 10): ortalı yazı ortasında,
+  // sağa yaslı yazı sağ kenarında kalsın. Konum, düzenlemede görünen numaraya göredir.
+  if (!legacy && text !== el.text && doc && doc.no != null && el.align !== 'left') {
+    const shown = wrapLines(ctx, serialText(el.text, { ...doc, no: null }), limit);
+    const w0 = Math.max(Math.round(size * 0.4), Math.ceil(Math.max(...shown.map((l) => ctx.measureText(l).width))));
+    x += Math.round((w0 - w) * (el.align === 'right' ? 1 : 0.5));
+  }
   const y = dots(el.y);
   lines.forEach((line, i) => {
     const lw = widths[i];
@@ -993,8 +1009,8 @@ function drawBorderEl(ctx, el) {
 
 function drawElement(ctx, el, onAssetReady, smooth, doc) {
   if (el.type === 'text') return drawText(ctx, el, onAssetReady, doc);
-  if (el.type === 'qr') return drawQr(ctx, el);
-  if (el.type === 'barcode') return drawBarcode(ctx, el);
+  if (el.type === 'qr') return drawQr(ctx, { ...el, text: serialText(el.text, doc) });
+  if (el.type === 'barcode') return drawBarcode(ctx, { ...el, text: serialText(el.text, doc) });
   if (el.type === 'image') return drawImageEl(ctx, el, onAssetReady, smooth);
   if (el.type === 'icon') return drawIconEl(ctx, el);
   if (el.type === 'border') return drawBorderEl(ctx, el);
