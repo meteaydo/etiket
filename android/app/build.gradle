@@ -7,7 +7,8 @@ android {
         applicationId "com.meteaydo.labelmaker"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        // GitHub'daki derlemede her derleme bir üst sürüm numarası alır (Play bunu ister).
+        versionCode((System.getenv('LM_VERSION_CODE') ?: '1') as int)
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -16,8 +17,25 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Play'e yükleme anahtarı depoda durmaz. Yerelde android/keystore.properties dosyası,
+    // GitHub'da gizli değişkenler (LM_KEYSTORE…) kullanılır; ikisi de yoksa release imzasız çıkar.
+    signingConfigs {
+        release {
+            def props = new Properties()
+            def propsFile = rootProject.file('keystore.properties')
+            if (propsFile.exists()) propsFile.withInputStream { props.load(it) }
+            def store = System.getenv('LM_KEYSTORE') ?: props['storeFile']
+            if (store) {
+                storeFile file(store)
+                storePassword System.getenv('LM_KEYSTORE_PASSWORD') ?: props['storePassword']
+                keyAlias System.getenv('LM_KEY_ALIAS') ?: props['keyAlias']
+                keyPassword System.getenv('LM_KEY_PASSWORD') ?: props['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (signingConfigs.release.storeFile != null) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

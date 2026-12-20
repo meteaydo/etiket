@@ -1,0 +1,75 @@
+# Label Maker Android derlemesi.
+# android dalına her gönderimde deneme APK'sı derlenir ve taslak (herkese açık olmayan)
+# bir GitHub sürümüne yüklenir. İmza anahtarı gizli değişken olarak eklenmişse Play'e
+# yüklenecek imzalı AAB de üretilir (ANDROID.md › "İmza anahtarı").
+name: Android
+
+on:
+  push:
+    branches: [android]
+    paths-ignore: ['**.md', 'tests/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: android-${{ github.run_number }}
+      LM_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Web dosyaları ve Android projesi
+        run: |
+          npm ci
+          npm run www
+          npx cap sync android
+
+      - name: Deneme APK'sı
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build.log; test ${PIPESTATUS[0]} -eq 0
+
+      - name: İmzalı AAB (anahtar varsa)
+        if: ${{ env.HAS_KEY == 'true' }}
+        env:
+          HAS_KEY: ${{ secrets.LM_KEYSTORE_BASE64 != '' }}
+          LM_KEYSTORE_PASSWORD: ${{ secrets.LM_KEYSTORE_PASSWORD }}
+          LM_KEY_ALIAS: ${{ secrets.LM_KEY_ALIAS }}
+          LM_KEY_PASSWORD: ${{ secrets.LM_KEY_PASSWORD }}
+        working-directory: android
+        run: |
+          echo "${{ secrets.LM_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          LM_KEYSTORE="$RUNNER_TEMP/upload.jks" ./gradlew bundleRelease --no-daemon 2>&1 | tee -a ../build.log; test ${PIPESTATUS[0]} -eq 0
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Taslak sürüme yükle
+        if: always()
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          files=()
+          if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp android/app/build/outputs/apk/debug/app-debug.apk "label-maker-$VERSION-deneme-${{ github.run_number }}.apk"
+            files+=("label-maker-$VERSION-deneme-${{ github.run_number }}.apk")
+          fi
+          if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then
+            cp android/app/build/outputs/bundle/release/app-release.aab "label-maker-$VERSION-${{ github.run_number }}.aab"
+            files+=("label-maker-$VERSION-${{ github.run_number }}.aab")
+          fi
+          [ -f build.log ] && files+=(build.log)
+          gh release create "$TAG" "${files[@]}" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "Label Maker $VERSION (derleme ${{ github.run_number }})" \
+            --notes "Otomatik derleme. APK yalnızca deneme içindir (hata ayıklama imzalı); Play'e AAB yüklenir."

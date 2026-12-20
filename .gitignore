@@ -9,3 +9,7 @@ tools/icons/x_*
 node_modules/
 # Android uygulamasına kopyalanan web dosyaları (npm run www üretir)
 www/
+# Android imza anahtarı ve şifreleri asla depoya girmez
+*.jks
+*.keystore
+keystore.properties
