@@ -231,6 +231,14 @@ kapatıp boş bir etiketle başlatır; kaydedilmemiş değişiklik varsa önce k
 **Ekle** menüsü açık gelir ve üzerinde bir şey olmadığı sürece kaydetme düğmeleri pasiftir. Tasarımlar bu cihazdaki tarayıcıda
 saklanır; tarayıcı verileri silinirse onlar da silinir.
 
+### Dik / yatay
+
+Alttaki araç çubuğunda geri al ve kopyalanın yanındaki **dik / yatay** düğmesi (üstünde yay çizen
+ok olan dikdörtgen) etiketi dik çevirir: 40 × 30 mm'lik etiket 30 × 40 mm olarak tasarlanır. Rulodaki
+etiket değişmez; Ayarlar'da yine 40 × 30 görünür ve yazdırırken tasarım 90° çevrilip etikete oturtulur.
+Ögeler yeni alana orantılı yerleştirilir, sığmayanlar küçülür, çerçeveler yeni alana uzar. Hemen geri
+çevrilirse ögeler tam eski yerlerine döner; Geri al da çalışır. PDF, ekranda göründüğü gibi (dik) çıkar.
+
 ### PDF olarak kaydetme
 
 **Yazdır** düğmesinin yanındaki oka dokunup **PDF olarak kaydet…** seçilince etiket yazıcıya gönderilmeden PDF dosyası olarak kaydedilir (yazıcı bağlı olmasa da çalışır). Kağıt olarak **Tek etiket**

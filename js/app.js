@@ -3,7 +3,7 @@
 import { Printer } from './printer.js';
 import { TEMPLATES, TEMPLATE_CATS, buildTemplate, templateIndex, searchTemplates } from './templates.js';
 import { MODELS, DEFAULT_MODEL, getModel, detectModel, modelTitle, modelCalib } from './models.js';
-import { prepareJob, runJob } from './drivers.js';
+import { prepareJob, runJob, rotateCW } from './drivers.js';
 import { isNativeApp, createNativeBluetooth, capacitorBluetoothPlugin } from './ble-native.js';
 import { leftMargin, countBlack, toGray, threshold } from './raster.js';
 import { PAPERS, sheetLayout, pagesFor, makePdf, toGrayBytes } from './pdf.js';
@@ -448,11 +448,19 @@ function switchModel() {
   return true;
 }
 
+// Rulodaki etiketin gerçek boyutu. Etiket dik çevrildiyse (doc.turned) tasarım alanının
+// eni ile boyu yer değiştirmiştir; baskıda tasarım saat yönünde 90° döndürülüp etikete oturur.
+function physicalSize() {
+  const { width, height, turned } = state.doc;
+  return turned ? { w: height, h: width } : { w: width, h: height };
+}
+
 function printGeometry() {
   const m = activeModel();
   const { headDots, align, offsetMm } = state.settings;
-  const labelDots = Math.round(state.doc.width * DPMM);
-  const labelRows = Math.round(state.doc.height * DPMM);
+  const phys = physicalSize();
+  const labelDots = Math.round(phys.w * DPMM);
+  const labelRows = Math.round(phys.h * DPMM);
   if (m.pack === 'label') {
     // Etiket genişliğinde gönderilir, yazıcı kendisi ortalar; kafadan geniş kısım basılmaz.
     const cross = m.rotate ? labelRows : labelDots;
@@ -485,13 +493,24 @@ function updateDeadZones() {
     el.hidden = cut <= 0;
     el.style[side] = `${(cut / total) * 100}%`;
   };
-  set($('deadLeft'), g.cutLeft, g.labelDots, 'width');
-  set($('deadRight'), g.cutRight, g.labelDots, 'width');
-  set($('deadTop'), g.cutTop, g.labelRows, 'height');
-  set($('deadBottom'), g.cutBottom, g.labelRows, 'height');
+  if (state.doc.turned) {
+    // Saat yönünde döndürmede etiketin solu tasarımın altına, sağı üstüne, üstü soluna düşer.
+    set($('deadBottom'), g.cutLeft, g.labelDots, 'height');
+    set($('deadTop'), g.cutRight, g.labelDots, 'height');
+    set($('deadLeft'), g.cutTop, g.labelRows, 'width');
+    set($('deadRight'), g.cutBottom, g.labelRows, 'width');
+  } else {
+    set($('deadLeft'), g.cutLeft, g.labelDots, 'width');
+    set($('deadRight'), g.cutRight, g.labelDots, 'width');
+    set($('deadTop'), g.cutTop, g.labelRows, 'height');
+    set($('deadBottom'), g.cutBottom, g.labelRows, 'height');
+  }
 
-  const { width, height } = state.doc;
+  const { width, height, turned } = state.doc;
   $('stageInfo').textContent = `${width} × ${height} mm`;
+  $('btnTurn').setAttribute('aria-pressed', String(!!turned));
+  $('btnTurn').querySelector('use').setAttribute('href', turned ? '#i-orient-port' : '#i-orient-land');
+  $('btnTurn').setAttribute('aria-label', turned ? 'Etiketi yatay çevir' : 'Etiketi dik çevir');
   $('stageNote').textContent = g.cutLeft + g.cutRight + g.cutTop + g.cutBottom > 0
     ? `Yazıcı kafası ${(g.headDots / DPMM).toFixed(0)} mm: taralı kenar basılmaz`
     : '';
@@ -2735,17 +2754,19 @@ function renderProps() {
 
 // ---------- Etiket ve baskı ayarları ----------
 
+// w × hh rulodaki etiketin boyutudur; etiket dik çevrildiyse tasarım alanı hh × w olur.
 function setDocSize(w, hh) {
   Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
-  state.doc.width = w;
-  state.doc.height = hh;
+  state.doc.width = state.doc.turned ? hh : w;
+  state.doc.height = state.doc.turned ? w : hh;
   syncDocInputs();
   refreshAll();
   persist();
 }
 
 function syncDocInputs() {
-  const { width, height, media } = state.doc;
+  const { media } = state.doc;
+  const { w: width, h: height } = physicalSize();
   $('docWidth').value = width;
   $('docHeight').value = height;
   document.querySelectorAll('#presets button').forEach((btn) => {
@@ -2754,6 +2775,78 @@ function syncDocInputs() {
   document.querySelectorAll('#mediaSeg button').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.media === media));
   });
+}
+
+// ---------- Dik / yatay ----------
+// Rulodaki etiket aynı kalır; tasarım alanının eni ile boyu yer değiştirir ve baskıda tasarım
+// 90° çevrilerek etikete oturtulur. Ögeler yeni alana orantılı yerleştirilir; sığmayan küçülür,
+// çerçeveler yeni alana uzar. Hemen geri çevrilirse ögeler tam eski yerlerine döner.
+let lastTurn = null; // { from, to }: son çevirmeden önceki ve sonraki ögeler (JSON)
+
+function turnLabel() {
+  if (editingId) stopEditing();
+  draw();
+  const d = state.doc;
+  const now = JSON.stringify(d.elements);
+  const W = d.width;
+  const H = d.height;
+  const W2 = H;
+  const H2 = W;
+  if (lastTurn && lastTurn.to === now && lastTurn.turned === !!d.turned) {
+    d.elements = JSON.parse(lastTurn.from);
+    lastTurn = { from: now, to: lastTurn.from, turned: !d.turned };
+  } else {
+    const sx = W2 / W;
+    const sy = H2 / H;
+    const q = (v, min) => Math.max(min, Math.round(v * 4) / 4);
+    const qd = (v, min) => Math.max(min, Math.floor(v * 4) / 4); // küçültürken aşağı yuvarla
+    for (const el of d.elements) {
+      const b = rendered.boxes.get(el.id);
+      if (!b) continue;
+      const bw = b.w / DPMM;
+      const bh = b.h / DPMM;
+      const cx = ((b.x + b.w / 2) / DPMM) * sx;
+      const cy = ((b.y + b.h / 2) / DPMM) * sy;
+      let nw = bw;
+      let nh = bh;
+      if (el.type === 'border') {
+        el.w = q(el.w * sx, 3);
+        el.h = q(el.h * sy, 3);
+        nw = bw * sx;
+        nh = bh * sy;
+      } else {
+        const side = Math.abs(Math.round((el.rot || 0) / 90)) % 2 === 1;
+        const fw = side ? bh : bw;
+        const fh = side ? bw : bh;
+        // yazı, etiketin iki yanında 1 mm pay kalınca alt satıra iner: biraz daha pay bırak
+        const pad = el.type === 'text' ? 2.6 : 1;
+        const f = Math.min(1, (W2 - pad) / fw, (H2 - pad) / fh);
+        if (f < 1) {
+          if (el.type === 'text') el.size = qd(el.size * f, 1);
+          else if (el.type === 'qr' || el.type === 'icon') el.size = qd(el.size * f, el.type === 'icon' ? 3 : 5);
+          else if (el.type === 'barcode') { el.h = qd(el.h * f, 3); if (el.w) el.w = qd(el.w * f, 5); }
+          else if (el.type === 'image') { const r = el.h / el.w; el.w = qd(el.w * f, 3); el.h = Math.round(el.w * r * 8) / 8; }
+          nw = bw * f;
+          nh = bh * f;
+        }
+      }
+      el.x = r3(cx - nw / 2);
+      el.y = r3(cy - nh / 2);
+    }
+    lastTurn = { from: now, to: JSON.stringify(d.elements), turned: !d.turned };
+  }
+  d.width = W2;
+  d.height = H2;
+  d.turned = !d.turned;
+  if (!d.turned) delete d.turned;
+  Object.assign(view, { zoom: 1, panX: 0, panY: 0 });
+  syncDocInputs();
+  refreshAll();
+  lastTurn.to = JSON.stringify(d.elements); // çizim sırasında yapılan küçük düzeltmeler dahil
+  commit();
+  setStatus(d.turned
+    ? `Etiket dik: ${W2} × ${H2} mm. Yazdırırken rulodaki ${W} × ${H} mm etikete çevrilerek basılır.`
+    : `Etiket yatay: ${W2} × ${H2} mm.`, 'ok');
 }
 
 // Ayarlar'daki model listesi, markalara göre gruplu.
@@ -3460,7 +3553,11 @@ async function print() {
     await ensureFonts(state.doc);
     draw();
     const g = printGeometry();
-    return prepareJob(g.model, rendered.mono, rendered.width, rendered.height, state.settings, g.left);
+    // Dik tasarım, rulodaki etikete oturması için saat yönünde çevrilir.
+    const img = state.doc.turned
+      ? rotateCW(rendered.mono, rendered.width, rendered.height)
+      : { mono: rendered.mono, width: rendered.width, height: rendered.height };
+    return prepareJob(g.model, img.mono, img.width, img.height, state.settings, g.left);
   }, copies, copies > 1 ? `${copies} etiket yazıcıya gönderildi` : 'Etiket yazıcıya gönderildi');
 }
 
@@ -3471,7 +3568,7 @@ async function print() {
 // gösterir. Kesikli dikey çizgi, uygulamanın o an etiketin ortası saydığı yerdir.
 async function calibrationJob() {
   const head = state.settings.headDots;
-  const height = Math.max(96, Math.round(state.doc.height * DPMM));
+  const height = Math.max(96, Math.round(physicalSize().h * DPMM));
   const c = document.createElement('canvas');
   c.width = head;
   c.height = height;
@@ -3520,7 +3617,7 @@ function syncCalib() {
   const g = printGeometry();
   const headMm = g.headDots / DPMM;
   const left = g.left / DPMM;
-  const w = state.doc.width;
+  const w = physicalSize().w;
   for (const btn of $('calibAlign').children) btn.setAttribute('aria-pressed', String(btn.dataset.align === s.align));
   $('calibValue').textContent = s.offsetMm === 0 ? '0 mm' : `${mmText(Math.abs(s.offsetMm))} mm ${s.offsetMm > 0 ? 'sağa' : 'sola'}`;
   $('calibRead').textContent = `Bu ayarla ${w} mm'lik etiketin sol kenarı test cetvelinde ${mmText(left)}, `
@@ -3631,6 +3728,7 @@ $('btnMulti').addEventListener('click', () => {
   $('btnMulti').setAttribute('aria-pressed', String(multiMode));
   setStatus(multiMode ? 'Çoklu seçim açık: seçmek istediğiniz ögelere tek tek dokunun' : '', '', 5000);
 });
+$('btnTurn').addEventListener('click', turnLabel);
 $('btnRulers').addEventListener('click', () => {
   state.settings.rulers = !state.settings.rulers;
   layoutStage();
