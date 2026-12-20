@@ -861,6 +861,7 @@ function showGuides(rot, angle) {
 
 function hideGuides(delay = 0) {
   clearTimeout(guideTimer);
+  $('snapGuides').replaceChildren();
   const hide = () => {
     $('guides').hidden = true;
     $('angleChip').hidden = true;
@@ -959,6 +960,7 @@ overlay.addEventListener('pointerdown', (e) => {
       ...base, mode: 'move', els: moving, ref: el,
       snapshot: moving.map((m) => [m, { ...m }]),
       bounds: selectionBounds(),
+      targets: alignTargets(moving),
     };
   }
   overlay.setPointerCapture(e.pointerId);
@@ -966,18 +968,86 @@ overlay.addEventListener('pointerdown', (e) => {
   e.preventDefault();
 });
 
+// ---------- Hizalama kılavuzları ----------
+// Taşınan seçimin sol kenarı, ortası ve sağ kenarı (üst, orta, alt) öteki ögelerin aynı
+// çizgileriyle, etiketin kenarları ve ortasıyla, kesim çizgisiyle bölünmüşse parçaların kenar ve
+// ortalarıyla karşılaştırılır. Yakınsa (ekranda ~7 piksel) o hizaya oturur ve çizgi görünür.
+// Alt tuşu basılıyken (bilgisayarda) hizalama yapılmaz.
+function alignTargets(moving) {
+  const W = rendered.width;
+  const H = rendered.height;
+  const xs = [0, W / 2, W];
+  const ys = [0, H / 2, H];
+  const cuts = cutsOf(state.doc);
+  if (cuts && !cuts.repeat) {
+    for (let i = 0; i < cuts.cols; i++) xs.push(((i + 0.5) * W) / cuts.cols, (i * W) / cuts.cols);
+    for (let i = 0; i < cuts.rows; i++) ys.push(((i + 0.5) * H) / cuts.rows, (i * H) / cuts.rows);
+  }
+  const ids = new Set(moving.map((el) => el.id));
+  for (const el of state.doc.elements) {
+    if (ids.has(el.id)) continue;
+    const box = rendered.boxes.get(el.id);
+    if (!box) continue;
+    const b = boundsOf([box]);
+    xs.push(b.x, b.x + b.w / 2, b.x + b.w);
+    ys.push(b.y, b.y + b.h / 2, b.y + b.h);
+  }
+  return { xs: [...new Set(xs.map((v) => Math.round(v * 2) / 2))], ys: [...new Set(ys.map((v) => Math.round(v * 2) / 2))] };
+}
+
+// start: seçimin başlangıç kenarı, size: boyu (nokta). Taşınmış konumdaki üç çizgiden hedefe en
+// yakın olanın farkı; eşik içinde değilse null.
+function nearestAlign(start, size, targets, limit) {
+  let best = null;
+  for (const c of [start, start + size / 2, start + size]) {
+    for (const t of targets) {
+      const d = t - c;
+      if (Math.abs(d) <= limit && (best === null || Math.abs(d) < Math.abs(best))) best = d;
+    }
+  }
+  return best;
+}
+
+function showSnapGuides(bx, by, bw, bh) {
+  const box = $('snapGuides');
+  const t = drag?.targets;
+  if (!t) { box.replaceChildren(); return; }
+  const k = overlay.clientWidth / rendered.width;
+  const lines = [];
+  const hit = (start, size, targets) => {
+    const out = new Set();
+    for (const c of [start, start + size / 2, start + size]) {
+      for (const v of targets) if (Math.abs(v - c) < 0.75) out.add(v);
+    }
+    return out;
+  };
+  for (const v of hit(bx, bw, t.xs)) lines.push(h('i', { class: 'v', style: `left:${v * k}px` }));
+  for (const v of hit(by, bh, t.ys)) lines.push(h('i', { class: 'h', style: `top:${v * k}px` }));
+  box.replaceChildren(...lines);
+}
+
 function moveBy(dx, dy) {
   const { ref, snapshot, bounds } = drag;
   const o = snapshot.find(([el]) => el === ref)[1];
+  let ax = snap(o.x + dx) - o.x;
+  let ay = snap(o.y + dy) - o.y;
+  if (drag.targets && !drag.free) {
+    const limit = Math.max(2, 7 / (overlay.clientWidth / rendered.width)); // ~7 ekran pikseli, nokta
+    const sx = nearestAlign(bounds.x + dx * DPMM, bounds.w, drag.targets.xs, limit);
+    const sy = nearestAlign(bounds.y + dy * DPMM, bounds.h, drag.targets.ys, limit);
+    if (sx !== null) ax = dx + sx / DPMM;
+    if (sy !== null) ay = dy + sy / DPMM;
+  }
   // Seçim etiketin dışına tamamen kaçmasın: en az 1 mm'si içeride kalır.
   const bx = bounds.x / DPMM;
   const by = bounds.y / DPMM;
-  const mx = Math.min(state.doc.width - 1 - bx, Math.max(1 - bounds.w / DPMM - bx, snap(o.x + dx) - o.x));
-  const my = Math.min(state.doc.height - 1 - by, Math.max(1 - bounds.h / DPMM - by, snap(o.y + dy) - o.y));
+  const mx = Math.min(state.doc.width - 1 - bx, Math.max(1 - bounds.w / DPMM - bx, ax));
+  const my = Math.min(state.doc.height - 1 - by, Math.max(1 - bounds.h / DPMM - by, ay));
   for (const [el, orig] of snapshot) {
     el.x = r3(orig.x + mx);
     el.y = r3(orig.y + my);
   }
+  showSnapGuides(bounds.x + mx * DPMM, bounds.y + my * DPMM, bounds.w, bounds.h);
 }
 
 // Orantılı boyutlanan ögelerde tutamacın hangi yöne çekildiği önemli değildir:
@@ -1118,6 +1188,7 @@ overlay.addEventListener('pointermove', (e) => {
   } else {
     const dx = (pt.x - drag.start.x) / DPMM;
     const dy = (pt.y - drag.start.y) / DPMM;
+    drag.free = e.altKey;
     if (drag.mode === 'move') moveBy(dx, dy);
     else if (drag.els.length === 1) resizeOne(drag.els[0], drag.snapshot[0][1], dx, dy);
     else scaleSelection(dx, dy);

@@ -116,6 +116,10 @@ Seçili ögenin köşelerinde dört denetim durur: sol üstte sil, sağ üstte d
 boyutlandırma tutamacı, birden çok öge seçiliyken sol altta grupla / grubu çöz. Ögeler merkezine göre
 büyüyüp küçülür; paneldeki boyut alanları da aynı şekilde çalışır.
 
+- **Hizalama kılavuzları:** sürüklenen ögenin sol kenarı, ortası ya da sağ kenarı (üst, orta, alt)
+  başka bir ögenin aynı çizgisine, etiketin kenarına ya da ortasına (kesim çizgileri varsa parçaların
+  kenar ve ortalarına) yaklaşınca öge oraya oturur ve o hizada ince pembe bir çizgi görünür. Böylece
+  yazılar aynı hizaya, simgeler aynı merkeze kolayca gelir. Bilgisayarda Alt basılı tutulursa hizalama yapılmaz.
 - **Döndürme:** rozete dokunmak ögeyi 90° çevirir; rozeti sürüklemek serbest döndürür. Açı
   45°'nin katlarına yaklaşınca yakalanır; tam 0°, 90°, 180° ve 270°'de yatay ve dikey eksen
   çizgileri, 45°'lik ara açılarda çapraz çizgiler görünür. Açı **Düzenle** panelinden de yazılabilir.
