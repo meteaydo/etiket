@@ -179,6 +179,47 @@ try:
     # kalıcı
     pg.reload(); pg.wait_for_timeout(700)
     assert pg.inner_text('#stageInfo') == '20 × 15 mm ×4'
+    # ---- kart açıkken etiket düzenlenir: kart ekranı kapatmaz, kopyalar hemen izler ----
+    pg.locator('#btnAdd').tap(); pg.wait_for_timeout(200); pg.locator('[data-add=cuts]').tap(); pg.wait_for_timeout(400)
+    assert pg.locator('#cutsDialog').is_visible() and pg.locator('#cutsDialog .grip').is_visible()
+    assert not pg.evaluate("document.getElementById('cutsDialog').matches(':modal')")
+    cb_ = pg.locator('#cutsDialog').bounding_box(); ob = pg.locator('#overlay').bounding_box()
+    assert ob['y'] + ob['height'] <= cb_['y'] + 1, (ob, cb_)  # etiket kartın üstünde kalır
+    before = pg.evaluate(DOC)['elements'][0]
+    TOP = """(() => { const c = document.getElementById('tiles'); const x = c.getContext('2d');
+      const w = c.width / 2, h = c.height / 2; const d = x.getImageData(w, 0, w, h).data; let top = h;
+      for (let y = 0; y < h - 8; y++) { for (let i = 8; i < w - 8; i++) { const p = (y * w + i) * 4; if (d[p + 3] > 0 && d[p] < 160) { top = y; break; } } if (top < h) break; }
+      return top / h; })()"""
+    top0 = pg.evaluate(TOP)
+    cdp = ctx.new_cdp_session(pg)
+    gx, gy = ob['x'] + ob['width'] / 2, ob['y'] + ob['height'] * 0.35
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': gx, 'y': gy, 'id': 1}]})
+    for i in range(1, 9):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': gx, 'y': gy + ob['height'] * 0.12 * i / 8, 'id': 1}]})
+        pg.wait_for_timeout(20)
+    # sürüklerken kopyalar da yeni konumu gösteriyor (sağ üst kopyada koyu noktalar aşağı kaydı)
+    mid = pg.evaluate("""(() => { const c = document.getElementById('tiles'); const x = c.getContext('2d');
+      const w = c.width / 2, h = c.height / 2; const d = x.getImageData(w, 0, w, h).data; let top = h;
+      for (let y = 0; y < h - 8; y++) { for (let i = 8; i < w - 8; i++) { const p = (y * w + i) * 4; if (d[p + 3] > 0 && d[p] < 160) { top = y; break; } } if (top < h) break; }
+      return top / h; })()""")
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    pg.wait_for_timeout(500)
+    after = pg.evaluate(DOC)['elements'][0]
+    assert after['y'] > before['y'] + 0.5, (before['y'], after['y'])
+    assert mid > top0 + 0.05, (top0, mid)  # kopya sürüklerken izledi
+    # kartta bir seçim değişince yapılan taşıma kaybolmaz
+    pg.locator('#cutsStyle [data-style=dot]').tap(); pg.wait_for_timeout(300)
+    assert abs(pg.evaluate(DOC)['elements'][0]['y'] - after['y']) < 0.01
+    # kart tutamacından aşağı çekilince kapanır
+    gb = pg.locator('#cutsDialog .grip').bounding_box()
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': gb['x'] + 30, 'y': gb['y'] + 8, 'id': 1}]})
+    for i in range(1, 9):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': gb['x'] + 30, 'y': gb['y'] + 8 + 50 * i, 'id': 1}]})
+        pg.wait_for_timeout(16)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    pg.wait_for_timeout(500)
+    assert not pg.locator('#cutsDialog').is_visible()
+
     b.close()
 finally:
     srv.terminate()

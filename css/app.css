@@ -304,11 +304,16 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* ---------- Alt panel ve sekmeler ---------- */
 .dock { flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
 .sheet {
-  height: min(43dvh, 370px);
+  height: var(--sheet-h, min(43dvh, 370px)); /* tutamaçla ayarlanan yükseklik */
   display: flex; flex-direction: column; min-height: 0;
   border-top: 1px solid var(--line);
 }
 .dock.collapsed .sheet { display: none; }
+.sheet > .grip { margin-bottom: -8px; }
+.sheet.dragging, .sheet.dragging * { user-select: none; -webkit-user-select: none; cursor: ns-resize; }
+.sheet > .sheet-head { touch-action: pan-x; }
+/* Ekranı kapatmadan açılan kart (kesim çizgileri): etiket düzenlenmeye devam eder */
+.picker:not(:modal) { z-index: 25; box-shadow: 0 -6px 24px rgba(18, 24, 28, 0.12); }
 .sheet-head {
   flex: none;
   display: flex; align-items: center; justify-content: space-between;
@@ -574,6 +579,7 @@ body.typing .dock.collapsed .sheet { display: flex; }
   .dock { border-left: 1px solid var(--line); }
   .sheet, .dock.collapsed .sheet { display: flex; flex: 1; height: auto; border-top: 0; }
   #btnCollapse { display: none; }
+  .sheet > .grip { display: none; }
   .sheet-head { padding: 12px 16px 0 20px; }
   .sheet-body { padding: 4px 20px 24px; }
   .presets { margin: 0 -20px; padding-left: 20px; padding-right: 20px; flex-wrap: wrap; }

@@ -367,7 +367,7 @@ function draw() {
 // ---------- Öteki parçalar ----------
 // Her parçaya aynı tasarımda etiketin tamamı görünür: düzenlenen parça sol üstte, ötekiler biraz
 // soluk kopyalar (sıra numarası varsa her biri kendi numarasıyla), aralarında kesim çizgileri.
-// Kopyalara dokunmak boş yere dokunmak sayılır. Sürüklerken kopyalar kısa aralıklarla güncellenir.
+// Kopyalara dokunmak boş yere dokunmak sayılır. Sürüklerken kopyalar her karede güncellenir.
 let tilesTimer = 0;
 let tilesQueued = false;
 const tileScratch = document.createElement('canvas');
@@ -377,10 +377,11 @@ function scheduleTiles() {
     if (t.width > 1) { t.width = 1; t.height = 1; }
     return;
   }
-  if (!drag) { clearTimeout(tilesTimer); tilesQueued = false; drawTiles(); return; }
+  if (!drag) { cancelAnimationFrame(tilesTimer); tilesQueued = false; drawTiles(); return; }
+  // sürüklerken her karede (kopyalar ögeyi anında izler)
   if (tilesQueued) return;
   tilesQueued = true;
-  tilesTimer = setTimeout(() => { tilesQueued = false; drawTiles(); }, 80);
+  tilesTimer = requestAnimationFrame(() => { tilesQueued = false; drawTiles(); });
 }
 
 function drawTiles() {
@@ -1754,8 +1755,16 @@ function openSheet(d) {
   relayoutStage();
 }
 
-for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
-  d.classList.add('sizable');
+// Kartın üst kenarına tutamaç ekler; tutamaç ve üst kısım (başlık, arama, kategori şeridi)
+// sürüklenerek kart uzatılır, kısaltılır, aşağı çekilince kapanır.
+//   setHeight(px): yüksekliği uygula   minH: en kısa boy   close(): kapat
+//   slideBelow: en kısa boyun altında kart parmağı izleyerek aşağı kaysın mı
+//   zones: tutamaç dışında tutulabilen bölgeler (seçici)   onEnd: sürükleme bitince
+function attachSheetDrag(d, {
+  setHeight = (px) => setSheetHeight(d, px), minH = SHEET_MIN, close = () => d.close(),
+  slideBelow = true, zones: zoneSel = ':scope > .icon-top, :scope > .chips, :scope > .hint, :scope > header',
+  onEnd = () => {},
+} = {}) {
   const grip = h('div', {
     class: 'grip', role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal',
     'aria-label': 'Kartın yüksekliği: yukarı ya da aşağı sürükleyin, kapatmak için aşağı çekin',
@@ -1776,6 +1785,7 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
   let dragging = null; // sürüklemeyi yürüten bölge
   let pending = null; // bölgede başlayıp henüz sürüklemeye dönmemiş dokunuş
   const slide = (px, animate) => {
+    if (!slideBelow) return;
     d.style.transition = animate ? 'transform 0.16s ease-out' : '';
     d.style.transform = px > 0 ? `translateY(${px}px)` : '';
   };
@@ -1794,12 +1804,12 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
     raw = startH + startY - e.clientY;
     track.push([e.timeStamp, e.clientY]);
     if (track.length > 6) track.shift();
-    if (raw >= SHEET_MIN) {
+    if (raw >= minH) {
       slide(0);
-      setSheetHeight(d, raw);
+      setHeight(raw);
     } else {
-      if (d.offsetHeight !== SHEET_MIN) setSheetHeight(d, SHEET_MIN);
-      slide(SHEET_MIN - raw);
+      if (d.offsetHeight !== minH) setHeight(minH);
+      slide(minH - raw);
       relayoutStage();
     }
   };
@@ -1811,13 +1821,15 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
     const dt = e.timeStamp - t0;
     const speed = dt > 0 ? (e.clientY - y0) / dt : 0; // px/ms, aşağı doğru artı
     const flick = e.type === 'pointerup' && speed > 1 && e.clientY - startY > 40;
-    if (e.type === 'pointerup' && (raw < SHEET_MIN - 60 || flick)) {
+    // kayarak inmeyen kart (Düzenle paneli) en kısa boyunun altına çekilince kapanır
+    if (e.type === 'pointerup' && (raw < minH - (slideBelow ? 60 : 20) || flick)) {
       slide(window.innerHeight, true);
-      setTimeout(() => d.close(), 160);
-    } else if (raw < SHEET_MIN) {
+      setTimeout(close, slideBelow ? 160 : 0);
+    } else if (raw < minH) {
       slide(0, true);
       setTimeout(relayoutStage, 170);
     }
+    onEnd();
   };
   // Sürüklemenin bittiği yerdeki düğmeye basılmış sayılmasın.
   const swallowClick = () => {
@@ -1826,7 +1838,7 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
     setTimeout(() => d.removeEventListener('click', stop, { capture: true }), 400);
   };
 
-  const zones = [grip, ...d.querySelectorAll(':scope > .icon-top, :scope > .chips, :scope > .hint, :scope > header')];
+  const zones = [grip, ...d.querySelectorAll(zoneSel)];
   for (const zone of zones) {
     zone.classList.add('drag-zone');
     zone.addEventListener('pointerdown', (e) => {
@@ -1867,8 +1879,15 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();
     d.dataset.sized = '1';
-    setSheetHeight(d, d.offsetHeight + (e.key === 'ArrowUp' ? 48 : -48));
+    setHeight(d.offsetHeight + (e.key === 'ArrowUp' ? 48 : -48));
+    onEnd();
   });
+  return grip;
+}
+
+for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog'), $('cutsDialog')]) {
+  d.classList.add('sizable');
+  attachSheetDrag(d);
   d.addEventListener('close', () => {
     d.style.height = '';
     d.style.transform = '';
@@ -1876,6 +1895,34 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
     relayoutStage();
   });
 }
+
+// Düzenle paneli (telefonda alttaki panel): tutamaçtan ya da başlığından sürüklenerek uzatılıp
+// kısaltılır, aşağı çekilince kapanır; seçilen yükseklik hatırlanır. Geniş ekranda panel yandadır.
+const PANEL_KEY = 'etiket-yazici.panel';
+const PANEL_MIN = 140;
+function setPanelHeight(px) {
+  const tabs = $('tabs').offsetHeight;
+  const max = Math.max(PANEL_MIN, window.innerHeight - $('liner').getBoundingClientRect().top - 150 - tabs);
+  const hgt = Math.round(Math.min(max, Math.max(PANEL_MIN, px)));
+  $('sheet').style.setProperty('--sheet-h', `${hgt}px`);
+  relayoutStage();
+  return hgt;
+}
+attachSheetDrag($('sheet'), {
+  setHeight: setPanelHeight,
+  minH: PANEL_MIN,
+  slideBelow: false,
+  zones: ':scope > .sheet-head',
+  close: () => { if (!$('dock').classList.contains('collapsed')) setTab(activeTab, { toggle: true }); relayoutStage(); },
+  onEnd: () => {
+    const v = parseInt($('sheet').style.getPropertyValue('--sheet-h'), 10);
+    try { if (v) localStorage.setItem(PANEL_KEY, String(v)); } catch { /* saklanamadı */ }
+  },
+});
+try {
+  const saved = parseInt(localStorage.getItem(PANEL_KEY), 10);
+  if (saved) $('sheet').style.setProperty('--sheet-h', `${saved}px`);
+} catch { /* yok */ }
 window.addEventListener('resize', () => {
   const d = document.querySelector('dialog.sizable[open]');
   if (d && d.offsetHeight > sheetMax()) setSheetHeight(d, sheetMax());
@@ -3162,11 +3209,33 @@ function openCutsDialog() {
   };
   // Bölme yoksa 2 × 2 ile başla: 40 × 30 etiketten 20 × 15 dört parça
   cutsDraft = cutsOf(d) ? { ...cutsOf(d) } : { cols: 2, rows: 2, style: 'dot', repeat: false };
-  $('cutsDialog').showModal();
+  // Kart ekranı kapatmaz: açıkken etiketteki ögeler taşınıp düzenlenebilir, kopyalar hemen izler.
+  const dlg = $('cutsDialog');
+  delete dlg.dataset.sized;
+  delete dlg.dataset.fitted;
+  dlg.show();
   applyCuts();
+  fitSheet(dlg);
 }
 
+// Kart açıkken etikette yapılan düzenlemeler korunur: bir seçim değişince hesap, kartın
+// açıldığı hâlden değil son hâlden yapılır.
+let cutsApplied = null;
+function rebaseCuts() {
+  const d = state.doc;
+  if (cutsApplied === null || JSON.stringify(d.elements) === cutsApplied) return;
+  Object.assign(cutsBase, {
+    elements: JSON.stringify(d.elements), width: d.width, height: d.height, cuts: d.cuts ? { ...d.cuts } : null,
+  });
+  lastCutsFit = null;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('cutsDialog').open && !document.querySelector('dialog:modal')) $('cutsDialog').close();
+});
+
 function applyCuts() {
+  rebaseCuts();
   const d = state.doc;
   const base = cutsBase;
   // pencere açıldığındaki hâle dön
@@ -3198,6 +3267,7 @@ function applyCuts() {
   selection = selection.filter((id) => d.elements.some((el) => el.id === id));
   syncDocInputs();
   refreshAll();
+  cutsApplied = JSON.stringify(d.elements);
   syncCutsDialog();
 }
 
@@ -3248,6 +3318,7 @@ $('cutsDialog').addEventListener('close', () => {
   const changed = JSON.stringify({ e: d.elements, w: d.width, h: d.height, c: d.cuts }) !== cutsBase.json;
   const base = cutsBase;
   cutsBase = null;
+  cutsApplied = null;
   if (!changed) return;
   if (base.width !== d.width || base.height !== d.height) {
     lastCutsFit = { from: base.elements, fromW: base.width, fromH: base.height,

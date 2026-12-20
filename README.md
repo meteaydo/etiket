@@ -160,7 +160,9 @@ Yazım hatası ("bahrat"), ekler ("baharatlar"), Türkçe harfsiz yazım ("kedi 
 sözcükler ("hap" → ilaç şablonları) da sonuç getirir; tam eşleşenler önce, benzerleri "Benzer
 şablonlar" başlığı altında gelir.
 
-Şablon, simge ve yazı tipi kartları üst kenarlarındaki tutamaçtan sürüklenerek uzatılıp
+Telefonda alttaki **Düzenle** paneli (Ayarlar da) üstündeki tutamaçtan ya da başlığından sürüklenerek
+uzatılıp kısaltılır, aşağı çekilince kapanır; seçilen yükseklik hatırlanır.
+Şablon, simge, yazı tipi ve kesim çizgisi kartları üst kenarlarındaki tutamaçtan sürüklenerek uzatılıp
 kısaltılır; etiket kartın üstünde kalan alana sığacak şekilde küçülüp büyür. Tutmak için kartın
 üst kısmının tamamı (başlık, arama kutusu, kategori düğmeleri) kullanılabilir; dokunmak yine
 düğmeye basar, yana kaydırmak kategori şeridini kaydırır. Kart aşağı çekilip bırakılırsa ya da
@@ -271,7 +273,8 @@ Elinizdeki etiket basacağınız şey için büyükse (örneğin 40 × 30 mm rul
   kopyalarıdır (sıra numarası varsa her biri kendi numarasıyla); kopyaya dokunmak seçimi bırakır.
   Bölme kaldırılınca ögeler eski boylarına döner.
 
-Rulodaki etiket değişmez (Ayarlar'da 40 × 30 kalır). Dik / yatay düğmesiyle bölme de döner; PDF'te
+Kesim çizgisi kartı ekranı kapatmaz: kart açıkken etiketteki ögeler taşınıp düzenlenebilir, kopyalar
+anında izler. Rulodaki etiket değişmez (Ayarlar'da 40 × 30 kalır). Dik / yatay düğmesiyle bölme de döner; PDF'te
 "aynı tasarım" seçiliyse tek parça boyunda etiketler dizilir. 1 × 1 seçilince çizgiler kalkar.
 
 ### Dik / yatay
