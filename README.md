@@ -116,6 +116,8 @@ Seçili ögenin köşelerinde dört denetim durur: sol üstte sil, sağ üstte d
 boyutlandırma tutamacı, birden çok öge seçiliyken sol altta grupla / grubu çöz. Ögeler merkezine göre
 büyüyüp küçülür; paneldeki boyut alanları da aynı şekilde çalışır.
 
+- **Boş yere dokunma:** etiketin boş bir yerine ya da etiketin dışındaki gri alana dokunmak seçimi
+  bırakır; boş yere iki kez hızlıca dokunmak (bilgisayarda çift tıklamak) etiketi ekrana sığdırır.
 - **Hizalama kılavuzları:** sürüklenen ögenin sol kenarı, ortası ya da sağ kenarı (üst, orta, alt)
   başka bir ögenin aynı çizgisine, etiketin kenarına ya da ortasına (kesim çizgileri varsa parçaların
   kenar ve ortalarına) yaklaşınca öge oraya oturur ve o hizada ince pembe bir çizgi görünür. Böylece

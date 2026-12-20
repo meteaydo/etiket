@@ -81,7 +81,10 @@ with sync_playwright() as p:
     pg.screenshot(path=T+'g3_multi.png')
     tap_label(pg, 0.5, 19/30); assert pg.locator('#outlines i').count() == 1      # ikinci dokunuş çıkarır
     tap_label(pg, 0.5, 19/30); assert pg.locator('#outlines i').count() == 2
-    tap_label(pg, 0.96, 0.97); assert pg.locator('#outlines i').count() == 2      # boş yer seçimi bozmaz
+    tap_label(pg, 0.96, 0.97); assert pg.locator('#outlines i').count() == 0 and pg.locator('#sel').is_hidden()  # boş yer seçimi bırakır
+    pg.wait_for_timeout(400)  # ardından gelen dokunuş çift dokunuş sayılmasın
+    if pg.get_attribute('#btnMulti', 'aria-pressed') != 'true': pg.locator('#btnMulti').tap(); pg.wait_for_timeout(200)
+    tap_label(pg, 0.5, 9/30); tap_label(pg, 0.5, 19/30); assert pg.locator('#outlines i').count() == 2
     # birlikte taşı
     a = els(pg); o = rect(pg, '#overlay'); mm = o['w'] / 40
     x0, y0 = o['x'] + o['w']*0.5, o['y'] + o['h']*9/30

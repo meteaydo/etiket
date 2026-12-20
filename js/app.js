@@ -918,12 +918,7 @@ overlay.addEventListener('pointerdown', (e) => {
     // Seçili öge üst üste binen başka bir ögenin altında kalsa bile onu taşımaya devam et.
     const el = hitTest(pt, touch, selection) || hitTest(pt, touch);
     const adding = multiMode || e.shiftKey || e.ctrlKey || e.metaKey;
-    if (!el) {
-      // Yakınlaştırılmışken boş yere basmak kaydırma başlatır; seçim ancak parmak
-      // kaymadan kalkarsa (dokunma) bırakılır. Çoklu seçimde boş yer seçimi bozmaz.
-      if (view.zoom <= 1 && !adding) select(null);
-      return;
-    }
+    if (!el) return; // boş yer: dokunma ise seçim bırakılır, çift dokunma sığdırır (aşağıda)
     const was = isSelected(el.id);
     if (adding) {
       // Çoklu seçim: dokunulan birim seçime eklenir; zaten seçiliyse dokunuş onu çıkarır.
@@ -1264,18 +1259,38 @@ liner.addEventListener('pointerdown', (e) => {
   if (fingers.size > 2 || pinch) return;
   cancelDrag(); // ilk parmak bir ögeyi oynattıysa geri al
   panDrag = null;
+  emptyTap = null; // iki parmak: dokunma değil
+  lastEmptyTap = null;
   const [a, b] = [...fingers.values()];
   pinch = { dist: distance(a, b), zoom: view.zoom, panX: view.panX, panY: view.panY, point: midpoint(a, b) };
   scheduleDraw();
 }, true);
 
-// Yakınlaştırılmışken boş yere basıp sürüklemek etiketi kaydırır.
+// Boş yere (etiketin boş kısmına ya da dışındaki gri alana) dokunmak seçimi bırakır; iki kez
+// hızlıca dokunmak etiketi ekrana sığdırır. Yakınlaştırılmışken boş yerden sürüklemek kaydırır;
+// parmak kaydıysa dokunma sayılmaz.
+let emptyTap = null; // { id, x, y }: boş yere basılan parmak
+let lastEmptyTap = null; // { x, y, t }: önceki boş dokunuş (çift dokunuş için)
 liner.addEventListener('pointerdown', (e) => {
   if (e.target === editor) return;
   if (e.target === liner) stopEditing(); // etiketin dışındaki boşluğa dokunmak yazmayı bitirir
-  if (drag || pinch || view.zoom <= 1 || e.button > 0) return;
+  if (drag || pinch || e.button > 0 || e.target.closest?.('button')) return;
+  emptyTap = { id: e.pointerId, x: e.clientX, y: e.clientY, keep: e.shiftKey || e.ctrlKey || e.metaKey };
+  if (view.zoom <= 1) return;
   panDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, panX: view.panX, panY: view.panY, moved: false };
 });
+
+function emptyTapped(e) {
+  const now = performance.now();
+  const prev = lastEmptyTap;
+  if (prev && now - prev.t < 350 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 40) {
+    lastEmptyTap = null;
+    resetView(); // çift dokunuş: etiketi ekrana sığdır
+    return;
+  }
+  lastEmptyTap = { x: e.clientX, y: e.clientY, t: now };
+  if (!emptyTap.keep && selection.length) select(null);
+}
 
 window.addEventListener('pointermove', (e) => {
   if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1302,10 +1317,12 @@ function liftFinger(e) {
     layoutStage();
     scheduleDraw(); // önizlemeyi yeni ölçekte keskin çiz
   }
-  if (panDrag && e.pointerId === panDrag.id) {
-    if (!panDrag.moved && e.type === 'pointerup' && !multiMode) select(null);
-    panDrag = null;
+  if (emptyTap && e.pointerId === emptyTap.id) {
+    const still = Math.hypot(e.clientX - emptyTap.x, e.clientY - emptyTap.y) < 6 && !panDrag?.moved;
+    if (still && e.type === 'pointerup' && !pinch && fingers.size === 0) emptyTapped(e);
+    emptyTap = null;
   }
+  if (panDrag && e.pointerId === panDrag.id) panDrag = null;
 }
 window.addEventListener('pointerup', liftFinger);
 window.addEventListener('pointercancel', liftFinger);
