@@ -239,8 +239,8 @@ saklanır; tarayıcı verileri silinirse onlar da silinir.
 
 ### Tarih ve saat
 
-**Ekle › Tarih ve saat** o anki tarih ve saati yazı olarak ekler (ör. `20.12.2026 23:14`). Sıradan bir
-yazıdır: dokunup değiştirilebilir, boyutu ve yazı tipi ayarlanabilir.
+**Ekle › Tarih ve saat** o anki tarihi (üstte) ve saati (altta, biraz küçük) iki ayrı yazı olarak ekler (ör. `20.12.2026` ve `23:14`). Sıradan
+yazılardır: dokunup değiştirilebilir, ayrı ayrı taşınıp boyutlandırılabilir.
 
 ### Sıra numarası
 

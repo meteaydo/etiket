@@ -23,16 +23,24 @@ try:
     before = pg.evaluate("(() => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; })()")
     pg.locator('[data-add=datetime]').tap(); pg.wait_for_timeout(500)
     els = pg.evaluate(DOC)['elements']
-    t = els[-1]
-    assert t['type'] == 'text' and re.fullmatch(r'\d\d\.\d\d\.\d{4} \d\d:\d\d', t['text']), t
-    assert t['text'][:10] == before[:10], (t['text'], before)
-    assert pg.locator('#sel').is_visible()
-    # etiketin içinde
+    d, t = els[-2], els[-1]
+    assert d['type'] == t['type'] == 'text', (d, t)
+    assert re.fullmatch(r'\d\d\.\d\d\.\d{4}', d['text']) and d['text'] == before[:10], (d, before)
+    assert re.fullmatch(r'\d\d:\d\d', t['text']), t
+    assert t['size'] < d['size'], (d['size'], t['size'])     # saat biraz küçük
+    assert t['y'] > d['y'] + d['size'] * 0.9, (d, t)          # saat altta
+    # ikisi de etiketin içinde, birlikte seçili ve ortalı
+    assert pg.locator('#outlines i').count() == 2
     sb = pg.locator('#sel').bounding_box(); ob = pg.locator('#overlay').bounding_box()
     assert sb['x'] >= ob['x'] - 6 and sb['x'] + sb['width'] <= ob['x'] + ob['width'] + 6, (sb, ob)
+    # ikisi de etiketin içinde (altta yer olmasa da)
+    ins = pg.evaluate("[...document.querySelectorAll('#outlines i')].map(i => i.getBoundingClientRect().bottom)")
+    assert max(ins) <= ob['y'] + ob['height'] + 1, (ins, ob)
+    boxes = pg.evaluate("[...document.querySelectorAll('#outlines i')].map(i => { const r = i.getBoundingClientRect(); return r.left + r.width / 2; })")
+    assert abs(boxes[0] - boxes[1]) < 2, boxes
     pg.screenshot(path=HERE + 'datetime_added.png')
     pg.locator('#btnUndo').tap(); pg.wait_for_timeout(300)
-    assert len(pg.evaluate(DOC)['elements']) == len(els) - 1
+    assert len(pg.evaluate(DOC)['elements']) == len(els) - 2  # tek adımda ikisi birden geri alınır
     b.close()
 finally:
     srv.terminate()

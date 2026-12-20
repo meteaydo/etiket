@@ -3005,14 +3005,41 @@ function syncDocInputs() {
 }
 
 // ---------- Tarih ve saat ----------
-// Ekle › Tarih ve saat: o anki tarih ve saat yazı olarak eklenir (ör. 20.12.2026 23:14).
+// Ekle › Tarih ve saat: o anki tarih (üstte) ve saat (altta, biraz küçük) iki ayrı yazı olarak
+// eklenir (ör. 20.12.2026 / 23:14). İkisi alt alta ortalanır ve birlikte seçili gelir.
 const pad2 = (n) => String(n).padStart(2, '0');
-function nowText(d = new Date()) {
-  return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-}
+const dateText = (d) => `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
+const timeText = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 function addDateTime() {
+  const now = new Date();
   const size = Math.max(2.5, Math.min(4, Math.round(state.doc.height * 0.16 * 4) / 4));
-  addElement({ type: 'text', x: 2, y: 2, size, bold: false, align: 'center', font: 'inter', text: nowText() });
+  const small = Math.max(2, Math.round(size * 0.8 * 4) / 4);
+  const base = { type: 'text', x: 2, bold: false, align: 'center', font: 'inter' };
+  const list = [
+    { ...base, y: 2, size, text: dateText(now) },
+    { ...base, y: 2 + size * 1.3, size: small, text: timeText(now) },
+  ];
+  addElements(list);
+  // ikisi de kendi ortasından etiketin ortasına (grup olarak ortalanınca kısa olan sola kayar)
+  const cx = rendered.width / 2;
+  let moved = false;
+  for (const el of list) {
+    const b = rendered.boxes.get(el.id);
+    if (b && recenter([el], { x: cx, y: b.y + b.h / 2 })) moved = true;
+  }
+  if (moved) draw();
+  // Etiketin dışına taşmasın: altta yer yoksa ikisi birlikte yukarı alınır (öteki yazıların
+  // üstüne binse bile görünür kalır).
+  const all = boundsOf(list.map((el) => rendered.boxes.get(el.id)).filter(Boolean));
+  const pad = DPMM; // 1 mm
+  const over = all.y + all.h - (rendered.height - pad);
+  if (over > 0) {
+    const dy = Math.min(over, Math.max(0, all.y - pad)) / DPMM;
+    for (const el of list) el.y = r3(el.y - dy);
+    moved = true;
+    draw();
+  }
+  if (moved) persist();
 }
 
 // ---------- Sıra numarası ----------
