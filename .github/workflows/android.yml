@@ -32,6 +32,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle # indirilen kütüphaneler saklanır: her derlemede yeniden indirilmez
 
       - name: Web dosyaları ve Android projesi
         run: |
@@ -39,9 +40,20 @@ jobs:
           npm run www
           npx cap sync android
 
+      # Maven Central bazen "429 Too Many Requests" döndürür; geçici olduğu için bekleyip yeniden denenir.
       - name: Deneme APK'sı
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../build.log; test ${PIPESTATUS[0]} -eq 0
+        run: |
+          set +e # başarısız denemede durma, yeniden dene
+          : > ../build.log
+          for try in 1 2 3; do
+            echo "== deneme $try ==" | tee -a ../build.log
+            ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee -a ../build.log
+            [ ${PIPESTATUS[0]} -eq 0 ] && exit 0
+            grep -q "status code 429\|Could not resolve\|Read timed out\|Connection reset" ../build.log || exit 1
+            sleep $((try * 60))
+          done
+          exit 1
 
       - name: İmzalı AAB (anahtar varsa)
         if: ${{ env.HAS_KEY == 'true' }}
