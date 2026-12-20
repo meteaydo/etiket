@@ -3165,22 +3165,45 @@ function syncPdfDialog() {
   drawPdfPreview(layout, pages[0] || 0, o.cut);
 }
 
-// İlk sayfanın küçük önizlemesi: etiketler gerçek görünümleriyle.
+// İlk sayfanın önizlemesi: etiketler gerçek görünümleriyle. Kağıt, kutuya en-boy oranı
+// bozulmadan sığdırılır. İki parmakla (bilgisayarda Ctrl + tekerlek) yakınlaşır, yakınken tek
+// parmakla kaydırılır; çift dokunuş ya da "Sığdır" baştaki görünüme döner.
+const pdfZoom = { s: 1, x: 0, y: 0, page: '', args: null, timer: 0, res: 1 };
+
+function pdfPreviewBox() {
+  const box = $('pdfPreviewBox');
+  const maxH = Math.round(Math.min(280, Math.max(170, window.innerHeight * 0.3)));
+  box.style.height = `${maxH + 20}px`;
+  return { w: Math.max(120, box.clientWidth - 20), h: maxH };
+}
+
 function drawPdfPreview(layout, n, cut) {
+  pdfZoom.args = [layout, n, cut];
+  const page = `${layout.pageW}x${layout.pageH}`;
+  if (page !== pdfZoom.page) { // kağıt ya da yön değişti: baştaki görünüm
+    pdfZoom.page = page;
+    Object.assign(pdfZoom, { s: 1, x: 0, y: 0 });
+  }
   const canvas = $('pdfPreview');
+  const room = pdfPreviewBox();
+  const k = Math.min(room.w / layout.pageW, room.h / layout.pageH); // CSS px / mm
+  const cssW = Math.round(layout.pageW * k);
+  const cssH = Math.round(layout.pageH * k);
+  canvas.style.width = `${cssW}px`;
+  canvas.style.height = `${cssH}px`;
+  // Yakınken daha ayrıntılı çizilir (tuval en çok 4096 nokta)
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  const box = 300;
-  const k = Math.min(box / layout.pageW, box / layout.pageH);
-  canvas.style.width = `${Math.round(layout.pageW * k)}px`;
-  canvas.style.height = `${Math.round(layout.pageH * k)}px`;
-  canvas.width = Math.round(layout.pageW * k * dpr);
-  canvas.height = Math.round(layout.pageH * k * dpr);
+  const res = Math.max(1, Math.min(pdfZoom.s, 4096 / (Math.max(cssW, cssH) * dpr)));
+  pdfZoom.res = pdfZoom.s;
+  const px = dpr * res;
+  canvas.width = Math.round(cssW * px);
+  canvas.height = Math.round(cssH * px);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const s = (canvas.width / layout.pageW); // tuval noktası / mm
   const thumb = document.createElement('canvas');
-  renderPreview(thumb, state.doc, state.doc.width * k * dpr * 1.5, 1);
-  const s = k * dpr;
+  renderPreview(thumb, state.doc, Math.min(4096, state.doc.width * s * 1.5), 1);
   ctx.imageSmoothingQuality = 'high';
   for (let i = 0; i < n; i++) {
     const { x, y } = layout.cells[i];
@@ -3188,12 +3211,117 @@ function drawPdfPreview(layout, n, cut) {
     if (cut) {
       ctx.save();
       ctx.strokeStyle = '#8a959c';
-      ctx.lineWidth = Math.max(1, dpr * 0.6);
-      ctx.setLineDash([3 * dpr, 2 * dpr]);
+      ctx.lineWidth = Math.max(1, px * 0.6);
+      ctx.setLineDash([3 * px, 2 * px]);
       ctx.strokeRect(x * s, y * s, state.doc.width * s, state.doc.height * s);
       ctx.restore();
     }
   }
+  applyPdfZoom();
+}
+
+function applyPdfZoom() {
+  const c = $('pdfPreview');
+  const z = pdfZoom;
+  z.s = Math.min(8, Math.max(1, z.s));
+  // kağıt kutunun dışına kaçmasın: kenarı en çok kutunun kenarına kadar gelir
+  const box = $('pdfPreviewBox');
+  const mx = Math.max(0, (c.offsetWidth * z.s - (box.clientWidth - 20)) / 2);
+  const my = Math.max(0, (c.offsetHeight * z.s - (box.clientHeight - 20)) / 2);
+  z.x = Math.max(-mx, Math.min(mx, z.x));
+  z.y = Math.max(-my, Math.min(my, z.y));
+  if (z.s === 1) { z.x = 0; z.y = 0; }
+  c.style.transform = `translate(${z.x}px, ${z.y}px) scale(${z.s})`;
+  box.classList.toggle('zoomed', z.s > 1.01);
+  $('pdfZoomReset').hidden = z.s <= 1.01;
+  // Ölçek oturunca keskin çiz
+  clearTimeout(z.timer);
+  if (Math.abs(z.s - z.res) > 0.25 && z.args) z.timer = setTimeout(() => drawPdfPreview(...z.args), 180);
+}
+
+// Kutunun ortasına göre bir noktayı (m) sabit tutarak ölçeği değiştirir.
+function zoomPdfAt(s, m, from = pdfZoom) {
+  const box = $('pdfPreviewBox').getBoundingClientRect();
+  const cx = box.left + box.width / 2;
+  const cy = box.top + box.height / 2;
+  const ux = (m.x - cx - from.x) / from.s;
+  const uy = (m.y - cy - from.y) / from.s;
+  pdfZoom.s = Math.min(8, Math.max(1, s));
+  pdfZoom.x = m.x - cx - pdfZoom.s * ux;
+  pdfZoom.y = m.y - cy - pdfZoom.s * uy;
+  applyPdfZoom();
+}
+
+{
+  const box = $('pdfPreviewBox');
+  let g = null; // süren hareket
+  let lastTap = 0;
+  const mid = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  box.addEventListener('touchstart', (e) => {
+    const t = e.touches;
+    if (t.length >= 2) {
+      e.preventDefault();
+      g = { kind: 'pinch', d: dist(t) || 1, m: mid(t), from: { ...pdfZoom } };
+    } else if (t.length === 1) {
+      const now = Date.now();
+      if (now - lastTap < 300) { // çift dokunuş: sığdır
+        e.preventDefault();
+        Object.assign(pdfZoom, { s: 1, x: 0, y: 0 });
+        applyPdfZoom();
+        g = null;
+        lastTap = 0;
+        return;
+      }
+      lastTap = now;
+      g = pdfZoom.s > 1.01 ? { kind: 'pan', p: { x: t[0].clientX, y: t[0].clientY }, from: { ...pdfZoom } } : null;
+    }
+  }, { passive: false });
+  box.addEventListener('touchmove', (e) => {
+    if (!g) return;
+    const t = e.touches;
+    if (g.kind === 'pinch' && t.length >= 2) {
+      e.preventDefault();
+      const m = mid(t);
+      zoomPdfAt(g.from.s * (dist(t) / g.d), g.m, g.from);
+      pdfZoom.x += m.x - g.m.x; // iki parmak birlikte kayarsa kağıt da kayar
+      pdfZoom.y += m.y - g.m.y;
+      applyPdfZoom();
+    } else if (g.kind === 'pan' && t.length === 1) {
+      e.preventDefault();
+      pdfZoom.x = g.from.x + t[0].clientX - g.p.x;
+      pdfZoom.y = g.from.y + t[0].clientY - g.p.y;
+      applyPdfZoom();
+    }
+  }, { passive: false });
+  box.addEventListener('touchend', (e) => {
+    if (!e.touches.length) g = null;
+    else if (e.touches.length === 1 && pdfZoom.s > 1.01) { // bir parmak kaldı: kaydırmaya geç
+      const t = e.touches[0];
+      g = { kind: 'pan', p: { x: t.clientX, y: t.clientY }, from: { ...pdfZoom } };
+    }
+  });
+  box.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey && pdfZoom.s <= 1.01) return;
+    e.preventDefault();
+    if (e.ctrlKey) zoomPdfAt(pdfZoom.s * Math.exp(-e.deltaY * 0.01), { x: e.clientX, y: e.clientY });
+    else { pdfZoom.x -= e.deltaX; pdfZoom.y -= e.deltaY; applyPdfZoom(); }
+  }, { passive: false });
+  // fareyle sürükleyerek kaydırma (yakınken)
+  box.addEventListener('mousedown', (e) => {
+    if (pdfZoom.s <= 1.01 || e.button !== 0) return;
+    const p = { x: e.clientX, y: e.clientY };
+    const from = { ...pdfZoom };
+    const move = (ev) => { pdfZoom.x = from.x + ev.clientX - p.x; pdfZoom.y = from.y + ev.clientY - p.y; applyPdfZoom(); };
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  });
+  $('pdfZoomReset').addEventListener('click', () => {
+    Object.assign(pdfZoom, { s: 1, x: 0, y: 0 });
+    applyPdfZoom();
+  });
+  window.addEventListener('resize', () => { if ($('pdfDialog').open && pdfZoom.args) drawPdfPreview(...pdfZoom.args); });
 }
 
 function pdfFileName() {
@@ -3263,8 +3391,9 @@ function openPdfDialog() {
     $('pdfPaper').replaceChildren(...Object.entries(PAPERS).map(([id, p]) =>
       h('button', { type: 'button', 'data-paper': id }, p.name)));
   }
-  syncPdfDialog();
+  Object.assign(pdfZoom, { s: 1, x: 0, y: 0, page: '' });
   $('pdfDialog').showModal();
+  syncPdfDialog(); // önizleme kutunun genişliğini ölçer: pencere açıldıktan sonra çizilir
 }
 
 // Yazdır düğmesi (içinde küçük bir ok var) iki seçenek açar: Yazıcıya gönder / PDF olarak kaydet.

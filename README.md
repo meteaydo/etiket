@@ -246,7 +246,7 @@ etiket değişmez; Ayarlar'da yine 40 × 30 görünür ve yazdırırken tasarım
 ortalanmış bir ızgaraya dizilir: yön **Otomatik**te sayfaya en çok etiketi sığdıran yön seçilir; **Sayfayı
 doldur** tek bir dolu sayfa verir, **Belirli sayıda** gerektiği kadar sayfa açar. Kenar boşluğu (varsayılan
 8 mm) ve etiketler arası boşluk (2 mm) değiştirilebilir; **Kesim çizgisi** her etiketin çevresine ince kesikli
-bir çizgi çizer. Pencerede ilk sayfanın önizlemesi ve sayfaya kaç etiket düştüğü görünür. Etiket yaklaşık
+bir çizgi çizer. Pencerenin üstünde ilk sayfanın önizlemesi ve sayfaya kaç etiket düştüğü görünür; önizleme iki parmakla (bilgisayarda Ctrl + tekerlek) yakınlaştırılır, çift dokunuş ya da Sığdır geri döndürür. Etiket yaklaşık
 300 dpi gri tonlu çizilir (yazıcıdaki gibi siyah-beyaz değildir), bu yüzden normal yazıcıda da net çıkar;
 etiket bir kez gömüldüğü için dolu bir A4 sayfası bile birkaç yüz KB'ı geçmez. Bilgisayarda dosya indirilir;
 Android uygulamasında paylaşma penceresi açılır (Drive'a, Dosyalar'a kaydet, e-postayla gönder, yazdır…).

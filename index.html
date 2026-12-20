@@ -361,7 +361,10 @@
       <button type="button" id="pdfClose">Kapat</button>
     </header>
     <div class="calib-body pdf-body">
-      <div class="pdf-preview"><canvas id="pdfPreview" aria-label="Sayfa önizlemesi"></canvas></div>
+      <div class="pdf-preview" id="pdfPreviewBox" title="İki parmakla yakınlaştırın">
+        <canvas id="pdfPreview" aria-label="Sayfa önizlemesi. İki parmakla yakınlaştırılabilir."></canvas>
+        <button type="button" class="pdf-zoom-reset" id="pdfZoomReset" hidden>Sığdır</button>
+      </div>
       <div class="pdf-row"><span class="pdf-label" id="pdfPaperLabel">Kağıt</span>
         <div class="seg" id="pdfPaper" role="group" aria-labelledby="pdfPaperLabel"></div></div>
       <div class="pdf-row" id="pdfOrientRow"><span class="pdf-label" id="pdfOrientLabel">Yön</span>

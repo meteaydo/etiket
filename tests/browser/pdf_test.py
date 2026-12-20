@@ -98,6 +98,40 @@ try:
     pg.locator('#pdfMode [data-mode=count]').click()
     assert pg.locator('#pdfCountRow').is_visible()
     pp = pg.evaluate("() => +document.getElementById('pdfInfo').textContent.match(/sayfada (\\d+) etiket/)[1]")
+    # A4 dikey önizleme gerçek oranında (210 × 297), kareye dönmüyor
+    bb = pg.locator('#pdfPreview').bounding_box()
+    assert abs(bb['width'] / bb['height'] - 210 / 297) < 0.02, bb
+    # iki parmakla yakınlaşır
+    cdp = ctx.new_cdp_session(pg)
+    box = pg.locator('#pdfPreviewBox').bounding_box()
+    cx, cy = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    pts = lambda d: [{'x': cx - d, 'y': cy, 'id': 1}, {'x': cx + d, 'y': cy, 'id': 2}]
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pts(20)})
+    for i in range(1, 11):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': pts(20 + 40 * i / 10)})
+        pg.wait_for_timeout(16)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    pg.wait_for_timeout(400)
+    zb = pg.locator('#pdfPreview').bounding_box()
+    assert zb['width'] > bb['width'] * 2.5, (bb, zb)  # parmaklar 3 kat açıldı
+    assert abs(zb['width'] / zb['height'] - 210 / 297) < 0.02, zb
+    assert pg.evaluate("visualViewport.scale") == 1  # sayfanın kendisi yakınlaşmadı
+    assert pg.locator('#pdfZoomReset').is_visible()
+    # keskin yeniden çizim: tuval noktası ölçekle arttı
+    assert pg.evaluate("document.getElementById('pdfPreview').width") > bb['width'] * 2 * 2
+    pg.locator('#pdfPreviewBox').screenshot(path=T + 'pdf3_zoom.png')
+    # tek parmakla kaydırılır
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': cx, 'y': cy, 'id': 1}]})
+    for i in range(1, 6):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': cx + 12 * i, 'y': cy + 8 * i, 'id': 1}]})
+        pg.wait_for_timeout(16)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    pg.wait_for_timeout(200)
+    pb = pg.locator('#pdfPreview').bounding_box()
+    assert pb['x'] > zb['x'] + 30 and pb['y'] > zb['y'] + 20, (zb, pb)
+    pg.locator('#pdfZoomReset').click(); pg.wait_for_timeout(300)
+    rb = pg.locator('#pdfPreview').bounding_box()
+    assert abs(rb['width'] - bb['width']) < 1 and pg.locator('#pdfZoomReset').is_hidden(), (bb, rb)
     pg.locator('#pdfCount').fill(str(pp + 3)); pg.wait_for_timeout(150)
     assert '2 sayfa' in pg.locator('#pdfInfo').inner_text(), pg.locator('#pdfInfo').inner_text()
     pg.locator('#pdfCut').uncheck()
