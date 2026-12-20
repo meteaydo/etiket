@@ -1422,6 +1422,86 @@ async function showTemplates(cat) {
   }
 }
 
+// ---------- Listeleri iki parmakla büyütme ----------
+// Simge ve şablon listelerinde iki parmağı açmak hücreleri büyütür (satırdaki sayı azalır),
+// kapatmak küçültür. Bilgisayarda dokunmatik yüzeyle kıstırmak ya da Ctrl + tekerlek aynı işi
+// yapar. Seçilen büyüklük hatırlanır.
+
+const GRID_ZOOM_KEY = 'etiket-yazici.izgara';
+const gridZoom = (() => {
+  try { return JSON.parse(localStorage.getItem(GRID_ZOOM_KEY)) || {}; } catch { return {}; }
+})();
+let iconSize = 44; // simge küçük resminin ekrandaki boyu (px)
+
+function pinchColumns(grid, { name, min, max, fallback, onChange }) {
+  const current = () => Number(grid.dataset.cols) || fallback();
+  const apply = (cols) => {
+    grid.dataset.cols = String(cols);
+    grid.style.setProperty('--cols', cols);
+    onChange?.(cols);
+  };
+  if (gridZoom[name]) {
+    grid.dataset.cols = String(gridZoom[name]);
+    grid.style.setProperty('--cols', gridZoom[name]);
+  }
+
+  const step = (dir, x, y) => {
+    const cols = Math.min(max, Math.max(min, current() + dir));
+    if (cols === current()) return;
+    // Parmakların altındaki hücre yerinde kalsın.
+    const hit = document.elementFromPoint(x, y);
+    const anchor = hit && grid.contains(hit) ? hit.closest('#iconGrid .cell, #tplGrid button') : null;
+    const before = anchor?.getBoundingClientRect().top;
+    apply(cols);
+    if (anchor) grid.scrollTop += anchor.getBoundingClientRect().top - before;
+    gridZoom[name] = cols;
+    try { localStorage.setItem(GRID_ZOOM_KEY, JSON.stringify(gridZoom)); } catch { /* özel kipte kayıt yok */ }
+  };
+
+  let start = 0;
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  grid.addEventListener('touchstart', (e) => { if (e.touches.length === 2) start = dist(e.touches); }, { passive: true });
+  grid.addEventListener('touchmove', (e) => {
+    if (e.touches.length !== 2 || !start) return;
+    e.preventDefault();
+    const d = dist(e.touches);
+    const r = d / start;
+    if (r > 1.3 || r < 0.77) {
+      const [a, b] = e.touches;
+      step(r > 1 ? -1 : 1, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      start = d;
+    }
+  }, { passive: false });
+  grid.addEventListener('touchend', (e) => { if (e.touches.length < 2) start = 0; });
+  let wheel = 0;
+  grid.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    wheel += e.deltaY;
+    if (Math.abs(wheel) >= 40) {
+      step(wheel < 0 ? -1 : 1, e.clientX, e.clientY);
+      wheel = 0;
+    }
+  }, { passive: false });
+  return { refresh: () => onChange?.(current()) };
+}
+
+// Simgeler: hücre genişliğine göre küçük resim boyu hesaplanır, resimler o boyda yeniden çizilir.
+const iconZoom = pinchColumns($('iconGrid'), {
+  name: 'simge', min: 2, max: 7,
+  fallback: () => getComputedStyle($('iconGrid')).gridTemplateColumns.split(' ').length || 4,
+  onChange: (cols) => {
+    const grid = $('iconGrid');
+    const inner = grid.clientWidth - 24 - 6 * (cols - 1);
+    iconSize = grid.dataset.cols && inner > 0 ? Math.round(Math.min(120, Math.max(28, (inner / cols) * 0.58))) : 44;
+    grid.style.setProperty('--icon', `${iconSize}px`);
+    grid.querySelectorAll('canvas').forEach(drawIconThumb);
+  },
+});
+
+// Şablonlar: küçük resimler etiketin kendi çözünürlüğünde, yalnızca CSS ile büyür.
+pinchColumns($('tplGrid'), { name: 'sablon', min: 1, max: 5, fallback: () => 3 });
+
 function openTemplates() {
   if (!$('tplCats').childElementCount) {
     $('tplCats').replaceChildren(...TEMPLATE_CATS.map(([id, name]) =>
@@ -1663,17 +1743,29 @@ function toggleFav(entry) {
   } catch { /* depolama doluysa favori yalnızca bu oturumda kalır */ }
 }
 
-function iconCell(entry) {
+// Simge küçük resmini o anki büyüklükte (iki parmakla değişebilir) çizer.
+function drawIconThumb(c) {
+  const entry = c.entry;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  const c = h('canvas', { width: 44 * dpr, height: 44 * dpr });
+  const px = Math.round(iconSize * dpr);
+  if (c.width === px && c.height === px && c.dataset.drawn) return;
+  c.width = px;
+  c.height = px;
+  c.dataset.drawn = '1';
   const ctx = c.getContext('2d');
+  const k = px / 44;
+  // Çerçeve örneği: küçük bir etiket oranında.
+  if (entry.border) paintBorder(ctx, entry.border, 2 * k, 7 * k, 40 * k, 30 * k, 1.6 * k);
+  else paintIcon(ctx, entry, 0, 0, px, entry.f || 'none');
+}
+
+function iconCell(entry) {
+  const c = h('canvas', {});
+  c.entry = entry;
+  drawIconThumb(c);
   const pick = h('button', { type: 'button', class: 'pick', title: entry.l, onclick: () => pickIcon(entry) }, c, h('span', {}, entry.l));
-  if (entry.border) {
-    // Çerçeve örneği: küçük bir etiket oranında. Çerçevelerde favori yıldızı yoktur.
-    paintBorder(ctx, entry.border, 2 * dpr, 7 * dpr, 40 * dpr, 30 * dpr, 1.6 * dpr);
-    return h('div', { class: 'cell' }, pick);
-  }
-  paintIcon(ctx, entry, 0, 0, 44 * dpr, entry.f || 'none');
+  // Çerçevelerde favori yıldızı yoktur.
+  if (entry.border) return h('div', { class: 'cell' }, pick);
   const star = h('button', {
     type: 'button', class: 'fav', 'aria-pressed': String(isFav(entry.k)),
     'aria-label': `${entry.l}: favorilere ekle ya da çıkar`, title: 'Favori',
@@ -1767,6 +1859,7 @@ async function openIconPicker(target = null, borders = target?.type === 'border'
   $('iconMode').hidden = borders || !!target; // değiştirirken yalnızca simge değişir
   syncIconMode();
   $('iconDialog').showModal();
+  iconZoom.refresh();
   if (borders) {
     showBorders();
     return;

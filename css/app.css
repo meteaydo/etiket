@@ -431,6 +431,7 @@ body.typing .dock.collapsed .sheet { display: flex; }
 .picker.icons .hint:empty { display: none; }
 .icon-grid {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  touch-action: pan-y; /* iki parmak sayfayı değil listeyi büyütür */
   display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); grid-auto-rows: max-content; gap: 6px; align-content: start;
   padding: 8px 12px calc(14px + env(safe-area-inset-bottom));
 }
@@ -451,7 +452,12 @@ body.typing .dock.collapsed .sheet { display: flex; }
 .icon-grid .fav .ic { width: 17px; height: 17px; }
 .icon-grid .fav[aria-pressed="true"] { color: var(--led); }
 .icon-grid .fav[aria-pressed="true"] .ic { fill: currentColor; }
-.icon-grid canvas { width: 44px; height: 44px; }
+.icon-grid canvas { width: var(--icon, 44px); height: var(--icon, 44px); }
+/* İki parmakla büyütülüp küçültülmüşse satırdaki hücre sayısı sabittir. */
+.icon-grid[data-cols] { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+.icon-grid[data-cols="6"] span, .icon-grid[data-cols="7"] span,
+.icon-grid[data-cols="6"] .fav, .icon-grid[data-cols="7"] .fav { display: none; }
+.icon-grid[data-cols="6"] .pick, .icon-grid[data-cols="7"] .pick { padding: 6px 2px; }
 .icon-grid span {
   max-width: 100%; font-size: 11px; line-height: 1.2; color: var(--muted); text-align: center;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
@@ -730,16 +736,29 @@ body.typing .label-close { display: none; }
 .picker.templates .hint:empty { display: none; }
 .tpl-grid {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start;
-  padding: 8px 12px calc(14px + env(safe-area-inset-bottom));
+  touch-action: pan-y;
+  container-type: inline-size;
+  display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); grid-auto-rows: max-content; gap: 6px; align-content: start;
+  padding: 8px 10px calc(14px + env(safe-area-inset-bottom));
 }
 .tpl-grid:focus { outline: none; }
 /* Küçük resim, etiketin kendi en-boy oranında ve kağıt gibi beyaz; zemin astar rengi. */
 .tpl-grid button {
-  min-width: 0; padding: 8px 6px 6px;
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  min-width: 0; min-height: 0; padding: 6px 4px 5px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
   background: var(--liner); border-color: var(--liner-edge);
-  font-size: 13px; line-height: 1.2; text-align: center;
+  font-size: 12px; line-height: 1.2; text-align: center;
 }
-.tpl-grid canvas { display: block; max-width: 100%; max-height: 132px; width: auto; height: auto; background: #fff; border-radius: 4px; box-shadow: 0 0 0 1px var(--liner-edge); }
+.tpl-grid button span {
+  max-width: 100%; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* Küçük resim hücreye sığar; uzun etiketler hücrenin genişliğinin yüzde 85'inden uzun olmaz. */
+.tpl-grid canvas {
+  display: block; max-width: 100%; width: auto; height: auto;
+  max-height: calc((100cqw - 20px) / var(--cols, 3) * 0.85);
+  background: #fff; border-radius: 4px; box-shadow: 0 0 0 1px var(--liner-edge);
+}
+.tpl-grid[data-cols="1"] button { font-size: 14px; padding: 10px 8px 8px; }
+.tpl-grid[data-cols="5"] button span { display: none; }
 .tpl-grid button:active { border-color: var(--led); }

@@ -142,6 +142,9 @@ Geniş ekranda aynı sekmeler sağdaki panelde durur.
 ### Şablonlar
 
 **Ekle › Şablon** hazır etiket tasarımlarını açar: 14 başlıkta 346 şablon.
+Liste satırda üç şablon gösterir. Şablon ve simge listelerinde iki parmağı açmak küçük resimleri
+büyütür, kapatmak küçültür (bilgisayarda dokunmatik yüzeyle kıstırmak ya da Ctrl + tekerlek);
+seçilen büyüklük hatırlanır.
 
 | Başlık | Örnekler |
 |---|---|
