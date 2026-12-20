@@ -18,12 +18,18 @@ def label_above(pg, dlg):
     assert lab['bottom'] <= sh['top'] + 1, (lab, sh)
     return lab['height']
 
-def drag_grip(pg, dlg, dy):
+def drag_grip(pg, dlg, dy, fast=False):
+    """Tutamacı sürükler; fast değilse insan hızında (saniyede ~400 px'ten yavaş)."""
     g = pg.locator(f'{dlg} .grip').bounding_box()
     x, y = g['x'] + g['width'] / 2, g['y'] + g['height'] / 2
     pg.mouse.move(x, y); pg.mouse.down()
-    for i in range(1, 11): pg.mouse.move(x, y + dy * i / 10)
-    pg.mouse.up(); pg.wait_for_timeout(200)
+    steps = 4 if fast else max(10, int(abs(dy) / 8))
+    for i in range(1, steps + 1):
+        pg.mouse.move(x, y + dy * i / steps)
+        if not fast: pg.wait_for_timeout(20)
+    pg.mouse.up(); pg.wait_for_timeout(300)
+
+is_open = lambda pg, dlg: pg.evaluate(f"document.querySelector('{dlg}').open")
 
 def search(pg, sel, text):
     pg.fill(sel, text); pg.wait_for_timeout(400)
@@ -52,6 +58,10 @@ with sync_playwright() as p:
     drag_grip(pg, '#tplDialog', 300)
     assert rect(pg, '#tplDialog')['height'] >= 169
     h2 = label_above(pg, '#tplDialog'); assert h2 > h0, (h0, h2)
+    # en kısa boyun biraz altına çekip bırakınca kapanmaz, yerine döner
+    drag_grip(pg, '#tplDialog', 40)
+    assert is_open(pg, '#tplDialog') and rect(pg, '#tplDialog')['height'] >= 169
+    assert pg.evaluate("document.getElementById('tplDialog').style.transform") == ''
     drag_grip(pg, '#tplDialog', -2000)                                              # üstte etikete yer kalır
     assert rect(pg, '#tplDialog')['top'] >= 72, rect(pg, '#tplDialog')
     label_above(pg, '#tplDialog')
@@ -86,6 +96,19 @@ with sync_playwright() as p:
     # yeniden açılınca yine %60 ile başlar
     pg.locator('#btnAdd').click(); pg.wait_for_timeout(200); pg.locator('[data-add=template]').click(); pg.wait_for_timeout(500)
     assert abs(rect(pg, '#tplDialog')['height'] - H * 0.6) <= 2 and pg.input_value('#tplSearch') == ''
+    # aşağı çekince kart parmağı izleyip kayar, bırakınca kapanır
+    drag_grip(pg, '#tplDialog', 420)
+    assert not is_open(pg, '#tplDialog')
+    assert pg.evaluate("document.getElementById('tplDialog').style.transform") == ''
+    assert pg.evaluate("document.getElementById('liner').style.getPropertyValue('--cover')") == '0px'
+    # hızlıca aşağı fırlatınca da kapanır
+    pg.locator('#btnAdd').click(); pg.wait_for_timeout(200); pg.locator('[data-add=template]').click(); pg.wait_for_timeout(500)
+    drag_grip(pg, '#tplDialog', 120, fast=True)
+    assert not is_open(pg, '#tplDialog')
+    # yavaşça aynı kadar aşağı çekmek yalnızca kısaltır
+    pg.locator('#btnAdd').click(); pg.wait_for_timeout(200); pg.locator('[data-add=template]').click(); pg.wait_for_timeout(500)
+    drag_grip(pg, '#tplDialog', 120)
+    assert is_open(pg, '#tplDialog') and abs(rect(pg, '#tplDialog')['height'] - (H * 0.6 - 120)) <= 3
     pg.locator('#tplClose').click(); pg.wait_for_timeout(200)
 
     # ---- simgeler: kısa liste (tek favori) → boş kısım gösterilmez ----
@@ -106,7 +129,9 @@ with sync_playwright() as p:
     # aramaya yazarken kart zıplamaz
     pg.locator('#iconSearch').click(); search(pg, '#iconSearch', 'ananas')
     assert abs(rect(pg, '#iconDialog')['height'] - H * 0.6) <= 2
-    pg.locator('#iconClose').click(); pg.wait_for_timeout(200)
+    pg.locator('#iconSearch').blur()
+    drag_grip(pg, '#iconDialog', 500)                                                 # simge kartı da aşağı çekilince kapanır
+    assert not is_open(pg, '#iconDialog')
 
     # ---- yazı tipi kartı da boyutlanır ----
     pg.locator('#btnAdd').click(); pg.wait_for_timeout(200); pg.locator('[data-add=text]').click(); pg.wait_for_timeout(400)

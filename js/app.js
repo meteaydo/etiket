@@ -1519,23 +1519,59 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
   d.classList.add('sizable');
   const grip = h('div', {
     class: 'grip', role: 'separator', tabindex: '0', 'aria-orientation': 'horizontal',
-    'aria-label': 'Kartın yüksekliği: yukarı ya da aşağı sürükleyin', title: 'Sürükleyerek uzatın ya da kısaltın',
+    'aria-label': 'Kartın yüksekliği: yukarı ya da aşağı sürükleyin, kapatmak için aşağı çekin',
+    title: 'Sürükleyerek uzatın ya da kısaltın; aşağı çekerek kapatın',
   });
   d.prepend(grip);
+  // Kart en kısa boyunun altına çekilirse parmağı izleyerek aşağı kayar; yeterince aşağıda
+  // ya da hızlıca aşağı fırlatılarak bırakılırsa kapanır, değilse yerine döner.
   let startY = 0;
   let startH = 0;
+  let raw = 0;
+  let track = [];
+  const slide = (px, animate) => {
+    d.style.transition = animate ? 'transform 0.16s ease-out' : '';
+    d.style.transform = px > 0 ? `translateY(${px}px)` : '';
+  };
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
     startY = e.clientY;
     startH = d.offsetHeight;
+    raw = startH;
+    track = [[e.timeStamp, e.clientY]];
     d.dataset.sized = '1';
     grip.classList.add('active');
   });
   grip.addEventListener('pointermove', (e) => {
-    if (grip.hasPointerCapture(e.pointerId)) setSheetHeight(d, startH + startY - e.clientY);
+    if (!grip.hasPointerCapture(e.pointerId)) return;
+    raw = startH + startY - e.clientY;
+    track.push([e.timeStamp, e.clientY]);
+    if (track.length > 6) track.shift();
+    if (raw >= SHEET_MIN) {
+      slide(0);
+      setSheetHeight(d, raw);
+    } else {
+      if (d.offsetHeight !== SHEET_MIN) setSheetHeight(d, SHEET_MIN);
+      slide(SHEET_MIN - raw);
+      relayoutStage();
+    }
   });
-  const end = () => grip.classList.remove('active');
+  const end = (e) => {
+    if (!grip.classList.contains('active')) return;
+    grip.classList.remove('active');
+    const [t0, y0] = track[0] || [0, 0];
+    const dt = e.timeStamp - t0;
+    const speed = dt > 0 ? (e.clientY - y0) / dt : 0; // px/ms, aşağı doğru artı
+    const flick = e.type === 'pointerup' && speed > 1 && e.clientY - startY > 40;
+    if (e.type === 'pointerup' && (raw < SHEET_MIN - 60 || flick)) {
+      slide(window.innerHeight, true);
+      setTimeout(() => d.close(), 160);
+    } else if (raw < SHEET_MIN) {
+      slide(0, true);
+      setTimeout(relayoutStage, 170);
+    }
+  };
   grip.addEventListener('pointerup', end);
   grip.addEventListener('pointercancel', end);
   grip.addEventListener('keydown', (e) => {
@@ -1546,6 +1582,8 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
   });
   d.addEventListener('close', () => {
     d.style.height = '';
+    d.style.transform = '';
+    d.style.transition = '';
     relayoutStage();
   });
 }
