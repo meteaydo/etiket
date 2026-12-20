@@ -113,6 +113,14 @@ try:
     top = sum(bit(left + x, r) for r in range(10, 110) for x in range(10, 150))
     bottom = sum(bit(left + x, r) for r in range(130, 230) for x in range(10, 150)) + sum(bit(left + x, r) for r in range(130, 230) for x in range(170, 310))
     assert top > 50 and bottom == 0, (top, bottom)
+    # ilk etiket: 004 de 001 gibi tek satır (numara kelimenin ortasından bölünmez)
+    bpl0, rows0, body0 = js[0]
+    bit0 = lambda x, r: (body0[r * bpl0 + x // 8] >> (7 - x % 8)) & 1
+    def ink_rows(x0, x1, y0, y1):
+        rs = [r for r in range(y0, y1) if any(bit0(left + x, r) for x in range(x0, x1))]
+        return (max(rs) - min(rs)) if rs else 0
+    h1 = ink_rows(6, 154, 4, 116); h4 = ink_rows(166, 314, 124, 236)
+    assert h1 > 20 and abs(h4 - h1) <= 3, (h1, h4)
     assert pg.evaluate(DOC)['serial']['start'] == 7
 
     # ---- PDF: her etiket kendi numarasıyla ----

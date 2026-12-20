@@ -7,7 +7,7 @@ import { prepareJob, runJob, rotateCW } from './drivers.js';
 import { isNativeApp, createNativeBluetooth, capacitorBluetoothPlugin } from './ble-native.js';
 import { leftMargin, countBlack, toGray, threshold } from './raster.js';
 import { PAPERS, sheetLayout, pagesFor, makePdf, toGrayBytes } from './pdf.js';
-import { cutsOf, tileMono, tileMonos, drawCutsMono, CUT_MAX } from './cuts.js';
+import { cutsOf, tileMono, tileMonos, drawCutsMono, cutRects, CUT_MAX } from './cuts.js';
 import { hasSerial, serialOf, seriesNumbers, seriesPages, formatNo, SERIAL_TOKEN, SERIAL_MAX } from './serial.js';
 import {
   renderLabel, renderPreview, renderExport, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf,
@@ -361,6 +361,84 @@ function draw() {
   }
   positionSelection();
   updateDeadZones();
+  scheduleTiles();
+}
+
+// ---------- Öteki parçalar ----------
+// Her parçaya aynı tasarımda etiketin tamamı görünür: düzenlenen parça sol üstte, ötekiler biraz
+// soluk kopyalar (sıra numarası varsa her biri kendi numarasıyla), aralarında kesim çizgileri.
+// Kopyalara dokunmak boş yere dokunmak sayılır. Sürüklerken kopyalar kısa aralıklarla güncellenir.
+let tilesTimer = 0;
+let tilesQueued = false;
+const tileScratch = document.createElement('canvas');
+function scheduleTiles() {
+  if (!cutsOf(state.doc)?.repeat) {
+    const t = $('tiles');
+    if (t.width > 1) { t.width = 1; t.height = 1; }
+    return;
+  }
+  if (!drag) { clearTimeout(tilesTimer); tilesQueued = false; drawTiles(); return; }
+  if (tilesQueued) return;
+  tilesQueued = true;
+  tilesTimer = setTimeout(() => { tilesQueued = false; drawTiles(); }, 80);
+}
+
+function drawTiles() {
+  const c = cutsOf(state.doc);
+  const tiles = $('tiles');
+  if (!c?.repeat || !rendered) return;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const cw = overlay.clientWidth;
+  const ch = overlay.clientHeight;
+  if (!cw || !ch) return;
+  const W = Math.round(cw * c.cols * dpr);
+  const H = Math.round(ch * c.rows * dpr);
+  if (tiles.width !== W) tiles.width = W;
+  if (tiles.height !== H) tiles.height = H;
+  const ctx = tiles.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const pw = W / c.cols;
+  const ph = H / c.rows;
+  const nums = hasSerial(state.doc) ? seriesNumbers(serialOf(state.doc)) : null;
+  const smooth = !!state.settings.smooth;
+  const paintCopy = (doc) => {
+    if (smooth) renderPreview(tileScratch, doc, cw, dpr);
+    else renderLabel(tileScratch, doc);
+    return tileScratch;
+  };
+  let same = null; // numara yoksa bütün kopyalar aynı: bir kez çizilir
+  for (let i = 1; i < c.cols * c.rows; i++) {
+    const x = (i % c.cols) * pw;
+    const y = Math.floor(i / c.cols) * ph;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x, y, pw, ph);
+    if (nums && nums[i] === undefined) continue; // numaralar bitti: bu parça boş basılır
+    let img;
+    if (nums) img = paintCopy({ ...state.doc, no: nums[i] });
+    else {
+      if (!same) {
+        same = document.createElement('canvas');
+        const src = paintCopy(state.doc);
+        same.width = src.width;
+        same.height = src.height;
+        same.getContext('2d').drawImage(src, 0, 0);
+      }
+      img = same;
+    }
+    ctx.imageSmoothingEnabled = smooth;
+    ctx.globalAlpha = 0.6; // kopya: düzenlenen parçadan ayırt edilsin
+    ctx.drawImage(img, x, y, pw, ph);
+  }
+  // kesim çizgileri, baskıdaki desenle
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#000';
+  const fw = Math.round(state.doc.width * DPMM) * c.cols;
+  const fh = Math.round(state.doc.height * DPMM) * c.rows;
+  const k = W / fw;
+  for (const [x, y, w, hh] of cutRects(fw, fh, c.cols, c.rows, c.style)) {
+    ctx.fillRect(x * k, y * (H / fh), Math.max(1, w * k), Math.max(1, hh * (H / fh)));
+  }
 }
 
 function changed() {
@@ -376,10 +454,24 @@ function refreshAll() {
 
 // Etiketi sahneye sığacak en büyük ölçekte yerleştirir. Cetvel açıksa üstte ve
 // solda ona yer bırakılır; kapalıyken alanın tamamı etikete kalır.
+// Ekranda gösterilen etiketin tamamı (tasarım yönünde): her parçaya aynı tasarımda parçaların toplamı.
+function designFull() {
+  const c = cutsOf(state.doc);
+  const tiled = !!c?.repeat;
+  return {
+    w: state.doc.width * (tiled ? c.cols : 1),
+    h: state.doc.height * (tiled ? c.rows : 1),
+    tiled, cols: tiled ? c.cols : 1, rows: tiled ? c.rows : 1,
+  };
+}
+
 function layoutStage() {
   const stage = $('stage');
   const liner = $('liner');
-  const { width, height, media } = state.doc;
+  const { width: cellW, height: cellH, media } = state.doc;
+  const full = designFull();
+  const width = full.w;
+  const height = full.h;
   const rulers = !!state.settings.rulers;
   const margin = 12;
   const padTop = margin + (rulers ? 20 : 0);
@@ -408,7 +500,15 @@ function layoutStage() {
   liner.style.setProperty('--mm', `${mm}px`);
   liner.style.setProperty('--label-w', `${width * mm}px`);
   liner.style.setProperty('--label-h', `${height * mm}px`);
-  liner.style.setProperty('--radius', media === 'continuous' ? '0px' : `${1.5 * mm}px`);
+  liner.style.setProperty('--cell-w', `${cellW * mm}px`);
+  liner.style.setProperty('--cell-h', `${cellH * mm}px`);
+  liner.style.setProperty('--extra-w', `${(width - cellW) * mm}px`);
+  liner.classList.toggle('tiled', full.tiled);
+  const rad = media === 'continuous' ? 0 : 1.5 * mm;
+  liner.style.setProperty('--radius', `${rad}px`);
+  // Parça etiketin sol üst köşesindedir: yalnızca etiketin köşesine denk gelen köşeleri yuvarlak
+  const r = (on) => (on ? `${rad}px` : '0');
+  liner.style.setProperty('--cell-radius', `${r(true)} ${r(full.cols === 1)} ${r(full.cols === 1 && full.rows === 1)} ${r(full.rows === 1)}`);
   liner.style.setProperty('--pad-top', `${padTop}px`);
   liner.style.setProperty('--pad-left', `${padLeft}px`);
 
@@ -514,8 +614,9 @@ function updateDeadZones() {
   };
   // Taralı alan tasarım alanına göre: her parçaya aynı tasarım basılıyorsa kenardaki
   // parçalar için en kötü durum, yani tek parçanın kenarı gösterilir.
-  const dw = state.doc.width * DPMM;
-  const dh = state.doc.height * DPMM;
+  const full = designFull();
+  const dw = full.w * DPMM;
+  const dh = full.h * DPMM;
   if (state.doc.turned) {
     // Saat yönünde döndürmede etiketin solu tasarımın altına, sağı üstüne, üstü soluna düşer.
     set($('deadBottom'), g.cutLeft, dh, 'height');

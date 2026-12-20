@@ -160,14 +160,22 @@ function drawText(ctx, el, onReady, doc) {
   const legacy = el.w != null; // yazı tipi henüz inmedi: bu kare eski düzenle çizilir
   const limit = legacy ? Math.max(8, dots(el.w)) : textLimit(el, doc);
   const lineHeight = Math.round(size * 1.2);
-  const lines = wrapLines(ctx, text, limit);
+  // Numaralı yazı kelimenin ortasından bölünmez: 004, 001'den genişse "00 / 4" diye kırılmasın.
+  let wrapAt = limit;
+  if (text !== el.text) {
+    for (const word of String(text).split(/\s+/)) wrapAt = Math.max(wrapAt, Math.ceil(ctx.measureText(word).width));
+  }
+  const lines = wrapLines(ctx, text, wrapAt);
   const widths = lines.map((line) => ctx.measureText(line).width);
   const w = legacy ? limit : Math.max(Math.round(size * 0.4), Math.ceil(Math.max(...widths)));
   let x = dots(el.x);
   // Numara baskıda düzenlemedekinden geniş ya da dar olabilir (9 → 10): ortalı yazı ortasında,
   // sağa yaslı yazı sağ kenarında kalsın. Konum, düzenlemede görünen numaraya göredir.
   if (!legacy && text !== el.text && doc && doc.no != null && el.align !== 'left') {
-    const shown = wrapLines(ctx, serialText(el.text, { ...doc, no: null }), limit);
+    const shownText = serialText(el.text, { ...doc, no: null });
+    let shownAt = limit;
+    for (const word of String(shownText).split(/\s+/)) shownAt = Math.max(shownAt, Math.ceil(ctx.measureText(word).width));
+    const shown = wrapLines(ctx, shownText, shownAt);
     const w0 = Math.max(Math.round(size * 0.4), Math.ceil(Math.max(...shown.map((l) => ctx.measureText(l).width))));
     x += Math.round((w0 - w) * (el.align === 'right' ? 1 : 0.5));
   }

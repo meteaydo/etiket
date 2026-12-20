@@ -96,6 +96,26 @@ try:
     # yazılar küçüldü, parçanın içinde
     lb = pg.locator('#label').bounding_box(); assert lb['width'] > lb['height']
     pg.screenshot(path=T + 'cuts2_repeat.png')
+    # etiketin tamamı görünür: düzenlenen parça sol üstte, etiket onun 2 × 2 katı
+    wb = pg.locator('#labelWrap').bounding_box(); ob = pg.locator('#overlay').bounding_box()
+    assert abs(wb['width'] - 2 * ob['width']) < 2 and abs(wb['height'] - 2 * ob['height']) < 2, (wb, ob)
+    assert abs(wb['x'] - ob['x']) < 1 and abs(wb['y'] - ob['y']) < 1
+    assert pg.locator('#tiles').is_visible()
+    # öteki üç parçada kopya var (koyu nokta), düzenlenen parçanın yeri boş (alttaki tuval görünür)
+    dark = pg.evaluate("""(() => { const c = document.getElementById('tiles'); const x = c.getContext('2d');
+      const w = c.width / 2, h = c.height / 2; const count = (x0, y0) => { const d = x.getImageData(x0 + 4, y0 + 4, w - 8, h - 8).data; let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 0 && d[i - 3] < 160) n++; return n; };
+      return [count(0, 0), count(w, 0), count(0, h), count(w, h)]; })()""")
+    assert dark[0] == 0 and min(dark[1:]) > 100, dark
+    # etiketi kapat düğmesi etiketin sağ üst köşesinde
+    cb = pg.locator('#btnCloseLabel').bounding_box()
+    assert abs((cb['x'] + cb['width'] / 2) - (wb['x'] + wb['width'])) < 4, (cb, wb)
+    # kopyaya dokunmak boş yere dokunmak gibidir: seçim bırakılır
+    pg.touchscreen.tap(ob['x'] + ob['width'] / 2, ob['y'] + ob['height'] * 0.35); pg.wait_for_timeout(400)
+    assert pg.locator('#sel').is_visible()
+    pg.wait_for_timeout(400)
+    pg.touchscreen.tap(ob['x'] + ob['width'] * 1.5, ob['y'] + ob['height'] * 1.5); pg.wait_for_timeout(400)
+    assert not pg.locator('#sel').is_visible()
     # Ayarlar'da rulodaki etiket hâlâ 40 × 30
     pg.locator('#tabs [data-tab=settings]').tap(); pg.wait_for_timeout(300)
     assert (pg.input_value('#docWidth'), pg.input_value('#docHeight')) == ('40', '30')

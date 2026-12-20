@@ -262,6 +262,8 @@ Elinizdeki etiket basacağınız şey için büyükse (örneğin 40 × 30 mm rul
   yerleştirilir.
 - **Aynı tasarımı her parçaya bas:** tasarım alanı tek parça olur (araç çubuğunda `20 × 15 mm ×4`). Ögeler
   parçaya sığacak şekilde küçülür; baskıda tasarım parça sayısı kadar çoğaltılır ve aralarına çizgi basılır.
+  Ekranda etiketin tamamı kesim çizgileriyle görünür: sol üstteki parça düzenlenir, ötekiler onun biraz soluk
+  kopyalarıdır (sıra numarası varsa her biri kendi numarasıyla); kopyaya dokunmak seçimi bırakır.
   Bölme kaldırılınca ögeler eski boylarına döner.
 
 Rulodaki etiket değişmez (Ayarlar'da 40 × 30 kalır). Dik / yatay düğmesiyle bölme de döner; PDF'te
