@@ -151,7 +151,7 @@ with sync_playwright() as p:
 
     # ---- baskı: döndürülmüş öge baskı verisinde, önizlemeyle birebir ----
     pg.locator('#btnRotate').tap(); pg.wait_for_timeout(1000); n = black(pg)
-    pg.locator('#btnPrint').tap(); pg.wait_for_function("document.getElementById('status').dataset.kind === 'ok'", timeout=20000)
+    pg.locator('#btnPrint').tap(); pg.locator('#menuPrint').tap(); pg.wait_for_function("document.getElementById('status').dataset.kind === 'ok'", timeout=20000)
     flat = [x for w in pg.evaluate('window.__writes') for x in w]; sent = sum(bin(x).count('1') for x in flat[19:-8]); assert sent == n, (sent, n)
     # ---- dar ekran ve taşma ----
     pg.set_viewport_size({'width': 360, 'height': 640}); pg.wait_for_timeout(300)

@@ -16,9 +16,9 @@ def open_edit(pg):
 
 def open_pdf(pg):
     # Yazdır'ın yanındaki ok → menü → PDF olarak kaydet
-    pg.locator('#btnPrintMore').click(); pg.wait_for_timeout(200)
+    pg.locator('#btnPrint').click(); pg.wait_for_timeout(200)
     assert pg.locator('#printMenu').is_visible()
-    assert pg.locator('#btnPrintMore').get_attribute('aria-expanded') == 'true'
+    assert pg.locator('#btnPrint').get_attribute('aria-expanded') == 'true'
     pg.locator('#menuPdf').click(); pg.wait_for_timeout(300)
     assert not pg.locator('#printMenu').is_visible()
 
@@ -52,10 +52,11 @@ try:
     assert size[2] > 0, size
     W, H = size[0], size[1]
 
-    # PDF artık düzenleme panelinde değil
-    assert pg.locator('#btnPdf').count() == 0
+    # PDF artık düzenleme panelinde değil; Yazdır düğmesinin yanında ayrı ok yok
+    assert pg.locator('#btnPdf').count() == 0 and pg.locator('#btnPrintMore').count() == 0
+    assert pg.locator('#btnPrint').get_attribute('aria-haspopup') == 'menu'
     # menü dışına dokununca kapanır; menü Yazdır düğmesinin üstünde açılır
-    pg.locator('#btnPrintMore').click(); pg.wait_for_timeout(200)
+    pg.locator('#btnPrint').click(); pg.wait_for_timeout(200)
     mb = pg.locator('#printMenu').bounding_box(); tb = pg.locator('#btnPrint').bounding_box()
     assert mb['y'] + mb['height'] <= tb['y'] + 1, (mb, tb)
     assert mb['x'] >= 0 and mb['x'] + mb['width'] <= 384, mb
@@ -66,6 +67,13 @@ try:
     # kaydet düğmesi pencerenin altında sabit ve ekranın içinde
     sb = pg.locator('#pdfSave').bounding_box()
     assert sb['y'] + sb['height'] <= 800, sb
+    pv = pg.locator('#pdfPreview').bounding_box(); pp_ = pg.locator('#pdfPaper').bounding_box()
+    assert pv['y'] + pv['height'] < pp_['y'], (pv, pp_)  # önizleme üstte
+    # sıkışık: kontrollerin hiçbiri 48 px'ten yüksek değil, hepsi dokunulabilir (≥ 40 px)
+    hs = pg.evaluate("[...document.querySelectorAll('#pdfDialog .pdf-body button, #pdfDialog .pdf-body input[type=number]')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().height))")
+    assert hs and max(hs) <= 46 and min(hs) >= 40, hs
+    # tüm pencere kaydırmadan sığıyor
+    assert pg.evaluate("(() => { const b = document.querySelector('#pdfDialog .pdf-body'); return b.scrollHeight <= b.clientHeight + 1; })()")
     assert pg.locator('#pdfDialog').is_visible()
     # varsayılan: A4, otomatik yön, sayfayı doldur
     assert pg.locator('#pdfPaper [data-paper=a4]').get_attribute('aria-pressed') == 'true'
@@ -120,7 +128,7 @@ try:
 
     # tek etiket: 2 sayfa, sayfa etiket boyunda
     pg.locator('#pdfPaper [data-paper=label]').click()
-    assert pg.locator('#pdfOrientRow').is_hidden() and pg.locator('#pdfMarginRow').is_hidden()
+    assert pg.locator('#pdfOrientRow').is_hidden() and pg.locator('#pdfSpaceRow').is_hidden()
     pg.locator('#pdfCount').fill('2'); pg.wait_for_timeout(150)
     pg.locator('#pdfDialog').screenshot(path=T + 'pdf1_single.png')
     name, r = download(pg)

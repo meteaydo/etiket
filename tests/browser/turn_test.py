@@ -66,7 +66,7 @@ try:
     assert pressed in ([f'{W}x{H}'], []), pressed
 
     # ---- baskı: iş rulodaki etiket boyunda (M108: 240 satır = 30 mm) ve tasarım çevrilmiş ----
-    pg.locator('#btnPrint').tap(); pg.wait_for_function("document.getElementById('status').dataset.kind === 'ok'", timeout=20000)
+    pg.locator('#btnPrint').tap(); pg.locator('#menuPrint').tap(); pg.wait_for_function("document.getElementById('status').dataset.kind === 'ok'", timeout=20000)
     flat = [x for w in pg.evaluate('window.__writes') for x in w]
     head = flat[:19]
     assert head[11:15] == [0x1d, 0x76, 0x30, 0], head

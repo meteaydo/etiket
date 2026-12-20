@@ -69,7 +69,7 @@ def connect(pg):
 
 def print_label(pg):
     pg.evaluate("document.getElementById('status').dataset.kind = ''")
-    pg.locator('#btnPrint').tap()
+    pg.locator('#btnPrint').tap(); pg.locator('#menuPrint').tap()
     pg.wait_for_function("['ok','error'].includes(document.getElementById('status').dataset.kind)", timeout=30000)
     assert pg.evaluate("document.getElementById('status').dataset.kind") == 'ok', pg.inner_text('#status')
 

@@ -241,7 +241,7 @@ etiket değişmez; Ayarlar'da yine 40 × 30 görünür ve yazdırırken tasarım
 
 ### PDF olarak kaydetme
 
-**Yazdır** düğmesinin yanındaki oka dokunup **PDF olarak kaydet…** seçilince etiket yazıcıya gönderilmeden PDF dosyası olarak kaydedilir (yazıcı bağlı olmasa da çalışır). Kağıt olarak **Tek etiket**
+**Yazdır** düğmesine basınca iki seçenek açılır: **Yazıcıya gönder** ve **PDF olarak kaydet…**. İkincisi seçilince etiket yazıcıya gönderilmeden PDF dosyası olarak kaydedilir (yazıcı bağlı olmasa da çalışır). Kağıt olarak **Tek etiket**
 (her sayfa etiket boyunda; adet kadar sayfa) ya da **A4, A5, A6** seçilebilir. Kağıt seçildiğinde etiketler
 ortalanmış bir ızgaraya dizilir: yön **Otomatik**te sayfaya en çok etiketi sığdıran yön seçilir; **Sayfayı
 doldur** tek bir dolu sayfa verir, **Belirli sayıda** gerektiği kadar sayfa açar. Kenar boşluğu (varsayılan

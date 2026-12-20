@@ -61,10 +61,7 @@
       <span class="led" id="led" data-state="off"></span>
       <span id="connText">Yazıcıya bağlan</span>
     </button>
-    <div class="print-top split">
-      <button type="button" class="primary" id="btnPrintTop">Yazdır</button>
-      <button type="button" class="primary more" id="btnPrintTopMore" aria-haspopup="menu" aria-expanded="false" aria-controls="printMenu" aria-label="Diğer yazdırma seçenekleri" title="Diğer seçenekler"><svg class="ic"><use href="#i-down"/></svg></button>
-    </div>
+    <button type="button" class="primary print-top" id="btnPrintTop" aria-haspopup="menu" aria-expanded="false" aria-controls="printMenu">Yazdır<svg class="ic caret"><use href="#i-down"/></svg></button>
   </header>
 
   <div class="notice" id="notice" role="status" hidden>
@@ -308,10 +305,7 @@
         <button type="button" id="btnAdd" aria-haspopup="dialog" aria-expanded="false"><svg class="ic"><use href="#i-items"/></svg>Ekle</button>
         <button type="button" role="tab" data-tab="edit"><svg class="ic"><use href="#i-edit"/></svg>Düzenle</button>
         <button type="button" role="tab" data-tab="settings"><svg class="ic"><use href="#i-gear"/></svg>Ayarlar</button>
-        <div class="tab-print-wrap">
-          <button type="button" class="tab-print" id="btnPrint"><svg class="ic"><use href="#i-print"/></svg>Yazdır</button>
-          <button type="button" class="tab-print-more" id="btnPrintMore" aria-haspopup="menu" aria-expanded="false" aria-controls="printMenu" aria-label="Diğer yazdırma seçenekleri" title="Diğer seçenekler"><svg class="ic"><use href="#i-down"/></svg></button>
-        </div>
+        <button type="button" class="tab-print" id="btnPrint" aria-haspopup="menu" aria-expanded="false" aria-controls="printMenu"><svg class="ic"><use href="#i-print"/></svg><span class="tab-print-label">Yazdır<svg class="ic caret"><use href="#i-down"/></svg></span></button>
       </nav>
     </div>
   </main>
@@ -366,33 +360,29 @@
       <h2 id="pdfTitle">PDF olarak kaydet</h2>
       <button type="button" id="pdfClose">Kapat</button>
     </header>
-    <div class="calib-body">
-      <div class="field"><span>Kağıt</span>
-        <div class="seg" id="pdfPaper" role="group" aria-label="Kağıt"></div></div>
-      <div class="field" id="pdfOrientRow"><span>Yön</span>
-        <div class="seg" id="pdfOrient" role="group" aria-label="Kağıdın yönü">
+    <div class="calib-body pdf-body">
+      <div class="pdf-preview"><canvas id="pdfPreview" aria-label="Sayfa önizlemesi"></canvas></div>
+      <div class="pdf-row"><span class="pdf-label" id="pdfPaperLabel">Kağıt</span>
+        <div class="seg" id="pdfPaper" role="group" aria-labelledby="pdfPaperLabel"></div></div>
+      <div class="pdf-row" id="pdfOrientRow"><span class="pdf-label" id="pdfOrientLabel">Yön</span>
+        <div class="seg" id="pdfOrient" role="group" aria-labelledby="pdfOrientLabel">
           <button type="button" data-orient="auto">Otomatik</button>
           <button type="button" data-orient="portrait">Dikey</button>
           <button type="button" data-orient="landscape">Yatay</button>
         </div></div>
-      <div class="field" id="pdfModeRow"><span>Kaç etiket</span>
-        <div class="seg" id="pdfMode" role="group" aria-label="Kaç etiket">
+      <div class="pdf-row" id="pdfModeRow"><span class="pdf-label" id="pdfModeLabel">Adet</span>
+        <div class="seg" id="pdfMode" role="group" aria-labelledby="pdfModeLabel">
           <button type="button" data-mode="fill">Sayfayı doldur</button>
-          <button type="button" data-mode="count">Belirli sayıda</button>
+          <button type="button" data-mode="count">Sayıyla</button>
         </div></div>
-      <div class="pdf-nums">
-        <label class="field" id="pdfCountRow"><span id="pdfCountLabel">Adet</span>
-          <input type="number" id="pdfCount" min="1" max="999" step="1" inputmode="numeric"></label>
-        <label class="field" id="pdfMarginRow"><span>Kenar boşluğu (mm)</span>
-          <input type="number" id="pdfMargin" min="0" max="40" step="0.5" inputmode="decimal"></label>
-        <label class="field" id="pdfGapRow"><span>Etiketler arası (mm)</span>
-          <input type="number" id="pdfGap" min="0" max="20" step="0.5" inputmode="decimal"></label>
+      <label class="pdf-row" id="pdfCountRow"><span class="pdf-label" id="pdfCountLabel">Sayı</span>
+        <input type="number" class="pdf-num" id="pdfCount" min="1" max="999" step="1" inputmode="numeric"></label>
+      <div class="pdf-row" id="pdfSpaceRow"><span class="pdf-label">Boşluk</span>
+        <label class="pdf-mini">Kenar <input type="number" class="pdf-num" id="pdfMargin" min="0" max="40" step="0.5" inputmode="decimal" aria-label="Kenar boşluğu (mm)"> mm</label>
+        <label class="pdf-mini">Ara <input type="number" class="pdf-num" id="pdfGap" min="0" max="20" step="0.5" inputmode="decimal" aria-label="Etiketler arası boşluk (mm)"> mm</label>
       </div>
-      <label class="set-row check-row">
-        <span>Kesim çizgisi</span>
-        <input type="checkbox" id="pdfCut">
-      </label>
-      <div class="pdf-preview"><canvas id="pdfPreview" aria-label="Sayfa önizlemesi"></canvas></div>
+      <label class="pdf-row pdf-check"><span class="pdf-label">Kesim</span>
+        <input type="checkbox" id="pdfCut"><span>Kesim çizgisi çiz</span></label>
     </div>
     <footer class="dialog-foot">
       <p class="hint" id="pdfInfo" aria-live="polite"></p>

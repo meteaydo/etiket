@@ -62,7 +62,7 @@ with sync_playwright() as p:
     pg.screenshot(path=T+'i6_ban.png')
     # büyüt, yazdır: baskı verisinde simge noktaları olmalı
     black0 = pg.evaluate("(() => { const c = document.getElementById('label'); const d = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 0) n++; return n; })()")
-    pg.locator('#btnPrint').tap(); pg.wait_for_function("document.getElementById('status').dataset.kind === 'ok'", timeout=20000)
+    pg.locator('#btnPrint').tap(); pg.locator('#menuPrint').tap(); pg.wait_for_function("document.getElementById('status').dataset.kind === 'ok'", timeout=20000)
     flat = [x for w in pg.evaluate('window.__writes') for x in w]; body = flat[19:-8]
     sent = sum(bin(x).count('1') for x in body); assert sent == black0 and sent > 2000, (sent, black0)
     # yenileyince simge duruyor (kütüphane yüklenmeden çizilir)

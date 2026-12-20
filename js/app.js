@@ -3079,8 +3079,10 @@ function updateConnection() {
   const blocked = busy || !Printer.supported;
   $('btnConnect').disabled = blocked;
   $('btnConnect2').disabled = blocked;
-  $('btnPrint').disabled = blocked;
-  $('btnPrintTop').disabled = blocked;
+  // Yazdır seçenekleri açar (PDF yazıcısız da çalışır); yalnızca gönderim sürerken kapalı.
+  $('btnPrint').disabled = busy;
+  $('btnPrintTop').disabled = busy;
+  $('menuPrint').disabled = blocked;
 }
 
 // Brave, Web Bluetooth'u varsayılan olarak kapalı tutar; "Bluetooth kapalı" gibi görünür.
@@ -3139,10 +3141,10 @@ function syncPdfDialog() {
   for (const b of $('pdfMode').children) b.setAttribute('aria-pressed', String(b.dataset.mode === o.mode));
   $('pdfOrientRow').hidden = !sheet;
   $('pdfModeRow').hidden = !sheet;
-  $('pdfMarginRow').hidden = !sheet;
-  $('pdfGapRow').hidden = !sheet;
+  $('pdfSpaceRow').hidden = !sheet;
   $('pdfCountRow').hidden = sheet && o.mode !== 'count';
-  $('pdfCountLabel').textContent = sheet ? 'Etiket sayısı' : 'Adet (her biri bir sayfa)';
+  $('pdfCountLabel').textContent = sheet ? 'Sayı' : 'Sayfa';
+  $('pdfCount').setAttribute('aria-label', sheet ? 'Etiket sayısı' : 'Sayfa sayısı (her sayfada bir etiket)');
   if (document.activeElement !== $('pdfCount')) $('pdfCount').value = o.count;
   if (document.activeElement !== $('pdfMargin')) $('pdfMargin').value = o.margin;
   if (document.activeElement !== $('pdfGap')) $('pdfGap').value = o.gap;
@@ -3265,8 +3267,8 @@ function openPdfDialog() {
   $('pdfDialog').showModal();
 }
 
-// Yazdır düğmesinin yanındaki ok küçük bir menü açar: Yazıcıya gönder / PDF olarak kaydet.
-// PDF yazıcı olmadan da çalışır, bu yüzden ok Yazdır kapalıyken de açıktır.
+// Yazdır düğmesi (içinde küçük bir ok var) iki seçenek açar: Yazıcıya gönder / PDF olarak kaydet.
+// PDF yazıcı olmadan da çalışır; yazıcıya gönderme desteklenmiyorsa yalnızca o seçenek kapalıdır.
 let printMenuAnchor = null;
 function closePrintMenu() {
   if (!$('printMenu').open) return;
@@ -3276,11 +3278,11 @@ function openPrintMenu(anchor) {
   const menu = $('printMenu');
   if (menu.open && printMenuAnchor === anchor) return closePrintMenu();
   printMenuAnchor = anchor;
-  $('menuPrint').disabled = $('btnPrint').disabled;
+  $('menuPrint').disabled = busy || !Printer.supported;
   $('menuPdf').disabled = !state.doc.elements.length;
   menu.show();
-  for (const b of [$('btnPrintMore'), $('btnPrintTopMore')]) b.setAttribute('aria-expanded', String(b === anchor));
-  const r = anchor.closest('.tab-print-wrap, .print-top')?.getBoundingClientRect() || anchor.getBoundingClientRect();
+  for (const b of [$('btnPrint'), $('btnPrintTop')]) b.setAttribute('aria-expanded', String(b === anchor));
+  const r = anchor.getBoundingClientRect();
   const w = menu.offsetWidth;
   const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
   menu.style.left = `${left}px`;
@@ -3294,14 +3296,14 @@ function openPrintMenu(anchor) {
   (menu.querySelector('button:not(:disabled)') || menu).focus();
 }
 $('printMenu').addEventListener('close', () => {
-  for (const b of [$('btnPrintMore'), $('btnPrintTopMore')]) b.setAttribute('aria-expanded', 'false');
+  for (const b of [$('btnPrint'), $('btnPrintTop')]) b.setAttribute('aria-expanded', 'false');
   printMenuAnchor = null;
 });
-for (const id of ['btnPrintMore', 'btnPrintTopMore']) {
+for (const id of ['btnPrint', 'btnPrintTop']) {
   $(id).addEventListener('click', (e) => { e.stopPropagation(); openPrintMenu($(id)); });
 }
 document.addEventListener('pointerdown', (e) => {
-  if ($('printMenu').open && !e.target.closest('#printMenu, #btnPrintMore, #btnPrintTopMore')) closePrintMenu();
+  if ($('printMenu').open && !e.target.closest('#printMenu, #btnPrint, #btnPrintTop')) closePrintMenu();
 });
 $('printMenu').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); const a = printMenuAnchor; closePrintMenu(); a?.focus(); }
@@ -3717,8 +3719,6 @@ printer.addEventListener('state', () => {
 // Üstteki düğme: bağlı değilken bağlanır, bağlıyken baskı ayarlarını açar.
 $('btnConnect').addEventListener('click', () => (printer.connected ? showPrinterSettings() : connect()));
 $('btnConnect2').addEventListener('click', () => (printer.connected ? printer.disconnect() : connect()));
-$('btnPrint').addEventListener('click', print);
-$('btnPrintTop').addEventListener('click', print);
 $('btnUndo').addEventListener('click', undo);
 $('btnRedo').addEventListener('click', redo);
 $('btnCopy').addEventListener('click', copySelected);

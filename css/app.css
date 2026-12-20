@@ -95,19 +95,12 @@ button.danger { color: var(--danger); }
   border-color: transparent; background: none;
 }
 .print-top { display: none; }
-.print-top.split { gap: 2px; }
-.print-top.split #btnPrintTop { flex: 1; border-radius: var(--radius) 0 0 var(--radius); }
-.print-top.split .more { flex: none; width: 40px; padding: 0; display: grid; place-items: center; border-radius: 0 var(--radius) var(--radius) 0; }
-
-/* Yazdır'ın yanındaki ok: Yazıcıya gönder / PDF olarak kaydet */
-.tab-print-wrap { display: flex; min-width: 0; background: var(--led); }
-.tabs .tab-print-wrap .tab-print { flex: 1; min-width: 0; }
-.tabs .tab-print-more {
-  flex: none; width: 40px; padding: 0; background: var(--led); color: #fff;
-  border-left: 1px solid rgba(255, 255, 255, 0.35);
-}
-.tabs .tab-print-more .ic { transform: rotate(180deg); }
-.tabs .tab-print-more:active, .tabs .tab-print-more[aria-expanded="true"] { background: var(--led-dark); }
+/* Yazdır düğmesindeki küçük ok: basınca Yazıcıya gönder / PDF olarak kaydet seçenekleri açılır */
+.print-top { align-items: center; justify-content: center; gap: 6px; }
+.print-top .caret { width: 18px; height: 18px; stroke-width: 2.2; }
+.tab-print-label { display: inline-flex; align-items: center; gap: 2px; }
+.tabs .tab-print .caret { width: 15px; height: 15px; stroke-width: 2.4; transform: rotate(180deg); }
+.tabs .tab-print[aria-expanded="true"] { background: var(--led-dark); }
 .pop-menu {
   position: fixed; inset: auto; margin: 0; padding: 6px; z-index: 30;
   min-width: 220px; border: 1px solid var(--line); border-radius: var(--radius);
@@ -554,8 +547,8 @@ body.typing .dock.collapsed .sheet { display: flex; }
   h1 { font-size: 24px; }
   .bar { height: 58px; padding: 0 16px; gap: 10px; }
   .chip { max-width: 340px; }
-  .print-top { display: flex; min-width: 140px; }
-  .tabs .tab-print, .tabs .tab-print-wrap { display: none; }
+  .print-top { display: flex; min-width: 130px; }
+  .tabs .tab-print { display: none; }
 
   main { display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: minmax(0, 1fr); }
   .dock { border-left: 1px solid var(--line); }
@@ -603,19 +596,32 @@ body.typing .dock.collapsed .sheet { display: flex; }
 
 
 /* PDF penceresi */
-.pdf-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
-.pdf-nums .field > span { min-height: 2.4em; align-items: flex-end; line-height: 1.2; }
-.pdf-nums [hidden] { display: none; }
 .dialog-foot {
   flex: none; display: flex; flex-direction: column; gap: 8px;
   padding: 10px 14px calc(10px + max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px)));
   border-top: 1px solid var(--line); background: var(--panel);
 }
 .dialog-foot .hint { margin: 0; }
-.dialog-foot .primary { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-#pdfDialog .calib-body { padding-bottom: 14px; }
-.pdf-preview { margin-top: 14px; display: grid; place-items: center; padding: 12px; background: var(--liner); border: 1px solid var(--liner-edge); border-radius: var(--radius); }
-.pdf-preview canvas { display: block; max-width: 100%; max-height: 300px; background: #fff; box-shadow: 0 1px 4px rgba(18, 24, 28, 0.18); }
+.dialog-foot .primary { min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#pdfDialog .calib-body { padding-bottom: 12px; }
+.pdf-preview { margin-top: 10px; display: grid; place-items: center; padding: 10px; background: var(--liner); border: 1px solid var(--liner-edge); border-radius: var(--radius); }
+.pdf-preview canvas { display: block; max-width: 100%; max-height: 190px; background: #fff; box-shadow: 0 1px 4px rgba(18, 24, 28, 0.18); }
+/* Sıkışık satırlar: başlık solda, seçim sağda */
+.pdf-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.pdf-row[hidden] { display: none; }
+.pdf-label { flex: none; width: 52px; color: var(--muted); font-size: 13px; }
+.pdf-row .seg { flex: 1; min-width: 0; }
+.pdf-row .seg button { min-height: 40px; font-size: 14px; }
+.pdf-num {
+  width: 68px; min-height: 40px; padding: 0 6px; text-align: center;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--paper);
+  font-size: 16px; /* 16 px altı, telefonlarda odaklanınca sayfayı yakınlaştırır */
+}
+.pdf-mini { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.pdf-mini .pdf-num { width: 58px; color: var(--ink); }
+.pdf-check { cursor: pointer; font-size: 14px; }
+.pdf-check input { width: 22px; height: 22px; margin: 9px 0; accent-color: var(--led); }
+#pdfDialog.picker.calib { height: auto; max-height: min(92dvh, 720px); }
 h3.section { margin: 22px 0 0; font-size: 15px; }
 .picker .design-list { flex: none; overflow: visible; margin: 10px 0 0; padding: 0; }
 .design-list .pick { flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 12px; padding: 6px 12px 6px 8px; }

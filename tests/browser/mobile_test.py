@@ -91,7 +91,7 @@ with sync_playwright() as p:
     assert pg.is_visible('#sheet') and pg.inner_text('#sheetTitle') == 'Ayarlar'
     pg.screenshot(path=T+'m7_print.png')
     # yazdır (sahte yazıcı)
-    pg.locator('#btnPrint').tap()
+    pg.locator('#btnPrint').tap(); pg.locator('#menuPrint').tap()
     pg.wait_for_function("document.getElementById('status').dataset.kind === 'ok'", timeout=20000)
     writes = pg.evaluate('window.__writes'); flat = [x for w in writes for x in w]
     assert flat[:3] == [0x1b, 0x4e, 0x0d] and flat[-8:] == [0x1f,0xf0,5,0,0x1f,0xf0,3,0] and len(flat) == 19 + 48*240 + 8

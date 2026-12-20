@@ -105,12 +105,12 @@ with sync_playwright() as p:
 
     # ---- baskı: M108 komutları onaltılık metin olarak gider ----
     hexbytes(pg); reset_status(pg)
-    pg.locator('#btnPrint').tap(); assert wait_status(pg)[1] == 'ok', status(pg)
+    pg.locator('#btnPrint').tap(); pg.locator('#menuPrint').tap(); assert wait_status(pg)[1] == 'ok', status(pg)
     w = hexbytes(pg)
     assert w[:4] == [0x1b, 0x4e, 0x0d, 3] and len(w) > 48 * 200, w[:8]
     # paketler MTU'ya (185 − 3) sığar
     pg.evaluate('window.__ble.writes = []'); reset_status(pg)
-    pg.locator('#btnPrint').tap(); wait_status(pg)
+    pg.locator('#btnPrint').tap(); pg.locator('#menuPrint').tap(); wait_status(pg)
     sizes = pg.evaluate('window.__ble.writes.map(h => h.length / 2)')
     assert max(sizes) <= 182 and max(sizes) == 128, max(sizes)
 
@@ -145,7 +145,7 @@ with sync_playwright() as p:
     # ---- PDF: indirme yerine dosyaya yazılıp paylaşma penceresi açılır ----
     # Android'in alt gezinme çubuğu: SystemBars eklentisi yüksekliğini bu değişkenle verir
     pg.evaluate("document.documentElement.style.setProperty('--safe-area-inset-bottom', '48px')")
-    pg.locator('#btnPrintMore').tap(); pg.wait_for_timeout(200)
+    pg.locator('#btnPrint').tap(); pg.wait_for_timeout(200)
     pg.locator('#menuPdf').tap(); pg.wait_for_timeout(300)
     # telefonun alt çubuğu (48 px) kaydet düğmesini örtmez
     sb = pg.locator('#pdfSave').bounding_box()

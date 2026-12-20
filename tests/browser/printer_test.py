@@ -73,7 +73,7 @@ with sync_playwright() as p:
     pg.locator('#calibClose').tap(); pg.wait_for_timeout(200); assert not pg.evaluate("document.getElementById('calibDialog').open")
     # baskı 7,5 mm (60 nokta) içeriden başlıyor, önizlemeyle birebir
     n = pg.evaluate("(() => { const c = document.getElementById('label'); const d = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n = 0, minx = 1e9; for (let i = 0; i < d.length; i += 4) if (d[i] === 0) { n++; minx = Math.min(minx, (i / 4) % c.width); } return [n, minx]; })()")
-    pg.locator('#btnPrint').tap(); pg.wait_for_function("document.getElementById('status').textContent.includes('Etiket yazıcıya')", timeout=20000)
+    pg.locator('#btnPrint').tap(); pg.locator('#menuPrint').tap(); pg.wait_for_function("document.getElementById('status').textContent.includes('Etiket yazıcıya')", timeout=20000)
     flat = job(pg); body = flat[19:-8]; rows = [body[i*48:(i+1)*48] for i in range(240)]
     first = min(x for r in range(240) for x in range(384) if (rows[r][x // 8] >> (7 - x % 8)) & 1)
     assert sum(bin(v).count('1') for v in body) == n[0] and first == n[1] + 60, (first, n)
