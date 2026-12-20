@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Label Maker</string>
+    <string name="title_activity_main">Label Maker</string>
+    <string name="package_name">com.meteaydo.labelmaker</string>
+    <string name="custom_url_scheme">com.meteaydo.labelmaker</string>
+</resources>

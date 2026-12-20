@@ -4,6 +4,9 @@ Phomemo, Niimbot, Marklife ve "kedi" mini yazıcılar gibi termal etiket yazıc�
 Bluetooth ile bağlanıp etiket yazdıran web uygulaması. Kurulum, derleme ve sunucu tarafı yoktur;
 her şey tarayıcıda çalışır.
 
+
+**Android uygulaması:** aynı uygulama "Label Maker" adıyla Android uygulaması olarak da derlenir
+(depoda `android` dalı). Kurulum ve derleme için [ANDROID.md](ANDROID.md).
 ## Açma
 
 Uygulama şu adreste yayında, kurulum ya da komut gerekmez:

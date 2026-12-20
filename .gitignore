@@ -6,3 +6,6 @@ __pycache__/
 tools/icons/*.tgz
 tools/icons/x_*
 .DS_Store
+node_modules/
+# Android uygulamasına kopyalanan web dosyaları (npm run www üretir)
+www/

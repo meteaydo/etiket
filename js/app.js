@@ -4,6 +4,7 @@ import { Printer } from './printer.js';
 import { TEMPLATES, TEMPLATE_CATS, buildTemplate, templateIndex, searchTemplates } from './templates.js';
 import { MODELS, DEFAULT_MODEL, getModel, detectModel, modelTitle, modelCalib } from './models.js';
 import { prepareJob, runJob } from './drivers.js';
+import { isNativeApp, createNativeBluetooth, capacitorBluetoothPlugin } from './ble-native.js';
 import { leftMargin, countBlack, toGray, threshold } from './raster.js';
 import {
   renderLabel, renderPreview, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf,
@@ -3012,6 +3013,86 @@ $('noticeClose').addEventListener('click', hideNotice);
 const braveBlocked = (err) => isBrave
   && (/globally disabled/i.test(err?.message || '') || err?.name === 'BluetoothOffError');
 
+// ---------- Android uygulaması ----------
+// Uygulamada Web Bluetooth yoktur; Android'in Bluetooth'u aynı biçimde kullanılır ve
+// yazıcı seçme penceresini uygulama kendisi çizer.
+
+const NATIVE = isNativeApp();
+
+const devicePicker = {
+  open({ wanted = '', delay = 0 } = {}) {
+    const dialog = $('btPicker');
+    let settled = false;
+    let resolve;
+    const result = new Promise((r) => { resolve = r; });
+    const timers = [];
+    const finish = (device) => {
+      if (settled) return;
+      settled = true;
+      timers.forEach(clearTimeout);
+      resolve(device);
+    };
+    const searching = wanted ? `"${wanted}" aranıyor…` : 'Yakındaki Bluetooth cihazları aranıyor…';
+    $('btInfo').textContent = searching;
+    $('btList').replaceChildren();
+    timers.push(setTimeout(() => { if (!settled && !dialog.open) dialog.showModal(); }, delay));
+    timers.push(setTimeout(() => {
+      if (!settled && !$('btList').children.length) {
+        $('btInfo').textContent = wanted
+          ? `${searching} Yazıcının açık olduğundan emin olun. Başka bir yazıcı için Ayarlar'da "Başka yazıcı"ya dokunun.`
+          : `${searching} Yazıcının açık olduğundan ve başka bir uygulamaya bağlı olmadığından emin olun.`;
+      }
+    }, delay + 8000));
+    $('btCancel').onclick = () => finish(null);
+    dialog.oncancel = (e) => { e.preventDefault(); finish(null); };
+    return {
+      result,
+      choose: finish,
+      update(devices) {
+        // Adından tanınan yazıcılar önce, sonra sinyali güçlü olanlar.
+        const rows = devices
+          .map((d) => ({ ...d, model: detectModel(d.name) }))
+          .sort((a, b) => (!!b.model - !!a.model) || ((b.rssi ?? -999) - (a.rssi ?? -999)));
+        $('btInfo').textContent = 'Listeden yazıcınızı seçin.';
+        $('btList').replaceChildren(...rows.map((d) => h('li', {},
+          h('button', { type: 'button', onclick: () => finish(d) },
+            h('b', {}, d.name),
+            h('small', {}, d.model ? modelTitle(getModel(d.model)) : 'Bluetooth cihazı')))));
+      },
+      close() {
+        timers.forEach(clearTimeout);
+        if (dialog.open) dialog.close();
+      },
+    };
+  },
+};
+
+if (NATIVE) {
+  document.documentElement.classList.add('native');
+  // Android uygulamasının adı Label Maker; web sitesi "Etiket Yazıcı" adıyla kalır.
+  document.title = 'Label Maker';
+  const appTitle = document.querySelector('header h1');
+  if (appTitle) appTitle.textContent = 'Label Maker';
+  Printer.bluetooth = createNativeBluetooth(capacitorBluetoothPlugin(), devicePicker);
+
+  // Android'in geri tuşu: önce açık pencereyi (kart, menü, soru) kapatır, yazı yazılıyorsa
+  // klavyeyi kapatır; başka bir şey yoksa uygulamayı arka plana alır. Uygulama kapanmaz,
+  // tasarım kaybolmaz.
+  const appPlugin = window.Capacitor.registerPlugin?.('App') || window.Capacitor.Plugins?.App;
+  appPlugin?.addListener('backButton', () => {
+    const open = [...document.querySelectorAll('dialog[open]')].pop();
+    if (open) {
+      if (open.dispatchEvent(new Event('cancel', { cancelable: true }))) open.close();
+      return;
+    }
+    if (document.activeElement?.matches?.('input, textarea, [contenteditable="true"]')) {
+      document.activeElement.blur();
+      return;
+    }
+    appPlugin.minimizeApp?.();
+  });
+}
+
 function explain(err) {
   if (/globally disabled/i.test(err?.message || '')) return 'Bu tarayıcıda Bluetooth kullanımı kapalı. Chrome ile açın.';
   if (err?.name === 'BluetoothOffError') return 'Bluetooth kapalı. Telefonun Bluetooth\'unu açıp yeniden deneyin.';
@@ -3020,7 +3101,11 @@ function explain(err) {
       ? 'Listeden yazıcı seçilmedi. Yazıcı listede yoksa aşağıdaki adımlara bakın.'
       : 'Yakında Bluetooth yazıcı bulunamadı. Aşağıdaki adımlara bakın.';
   }
-  if (err?.name === 'NotAllowedError') return 'Bluetooth izni verilmedi. Chrome\'un site ayarlarından Bluetooth iznini açın.';
+  if (err?.name === 'NotAllowedError') {
+    return NATIVE
+      ? 'Bluetooth izni verilmedi. Telefonun Ayarlar › Uygulamalar › Label Maker › İzinler bölümünden "Yakındaki cihazlar"ı açın.'
+      : 'Bluetooth izni verilmedi. Chrome\'un site ayarlarından Bluetooth iznini açın.';
+  }
   if (err?.name === 'SecurityError') return 'Tarayıcı Bluetooth iznini vermedi. Sayfayı https ya da http://localhost üzerinden açın.';
   if (err?.name === 'NetworkError') return 'Yazıcıya ulaşılamadı. Açık ve yakında olduğundan, başka bir uygulamaya bağlı olmadığından emin olun.';
   return err?.message || String(err);
@@ -3344,7 +3429,8 @@ updateConnection();
 document.fonts?.ready.then(scheduleDraw);
 
 // Kurulabilir uygulama: dosyaları önbelleğe alıp çevrimdışı da açılmasını sağlar.
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+// Android uygulamasında dosyalar zaten telefonda; önbelleğe gerek yok.
+if (!NATIVE && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').then(() => {
     setTimeout(warmIconLibrary, 3000);
   }).catch(() => {});

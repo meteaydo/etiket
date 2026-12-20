@@ -1,4 +1,5 @@
-// Web Bluetooth ile termal etiket yazıcısına bağlanır ve bayt gönderir.
+// Web Bluetooth ile termal etiket yazıcısına bağlanır ve bayt gönderir. Android
+// uygulamasında Web Bluetooth yerine aynı biçimdeki js/ble-native.js kullanılır.
 // Phomemo 0xff00 servisini kullanır (0xff02 yazma, 0xff03 bildirim), kedi yazıcılar
 // 0xae30'u (0xae01 / 0xae02), Niimbot e7810a71 servisindeki tek ucu (hem yazma hem
 // bildirim). Bunlardan biri bulunamazsa ilk yazılabilir uç kullanılır.
@@ -29,8 +30,15 @@ export class Printer extends EventTarget {
   writeChar = null;
   notifyChar = null;
 
+  // Android uygulamasında Printer.bluetooth, Android Bluetooth'unu kullanan nesneye ayarlanır.
+  static bluetooth = null;
+
+  static get bt() {
+    return Printer.bluetooth || (typeof navigator !== 'undefined' ? navigator.bluetooth : null) || null;
+  }
+
   static get supported() {
-    return typeof navigator !== 'undefined' && !!navigator.bluetooth;
+    return !!Printer.bt;
   }
 
   get connected() {
@@ -60,13 +68,16 @@ export class Printer extends EventTarget {
   async connect({ name = '' } = {}) {
     if (!Printer.supported) throw new Error('Bu tarayıcı Web Bluetooth desteklemiyor');
     // Bluetooth kapalıysa cihaz penceresi boş kalır; önceden anlaşılır bir hata ver.
-    const available = await navigator.bluetooth.getAvailability?.().catch(() => true);
+    const available = await Printer.bt.getAvailability?.().catch((err) => {
+      if (err?.name === 'NotAllowedError') throw err;
+      return true;
+    });
     if (available === false) {
       const err = new Error('Bluetooth kapalı ya da bu cihazda yok');
       err.name = 'BluetoothOffError';
       throw err;
     }
-    const device = await navigator.bluetooth.requestDevice(name
+    const device = await Printer.bt.requestDevice(name
       ? { filters: [{ name }], optionalServices: KNOWN_SERVICES }
       : { acceptAllDevices: true, optionalServices: KNOWN_SERVICES });
     if (this.device && this.device !== device) await this.disconnect();
@@ -177,7 +188,9 @@ export class Printer extends EventTarget {
     if (!this.connected) throw new Error('Yazıcı bağlı değil');
     const c = this.writeChar;
     const noResponse = c.properties.writeWithoutResponse && !(withResponse && c.properties.write);
-    let size = Math.max(1, Math.min(512, Math.floor(chunk)));
+    // Android bağlantının taşıyabileceği en büyük paketi (MTU − 3) bildirir.
+    const mtu = this.device?.gatt?.mtu;
+    let size = Math.max(1, Math.min(mtu >= 23 ? mtu - 3 : 512, Math.floor(chunk)));
 
     for (let i = 0; i < bytes.length; ) {
       if (gate) await gate();

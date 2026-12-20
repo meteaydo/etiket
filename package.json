@@ -1,0 +1,22 @@
+{
+  "name": "label-maker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Label Maker: termal etiket yazıcıları için Android uygulaması (web uygulamasının Capacitor kabuğu)",
+  "scripts": {
+    "www": "node tools/android/build-www.mjs",
+    "sync": "npm run www && npx cap sync android",
+    "open": "npx cap open android",
+    "android": "npm run sync && npx cap run android"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "^8.4.0",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1"
+  }
+}
