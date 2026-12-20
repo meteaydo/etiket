@@ -29,7 +29,7 @@ with sync_playwright() as p:
     assert g['xs'] == 1 and 0 <= g['gap'] <= 12 and g['m'][2] < 240 and all(40 <= x <= 48 for x in g['hs']) and all(x >= 40 for x in g['ws']) and g['m'][0] >= 8, g
     pg.screenshot(path=T+'d0_items.png')
     pg.locator('[data-add=border]').tap(); pg.wait_for_timeout(500)
-    assert pg.inner_text('#iconTitle') == 'Çerçeve ekle' and len(labels(pg)) == 28
+    assert pg.inner_text('#iconTitle') == 'Çerçeve ekle' and len(labels(pg)) == 53
     assert pg.locator('#iconCats').is_hidden() and pg.locator('#iconDialog .icon-search').is_hidden() and pg.locator('#iconMode').is_hidden() and pg.locator('#iconGrid .fav').count() == 0
     pg.screenshot(path=T+'d1_borders.png')
     pg.locator('#iconGrid .pick >> nth=1').tap(); s = st(pg); assert s['doc']['elements'][0]['type'] == 'border' and s['doc']['elements'][0]['style'] == 'round'

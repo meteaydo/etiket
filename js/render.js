@@ -366,6 +366,31 @@ export const BORDER_STYLES = [
   { id: 'dotted', name: 'Noktalı' },
   { id: 'stitch', name: 'Dikişli' },
   { id: 'corners', name: 'Köşe işaretleri' },
+  { id: 'c-thin', name: 'Köşe işareti, ince' },
+  { id: 'c-bold', name: 'Köşe işareti, kalın' },
+  { id: 'c-long', name: 'Köşe işareti, uzun' },
+  { id: 'c-short', name: 'Köşe işareti, kısa' },
+  { id: 'c-round', name: 'Köşe işareti, yuvarlak' },
+  { id: 'c-double', name: 'Köşe işareti, çift' },
+  { id: 'c-dot', name: 'Köşe işareti, noktalı' },
+  { id: 'c-gap', name: 'Köşe işareti, ayrık' },
+  { id: 'c-notch', name: 'Çentikli köşe' },
+  { id: 'c-arc', name: 'Köşe kavsi' },
+  { id: 'c-tri', name: 'Köşe üçgeni' },
+  { id: 'c-quarter', name: 'Köşe çeyrek daire' },
+  { id: 'c-square', name: 'Köşe karesi' },
+  { id: 'c-cross', name: 'Köşe artısı' },
+  { id: 'c-crop', name: 'Kesim işareti' },
+  { id: 'c-frame', name: 'Çerçeve ve köşe' },
+  { id: 'c2-diag', name: 'İki köşe, sol üst ve sağ alt' },
+  { id: 'c2-anti', name: 'İki köşe, sağ üst ve sol alt' },
+  { id: 'c2-top', name: 'İki köşe, üstte' },
+  { id: 'c2-bottom', name: 'İki köşe, altta' },
+  { id: 'c2-bold', name: 'İki köşe, kalın' },
+  { id: 'c2-round', name: 'İki köşe, yuvarlak' },
+  { id: 'c2-double', name: 'İki köşe, çift' },
+  { id: 'c2-tri', name: 'İki köşe üçgeni' },
+  { id: 'c2-quarter', name: 'İki köşe çeyrek daire' },
   { id: 'ticket', name: 'Bilet' },
   { id: 'scallop', name: 'Dantel' },
   { id: 'zigzag', name: 'Zikzak' },
@@ -386,6 +411,165 @@ export const BORDER_STYLES = [
   { id: 'hearts', name: 'Kalpli' },
   { id: 'deco', name: 'Süslü köşe' },
 ];
+
+// Köşe işaretleri: biçim, çizgi kalınlığı (kenar kalınlığının katı), kol uzunluğu (kısa kenarın
+// oranı) ve hangi köşeler. corners: all (dördü), diag (sol üst + sağ alt), anti (sağ üst + sol alt),
+// top, bottom.
+const CORNER_MARKS = {
+  'c-thin': { shape: 'L', lw: 1, arm: 0.18 },
+  'c-bold': { shape: 'L', lw: 3, arm: 0.22 },
+  'c-long': { shape: 'L', lw: 1.5, arm: 0.36 },
+  'c-short': { shape: 'L', lw: 1.5, arm: 0.11 },
+  'c-round': { shape: 'round', lw: 1.5, arm: 0.24 },
+  'c-double': { shape: 'double', lw: 1, arm: 0.24 },
+  'c-dot': { shape: 'dotL', lw: 1.5, arm: 0.22 },
+  'c-gap': { shape: 'gap', lw: 1.5, arm: 0.26 },
+  'c-notch': { shape: 'notch', lw: 1.5, arm: 0.24 },
+  'c-arc': { shape: 'arc', lw: 1.2, arm: 0.2 },
+  'c-tri': { shape: 'tri', arm: 0.2 },
+  'c-quarter': { shape: 'quarter', arm: 0.16 },
+  'c-square': { shape: 'square', arm: 0.1 },
+  'c-cross': { shape: 'cross', lw: 1.2, arm: 0.2 },
+  'c-crop': { shape: 'crop', lw: 1, arm: 0.24 },
+  'c-frame': { shape: 'L', lw: 3, arm: 0.2, frame: true },
+  'c2-diag': { shape: 'L', lw: 1.5, arm: 0.28, corners: 'diag' },
+  'c2-anti': { shape: 'L', lw: 1.5, arm: 0.28, corners: 'anti' },
+  'c2-top': { shape: 'L', lw: 1.5, arm: 0.28, corners: 'top' },
+  'c2-bottom': { shape: 'L', lw: 1.5, arm: 0.28, corners: 'bottom' },
+  'c2-bold': { shape: 'L', lw: 3, arm: 0.3, corners: 'diag' },
+  'c2-round': { shape: 'round', lw: 1.5, arm: 0.3, corners: 'diag' },
+  'c2-double': { shape: 'double', lw: 1, arm: 0.3, corners: 'diag' },
+  'c2-tri': { shape: 'tri', arm: 0.24, corners: 'diag' },
+  'c2-quarter': { shape: 'quarter', arm: 0.2, corners: 'anti' },
+};
+
+const CORNER_SETS = {
+  all: ['tl', 'tr', 'br', 'bl'], diag: ['tl', 'br'], anti: ['tr', 'bl'], top: ['tl', 'tr'], bottom: ['bl', 'br'],
+};
+
+// Köşe işaretlerini çizer; seçim için kenardan içeri bandın kalınlığını döndürür.
+function paintCornerMarks(ctx, spec, x, y, w, h, t) {
+  const lw = Math.max(1, t * (spec.lw || 1));
+  const arm = Math.max(lw * 3, Math.min(w, h) * spec.arm);
+  const a = lw / 2;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'butt';
+  if (spec.frame) {
+    const thin = Math.max(1, t * 0.6);
+    ctx.lineWidth = thin;
+    const g = lw + thin;
+    ctx.strokeRect(x + g, y + g, w - 2 * g, h - 2 * g);
+    ctx.lineWidth = lw;
+  }
+  const corners = {
+    tl: [x, y, 1, 1], tr: [x + w, y, -1, 1], br: [x + w, y + h, -1, -1], bl: [x, y + h, 1, -1],
+  };
+  const stroke = (pts) => {
+    ctx.beginPath();
+    ctx.moveTo(...pts[0]);
+    for (const p of pts.slice(1)) ctx.lineTo(...p);
+    ctx.stroke();
+  };
+  const quadrant = (sx, sy) => (sx > 0 ? (sy > 0 ? 0 : 1.5) : (sy > 0 ? 0.5 : 1)) * Math.PI;
+  let band = lw;
+  for (const key of CORNER_SETS[spec.corners || 'all']) {
+    const [X, Y, sx, sy] = corners[key];
+    const cx = X + sx * a; // çizgi kenarın içinde kalsın
+    const cy = Y + sy * a;
+    switch (spec.shape) {
+      case 'round': {
+        const r = arm * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(cx + sx * arm, cy);
+        ctx.arcTo(cx, cy, cx, cy + sy * arm, r);
+        ctx.lineTo(cx, cy + sy * arm);
+        ctx.stroke();
+        break;
+      }
+      case 'double': {
+        const g = lw * 2.2;
+        stroke([[cx + sx * arm, cy], [cx, cy], [cx, cy + sy * arm]]);
+        stroke([[cx + sx * (g + arm * 0.7), cy + sy * g], [cx + sx * g, cy + sy * g], [cx + sx * g, cy + sy * (g + arm * 0.7)]]);
+        band = g + lw;
+        break;
+      }
+      case 'dotL': {
+        stroke([[cx + sx * arm, cy], [cx, cy], [cx, cy + sy * arm]]);
+        ctx.beginPath();
+        const off = Math.max(arm * 0.42, lw * 3.2);
+        ctx.arc(cx + sx * off, cy + sy * off, Math.max(1.5, lw * 0.95), 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'gap': {
+        const g = arm * 0.28;
+        stroke([[cx + sx * g, cy], [cx + sx * arm, cy]]);
+        stroke([[cx, cy + sy * g], [cx, cy + sy * arm]]);
+        break;
+      }
+      case 'notch': {
+        const k = arm * 0.32;
+        stroke([[cx + sx * arm, cy], [cx + sx * k, cy], [cx + sx * k, cy + sy * k], [cx, cy + sy * k], [cx, cy + sy * arm]]);
+        break;
+      }
+      case 'arc': {
+        const q = quadrant(sx, sy);
+        for (const r of [arm, arm * 0.62]) {
+          ctx.beginPath();
+          ctx.arc(X, Y, r - a, q, q + Math.PI / 2);
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'tri': {
+        ctx.beginPath();
+        ctx.moveTo(X, Y);
+        ctx.lineTo(X + sx * arm, Y);
+        ctx.lineTo(X, Y + sy * arm);
+        ctx.closePath();
+        ctx.fill();
+        band = arm * 0.4;
+        break;
+      }
+      case 'quarter': {
+        const q = quadrant(sx, sy);
+        ctx.beginPath();
+        ctx.moveTo(X, Y);
+        ctx.arc(X, Y, arm, q, q + Math.PI / 2);
+        ctx.closePath();
+        ctx.fill();
+        band = arm * 0.6;
+        break;
+      }
+      case 'square': {
+        const q = Math.max(lw * 2, arm);
+        ctx.fillRect(sx > 0 ? X : X - q, sy > 0 ? Y : Y - q, q, q);
+        band = q;
+        break;
+      }
+      case 'cross': {
+        const m = arm * 0.55;
+        const px = X + sx * m;
+        const py = Y + sy * m;
+        const len = arm * 0.42;
+        stroke([[px - len, py], [px + len, py]]);
+        stroke([[px, py - len], [px, py + len]]);
+        band = m;
+        break;
+      }
+      case 'crop': {
+        const g = arm * 0.3;
+        stroke([[X, Y + sy * g], [X + sx * arm, Y + sy * g]]);
+        stroke([[X + sx * g, Y], [X + sx * g, Y + sy * arm]]);
+        band = g + lw;
+        break;
+      }
+      default:
+        stroke([[cx + sx * arm, cy], [cx, cy], [cx, cy + sy * arm]]);
+    }
+  }
+  return band;
+}
 
 export const borderName = (id) => (BORDER_STYLES.find((b) => b.id === id) || BORDER_STYLES[0]).name;
 
@@ -424,7 +608,9 @@ export function paintBorder(ctx, style, x, y, w, h, t) {
   const radius = Math.min(Math.min(w, h) * 0.18, 28);
   let band = t;
 
-  if (style === 'round') {
+  if (CORNER_MARKS[style]) {
+    band = paintCornerMarks(ctx, CORNER_MARKS[style], x, y, w, h, t);
+  } else if (style === 'round') {
     rounded(0, t, radius);
   } else if (style === 'double') {
     rect(0);

@@ -190,9 +190,12 @@ alınmadı. Çerçeveler ve şablonlar bu uygulama için çizildi, simgeler aç�
 
 ### Çerçeveler
 
-**Ekle › Çerçeve** düğmesi 28 çerçeveyi listeler: düz, yuvarlak köşe, çift çizgi, kesikli, noktalı,
-dikişli, köşe işaretleri, bilet, dantel, zikzak, gölgeli, oval; kupon, plaket, kesik köşe, askı etiketi,
-flama, köşeli parantez, üst alt çizgi, yan şerit, dalgalı, film şeridi, incili, yıldızlı, kalpli, süslü köşe. Eklenen çerçeve etiketin kenarlarına
+**Ekle › Çerçeve** düğmesi 53 çerçeveyi listeler: düz, yuvarlak köşe, çift çizgi, kesikli, noktalı,
+dikişli, bilet, dantel, zikzak, gölgeli, oval; kupon, plaket, kesik köşe, askı etiketi,
+flama, köşeli parantez, üst alt çizgi, yan şerit, dalgalı, film şeridi, incili, yıldızlı, kalpli, süslü köşe.
+Bunlara ek olarak 26 köşe işareti var: ince, kalın, uzun, kısa, yuvarlak, çift, noktalı, ayrık ve
+çentikli köşe çizgileri; köşe kavsi, üçgeni, çeyrek dairesi, karesi ve artısı; kesim işareti;
+ince çerçeveli köşe; yalnızca iki köşede (çapraz, üstte ya da altta) duran dokuz çeşit. Eklenen çerçeve etiketin kenarlarına
 oturur ve diğer ögelerin arkasında kalır; biçimi, genişliği, yüksekliği ve çizgi kalınlığı **Düzenle**
 sekmesinden değişir. Çerçevenin içi boş sayılır: seçmek ya da taşımak için çizgisine dokunun.
 
