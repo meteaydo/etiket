@@ -1525,26 +1525,33 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
   d.prepend(grip);
   // Kart en kısa boyunun altına çekilirse parmağı izleyerek aşağı kayar; yeterince aşağıda
   // ya da hızlıca aşağı fırlatılarak bırakılırsa kapanır, değilse yerine döner.
+  //
+  // Tutmak için yalnızca tutamaç değil kartın üst kısmının tamamı (başlık, arama kutusu,
+  // kategori düğmeleri, açıklama satırı) kullanılabilir. Orada sürükleme ancak parmak belirgin
+  // biçimde dikey gidince başlar: dokunmak yine düğmeye basar ya da kutuya yazdırır, yatay
+  // kaydırmak kategori şeridini kaydırır.
   let startY = 0;
   let startH = 0;
   let raw = 0;
   let track = [];
+  let dragging = null; // sürüklemeyi yürüten bölge
+  let pending = null; // bölgede başlayıp henüz sürüklemeye dönmemiş dokunuş
   const slide = (px, animate) => {
     d.style.transition = animate ? 'transform 0.16s ease-out' : '';
     d.style.transform = px > 0 ? `translateY(${px}px)` : '';
   };
-  grip.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    grip.setPointerCapture(e.pointerId);
-    startY = e.clientY;
+  const begin = (zone, pointerId, y, t) => {
+    try { zone.setPointerCapture(pointerId); } catch { /* işaretçi çoktan kalktı */ }
+    startY = y;
     startH = d.offsetHeight;
     raw = startH;
-    track = [[e.timeStamp, e.clientY]];
+    track = [[t, y]];
+    dragging = zone;
     d.dataset.sized = '1';
+    d.classList.add('dragging');
     grip.classList.add('active');
-  });
-  grip.addEventListener('pointermove', (e) => {
-    if (!grip.hasPointerCapture(e.pointerId)) return;
+  };
+  const move = (e) => {
     raw = startH + startY - e.clientY;
     track.push([e.timeStamp, e.clientY]);
     if (track.length > 6) track.shift();
@@ -1556,9 +1563,10 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
       slide(SHEET_MIN - raw);
       relayoutStage();
     }
-  });
+  };
   const end = (e) => {
-    if (!grip.classList.contains('active')) return;
+    dragging = null;
+    d.classList.remove('dragging');
     grip.classList.remove('active');
     const [t0, y0] = track[0] || [0, 0];
     const dt = e.timeStamp - t0;
@@ -1572,8 +1580,50 @@ for (const d of [$('iconDialog'), $('tplDialog'), $('fontDialog')]) {
       setTimeout(relayoutStage, 170);
     }
   };
-  grip.addEventListener('pointerup', end);
-  grip.addEventListener('pointercancel', end);
+  // Sürüklemenin bittiği yerdeki düğmeye basılmış sayılmasın.
+  const swallowClick = () => {
+    const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    d.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => d.removeEventListener('click', stop, { capture: true }), 400);
+  };
+
+  const zones = [grip, ...d.querySelectorAll(':scope > .icon-top, :scope > .chips, :scope > .hint, :scope > header')];
+  for (const zone of zones) {
+    zone.classList.add('drag-zone');
+    zone.addEventListener('pointerdown', (e) => {
+      if (e.button > 0 || dragging) return;
+      if (zone === grip) {
+        e.preventDefault();
+        begin(zone, e.pointerId, e.clientY, e.timeStamp);
+      } else {
+        pending = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+      }
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (!dragging && pending?.id === e.pointerId) {
+        const dx = e.clientX - pending.x;
+        const dy = e.clientY - pending.y;
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.5) {
+          begin(zone, e.pointerId, pending.y, pending.t);
+          pending = null;
+          swallowClick();
+          window.getSelection()?.removeAllRanges();
+        } else if (Math.abs(dx) > 10) {
+          pending = null; // yatay hareket: kategori şeridi kaysın
+          return;
+        } else {
+          return;
+        }
+      }
+      if (dragging === zone) move(e);
+    });
+    const finish = (e) => {
+      if (pending?.id === e.pointerId) pending = null;
+      if (dragging === zone) end(e);
+    };
+    zone.addEventListener('pointerup', finish);
+    zone.addEventListener('pointercancel', finish);
+  }
   grip.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();

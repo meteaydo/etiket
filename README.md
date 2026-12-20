@@ -152,8 +152,10 @@ sözcükler ("hap" → ilaç şablonları) da sonuç getirir; tam eşleşenler �
 şablonlar" başlığı altında gelir.
 
 Şablon, simge ve yazı tipi kartları üst kenarlarındaki tutamaçtan sürüklenerek uzatılıp
-kısaltılır; etiket kartın üstünde kalan alana sığacak şekilde küçülüp büyür. Tutamaç aşağı
-çekilip bırakılırsa ya da hızlıca aşağı fırlatılırsa kart kapanır. Kart içeriği kısaysa
+kısaltılır; etiket kartın üstünde kalan alana sığacak şekilde küçülüp büyür. Tutmak için kartın
+üst kısmının tamamı (başlık, arama kutusu, kategori düğmeleri) kullanılabilir; dokunmak yine
+düğmeye basar, yana kaydırmak kategori şeridini kaydırır. Kart aşağı çekilip bırakılırsa ya da
+hızlıca aşağı fırlatılırsa kapanır. Kart içeriği kısaysa
 yalnızca içerik kadar, uzunsa ekranın %60'ı yüksekliğinde açılır.
 
 | Başlık | Örnekler |

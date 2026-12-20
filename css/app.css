@@ -384,6 +384,10 @@ body.typing .dock.collapsed .sheet { display: flex; }
 .grip:hover::before, .grip.active::before, .grip:focus-visible::before { background: var(--muted); }
 .grip:focus-visible { outline: none; }
 .picker.sizable .icon-top { padding-top: 0; }
+/* Kartın üst kısmı tutulup sürüklenebilir: dikey hareket tarayıcıya değil karta gider,
+   yatay hareket (kategori şeridi) kaymaya devam eder. Görünüm değişmez. */
+.picker.sizable .drag-zone:not(.grip) { touch-action: pan-x; }
+.picker.sizable.dragging, .picker.sizable.dragging * { user-select: none; -webkit-user-select: none; cursor: ns-resize; }
 .picker.sizable header { padding-top: 0; }
 .picker::backdrop { background: transparent; }
 .picker header {

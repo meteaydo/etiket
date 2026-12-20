@@ -31,6 +31,16 @@ def drag_grip(pg, dlg, dy, fast=False):
 
 is_open = lambda pg, dlg: pg.evaluate(f"document.querySelector('{dlg}').open")
 
+def touch_drag(pg, cdp, sel, dx, dy, steps=20, wait=20):
+    """Tek parmakla sürükler (dokunmatik ekran gibi)."""
+    bb = pg.locator(sel).first.bounding_box()
+    x, y = bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2
+    pt = lambda i: [{'x': x + dx * i / steps, 'y': y + dy * i / steps, 'id': 1}]
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pt(0)})
+    for i in range(1, steps + 1):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': pt(i)}); pg.wait_for_timeout(wait)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(300)
+
 def search(pg, sel, text):
     pg.fill(sel, text); pg.wait_for_timeout(400)
 
@@ -132,6 +142,41 @@ with sync_playwright() as p:
     pg.locator('#iconSearch').blur()
     drag_grip(pg, '#iconDialog', 500)                                                 # simge kartı da aşağı çekilince kapanır
     assert not is_open(pg, '#iconDialog')
+
+    # ---- tutma alanı: kartın üst kısmının tamamı (dokunmatik) ----
+    cdp = ctx.new_cdp_session(pg)
+    pg.locator('#btnAdd').click(); pg.wait_for_timeout(200); pg.locator('[data-add=template]').click(); pg.wait_for_timeout(500)
+    h_open = rect(pg, '#tplDialog')['height']
+    # arama kutusundan tutup yavaşça aşağı: kart kısalır, kutuya yazılmaz
+    touch_drag(pg, cdp, '#tplSearch', 0, 100)
+    assert is_open(pg, '#tplDialog') and abs(rect(pg, '#tplDialog')['height'] - (h_open - 100)) <= 4, rect(pg, '#tplDialog')
+    assert pg.evaluate("document.activeElement.id") != 'tplSearch'
+    # kategori düğmesinden tutup yukarı: kart uzar, kategori değişmez
+    cat = pg.evaluate("document.querySelector('#tplCats [aria-pressed=true]').dataset.cat")
+    touch_drag(pg, cdp, '#tplCats button:nth-child(3)', 0, -60)
+    assert abs(rect(pg, '#tplDialog')['height'] - (h_open - 40)) <= 4, rect(pg, '#tplDialog')
+    assert pg.evaluate("document.querySelector('#tplCats [aria-pressed=true]').dataset.cat") == cat
+    # kategori şeridini yana kaydırmak kartı boyutlandırmaz
+    hb = rect(pg, '#tplDialog')['height']
+    touch_drag(pg, cdp, '#tplCats', -200, 4)
+    assert pg.evaluate("document.getElementById('tplCats').scrollLeft") > 50
+    assert abs(rect(pg, '#tplDialog')['height'] - hb) <= 1
+    # kutuya dokunmak yine yazmaya hazırlar, kart oynamaz
+    pg.locator('#tplSearch').tap(); pg.wait_for_timeout(200)
+    assert pg.evaluate("document.activeElement.id") == 'tplSearch' and abs(rect(pg, '#tplDialog')['height'] - hb) <= 1
+    pg.locator('#tplSearch').blur()
+    # bilgi satırından tutup aşağı çekince kapanır
+    touch_drag(pg, cdp, '#tplInfo', 0, 450, steps=25)
+    assert not is_open(pg, '#tplDialog')
+    # simge kartında kapat düğmesinden başlayan sürükleme düğmeye basmaz, kartı uzatır
+    pg.locator('#btnAdd').click(); pg.wait_for_timeout(200); pg.locator('[data-add=icon]').click(); pg.wait_for_timeout(700)
+    hi = rect(pg, '#iconDialog')['height']
+    touch_drag(pg, cdp, '#iconClose', 0, -50)
+    assert is_open(pg, '#iconDialog') and abs(rect(pg, '#iconDialog')['height'] - (hi + 50)) <= 4
+    # liste ise kaydırılır, kart oynamaz
+    touch_drag(pg, cdp, '#iconGrid', 0, -200, steps=10)
+    assert abs(rect(pg, '#iconDialog')['height'] - (hi + 50)) <= 4 and pg.evaluate("document.getElementById('iconGrid').scrollTop") > 50
+    pg.locator('#iconClose').click(); pg.wait_for_timeout(200)
 
     # ---- yazı tipi kartı da boyutlanır ----
     pg.locator('#btnAdd').click(); pg.wait_for_timeout(200); pg.locator('[data-add=text]').click(); pg.wait_for_timeout(400)
