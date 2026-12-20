@@ -47,6 +47,39 @@ Komut satırından doğrudan telefona kurmak için: `npm run android`.
 4. Her yeni sürümde `android/app/build.gradle` içindeki `versionCode`'u bir artırın
    (`versionName` kullanıcıya görünen sürüm adıdır, ör. "1.1").
 
+## GitHub'da otomatik derleme
+
+`android` dalına her gönderimde GitHub Actions uygulamayı derler (`.github/workflows/android.yml`) ve
+sonucu **taslak** bir GitHub sürümüne (Releases) yükler. Taslak sürümleri yalnızca depo sahibi görür.
+
+- `label-maker-…-deneme-N.apk`: telefona doğrudan kurulan deneme sürümü (hata ayıklama imzalı, Play'e yüklenmez).
+- `label-maker-…-N.aab`: Play'e yüklenecek paket; yalnızca imza anahtarı eklendiyse üretilir.
+- `build.log`: derleme kaydı.
+
+Her derleme bir üst `versionCode` alır (derleme numarası), Play'in istediği gibi.
+
+## İmza anahtarı
+
+Play'e yüklenen paket sizin yükleme anahtarınızla imzalanır. Anahtarı siz oluşturur ve saklarsınız;
+depoya girmez (`.gitignore` `*.jks` ve `keystore.properties` dosyalarını dışarıda tutar).
+
+1. Android Studio › **Build › Generate Signed App Bundle or APK › Create new** ile bir anahtar oluşturun
+   (ya da Terminal'de `keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`).
+   Dosyayı ve şifresini güvenli bir yerde yedekleyin.
+2. Yerel derleme için `android/keystore.properties` dosyası oluşturun:
+   ```
+   storeFile=/Users/meteaydo/anahtarlar/upload.jks
+   storePassword=…
+   keyAlias=upload
+   keyPassword=…
+   ```
+3. GitHub'da derlemek için depoda **Settings › Secrets and variables › Actions** bölümüne dört gizli değişken ekleyin:
+   `LM_KEYSTORE_BASE64` (Terminal'de `base64 -i upload.jks | pbcopy` ile kopyalanır), `LM_KEYSTORE_PASSWORD`,
+   `LM_KEY_ALIAS`, `LM_KEY_PASSWORD`. Bundan sonraki her derlemede imzalı AAB da çıkar.
+
+Play'de uygulamayı oluştururken **Play App Signing** açık kalsın: Google asıl imzayı kendisi saklar, yükleme
+anahtarınız kaybolursa sıfırlatılabilir.
+
 ## Dosyalar
 
 ```
