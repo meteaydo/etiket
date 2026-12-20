@@ -574,6 +574,17 @@ body.typing .dock.collapsed .sheet { display: flex; }
 #designCurrent:empty { display: none; }
 .designs-bar button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; padding: 0 6px; }
 .designs-bar button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Kaydet ve Tasarımlarım geniş, PDF dar */
+.designs-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
+.designs-bar #btnDesignSave, .designs-bar #btnPdf { padding: 0 14px; }
+
+
+/* PDF penceresi */
+.pdf-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.pdf-nums .field > span { min-height: 2.4em; align-items: flex-end; line-height: 1.2; }
+.pdf-nums [hidden] { display: none; }
+.pdf-preview { margin-top: 14px; display: grid; place-items: center; padding: 12px; background: var(--liner); border: 1px solid var(--liner-edge); border-radius: var(--radius); }
+.pdf-preview canvas { display: block; max-width: 100%; max-height: 300px; background: #fff; box-shadow: 0 1px 4px rgba(18, 24, 28, 0.18); }
 h3.section { margin: 22px 0 0; font-size: 15px; }
 .picker .design-list { flex: none; overflow: visible; margin: 10px 0 0; padding: 0; }
 .design-list .pick { flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 12px; padding: 6px 12px 6px 8px; }

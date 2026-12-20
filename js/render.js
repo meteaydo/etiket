@@ -1103,6 +1103,23 @@ export function renderLabel(canvas, doc, onAssetReady) {
   return { mono, width, height, boxes, migrated: migrations > migratedBefore };
 }
 
+// PDF için: aynı çizim, yüksek çözünürlükte ve yumuşak kenarlı (varsayılan 12 nokta/mm ≈ 300 dpi).
+// Yazıcıya giden siyah-beyaz baskıdan farklı olarak gri tonlar korunur.
+export function renderExport(canvas, doc, pxPerMm = 12) {
+  const baseW = dots(doc.width);
+  const baseH = dots(doc.height);
+  const width = Math.max(1, Math.round(doc.width * pxPerMm));
+  const height = Math.max(1, Math.round(doc.height * pxPerMm));
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.setTransform(width / baseW, 0, 0, height / baseH, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  paint(ctx, doc, null, true);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return { width, height, rgba: ctx.getImageData(0, 0, width, height).data };
+}
+
 // Yumuşak önizleme: aynı çizimi ekranın kendi çözünürlüğünde yapar. Ölçek dönüşümle
 // verildiği için satır kırılımları ve konumlar baskıyla aynıdır; yalnızca kenarlar
 // pürüzsüz görünür. Yazıcıya giden veri renderLabel'dan gelir, bundan etkilenmez.

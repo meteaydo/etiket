@@ -100,6 +100,8 @@ www/, node_modules/       üretilir, depoda yoktur
 - Geri tuşu önce açık pencereyi kapatır; açık bir şey yoksa uygulamayı arka plana alır.
 - Başlıkta "Label Maker" yazar; tarayıcıya özgü uyarılar (Chrome, Brave, ana ekrana ekleme) görünmez.
 - Dosyalar telefonda olduğu için önbellek (service worker) kullanılmaz.
+- PDF indirilmez: uygulamanın geçici klasörüne yazılır ve Android'in paylaşma penceresi açılır
+  (`@capacitor/filesystem` ve `@capacitor/share` eklentileri). Ek izin gerekmez.
 
 ## Testler
 

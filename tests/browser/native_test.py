@@ -51,8 +51,12 @@ FAKE = r"""
     addListener: async (name, fn) => { if (name === 'backButton') app.back = fn; return { remove() {} }; },
     minimizeApp: async () => { app.minimized++; } };
   window.__app = app;
+  // PDF: dosya geçici klasöre yazılır, paylaşma penceresi açılır
+  window.__files = { written: [], shared: [] };
+  const fs = { writeFile: async (o) => { window.__files.written.push({ path: o.path, directory: o.directory, size: o.data.length, head: atob(o.data.slice(0, 12)) }); return { uri: 'file:///cache/' + o.path }; } };
+  const share = { share: async (o) => { window.__files.shared.push(o); return {}; } };
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android',
-    registerPlugin: (name) => ({ BluetoothLe: ble, App: app })[name] };
+    registerPlugin: (name) => ({ BluetoothLe: ble, App: app, Filesystem: fs, Share: share })[name] };
 })();
 """
 
@@ -137,6 +141,20 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     pg.evaluate('window.__app.back()'); pg.wait_for_timeout(100)
     assert pg.evaluate('window.__app.minimized') == 1
+
+    # ---- PDF: indirme yerine dosyaya yazılıp paylaşma penceresi açılır ----
+    if not pg.locator('#btnPdf').is_visible():
+        pg.locator('[data-tab=edit]').tap(); pg.wait_for_timeout(250)
+    pg.locator('#btnPdf').tap(); pg.wait_for_timeout(300)
+    assert pg.locator('#pdfSave .native-only').is_visible() and pg.locator('#pdfSave .web-only').is_hidden()
+    pg.locator('#pdfSave').tap()
+    pg.wait_for_function('window.__files.shared.length === 1', timeout=10000)
+    f = pg.evaluate('window.__files')
+    w = f['written'][0]
+    assert w['directory'] == 'CACHE' and w['path'].endswith('.pdf') and w['head'].startswith('%PDF-1.4'), w
+    assert f['shared'][0]['files'] == ['file:///cache/' + w['path']], f['shared']
+    assert 'hazır' in pg.locator('#pdfInfo').inner_text()
+    pg.locator('#pdfClose').tap(); pg.wait_for_timeout(200)
 
     # ---- izin verilmezse ne yapılacağı söylenir ----
     pg.evaluate("localStorage.setItem('__noPermission', '1')"); pg.reload(); pg.wait_for_timeout(800)

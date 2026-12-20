@@ -223,13 +223,26 @@ Yazıcı yalnızca siyah ve beyaz basabildiği için görsel altı yöntemden bi
 
 ### Tasarımı kaydetme
 
-**Düzenle › Tasarımı kaydet** ekrandaki etiketi verdiğiniz adla saklar; **Tasarımlarım** kayıtlı
+**Düzenle › Kaydet** ekrandaki etiketi verdiğiniz adla saklar; **Tasarımlarım** kayıtlı
 tasarımları küçük resimleriyle listeler. Bir tasarıma dokunmak onu açar (boyutuyla birlikte), çöp
 kutusuna iki kez dokunmak siler. Açık tasarımı değiştirdikten sonra **Üzerine kaydet** aynı kaydı
 günceller, **Yeni olarak kaydet** ayrı bir kopya oluşturur. Etiketin sağ üst köşesindeki çarpı etiketi
 kapatıp boş bir etiketle başlatır; kaydedilmemiş değişiklik varsa önce kaydetmeyi sorar. Boş etiket
 **Ekle** menüsü açık gelir ve üzerinde bir şey olmadığı sürece kaydetme düğmeleri pasiftir. Tasarımlar bu cihazdaki tarayıcıda
 saklanır; tarayıcı verileri silinirse onlar da silinir.
+
+### PDF olarak kaydetme
+
+**Düzenle › PDF** etiketi yazıcıya göndermeden PDF dosyası olarak kaydeder. Kağıt olarak **Tek etiket**
+(her sayfa etiket boyunda; adet kadar sayfa) ya da **A4, A5, A6** seçilebilir. Kağıt seçildiğinde etiketler
+ortalanmış bir ızgaraya dizilir: yön **Otomatik**te sayfaya en çok etiketi sığdıran yön seçilir; **Sayfayı
+doldur** tek bir dolu sayfa verir, **Belirli sayıda** gerektiği kadar sayfa açar. Kenar boşluğu (varsayılan
+8 mm) ve etiketler arası boşluk (2 mm) değiştirilebilir; **Kesim çizgisi** her etiketin çevresine ince kesikli
+bir çizgi çizer. Pencerede ilk sayfanın önizlemesi ve sayfaya kaç etiket düştüğü görünür. Etiket yaklaşık
+300 dpi gri tonlu çizilir (yazıcıdaki gibi siyah-beyaz değildir), bu yüzden normal yazıcıda da net çıkar;
+etiket bir kez gömüldüğü için dolu bir A4 sayfası bile birkaç yüz KB'ı geçmez. Bilgisayarda dosya indirilir;
+Android uygulamasında paylaşma penceresi açılır (Drive'a, Dosyalar'a kaydet, e-postayla gönder, yazdır…).
+Seçimler bir sonraki sefer için hatırlanır.
 
 ### Simge kütüphanesi
 
@@ -348,6 +361,7 @@ js/app.js         arayüz: tasarım, seçim, ayarlar, yazdırma akışı
 js/render.js      etiketi 203 dpi canvas'a çizer (metin, QR, barkod, görsel, simge, çerçeve)
 js/raster.js      gri ton, eşik, dither ve bit paketleme (saf fonksiyonlar)
 js/templates.js   hazır şablonlar ve etiket boyutuna göre yerleşim
+js/pdf.js         PDF olarak kaydetme: kağıda diziliş ve PDF dosyasını yazma
 js/models.js      desteklenen yazıcı modelleri, Bluetooth adından tanıma
 js/drivers.js     markalara göre yazıcı sürücüleri ve görüntüyü yazıcıya hazırlama
 js/protocol.js    Phomemo M110 ailesinin iş paketini üretir
@@ -357,10 +371,10 @@ manifest.webmanifest, icons/   kurulabilir uygulama bilgileri ve simgeler
 icons/lib/        simge kütüphanesi (kategori başına bir JSON; icons/lib/LISANSLAR.md)
 css/fonts.css, fonts/   etiket yazı tipleri (açık lisanslı; fonts/LISANSLAR.md)
 vendor/           qrcode-generator 2.0.4 ve JsBarcode 3.12.3 (ikisi de MIT)
-tests/            mantık ve sürücü testleri (logic.test.mjs, drivers.test.mjs), tarayıcı testleri (tests/browser/)
+tests/            mantık, sürücü ve PDF testleri (logic, drivers, pdf .test.mjs), tarayıcı testleri (tests/browser/)
 tools/icons/      simge kütüphanesini üreten betikler
 ```
 
-Testler: `node tests/logic.test.mjs` (mantık), `node tests/drivers.test.mjs` (sürücüler) ve
+Testler: `node tests/logic.test.mjs` (mantık), `node tests/drivers.test.mjs` (sürücüler), `node tests/pdf.test.mjs` (PDF) ve
 `tests/browser/run_all.sh` (tarayıcı; kurulum için
 `tests/browser/README.md`). Simge kütüphanesini yeniden üretmek için `tools/icons/README.md`.

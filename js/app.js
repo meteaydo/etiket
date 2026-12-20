@@ -6,8 +6,9 @@ import { MODELS, DEFAULT_MODEL, getModel, detectModel, modelTitle, modelCalib } 
 import { prepareJob, runJob } from './drivers.js';
 import { isNativeApp, createNativeBluetooth, capacitorBluetoothPlugin } from './ble-native.js';
 import { leftMargin, countBlack, toGray, threshold } from './raster.js';
+import { PAPERS, sheetLayout, pagesFor, makePdf, toGrayBytes } from './pdf.js';
 import {
-  renderLabel, renderPreview, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf,
+  renderLabel, renderPreview, renderExport, ensureFonts, paintIcon, DPMM, FONT_LIST, fontOf,
   boundsOf, boxContains, normAngle, paintBorder, BORDER_STYLES, borderName,
 } from './render.js';
 
@@ -90,6 +91,8 @@ function defaults() {
       iconText: false, // simge eklerken adını da metin olarak ekle
       printerName: '', // son bağlanılan yazıcının yayınladığı Bluetooth adı (seri numarası)
       printerNick: '', // kullanıcının yazıcıya verdiği ad
+      // PDF olarak kaydetme: kağıt, yön, sayfayı doldur ya da belirli sayıda, boşluklar (mm), kesim çizgisi
+      pdf: { paper: 'a4', orient: 'auto', mode: 'fill', count: 10, margin: 8, gap: 2, cut: true },
       model: 'auto', // seçilen yazıcı modeli; 'auto' ise Bluetooth adından tanınır
       detected: '', // son bağlanılan yazıcının adından tanınan model
       flip: false, // baskıyı 180° çevir
@@ -2243,7 +2246,7 @@ function designNote(text) {
 // Boş etiketin kaydedilecek bir şeyi yoktur: kaydetme düğmeleri pasif durur.
 function syncSaveButtons() {
   const empty = !state.doc.elements.length;
-  for (const id of ['btnDesignSave', 'designSave', 'designSaveNew']) $(id).disabled = empty;
+  for (const id of ['btnDesignSave', 'designSave', 'designSaveNew', 'btnPdf']) $(id).disabled = empty;
 }
 
 function syncDesigns() {
@@ -3012,6 +3015,189 @@ $('noticeClose').addEventListener('click', hideNotice);
 // Brave'de bağlantı, tarayıcıdaki Bluetooth kapalı olduğu için mi kurulamadı?
 const braveBlocked = (err) => isBrave
   && (/globally disabled/i.test(err?.message || '') || err?.name === 'BluetoothOffError');
+
+// ---------- PDF olarak kaydetme ----------
+// Etiket tek başına ya da A4/A5/A6 kağıda döşenmiş olarak PDF'e çıkar. Tarayıcıda dosya
+// indirilir; Android uygulamasında paylaşma penceresi açılır (Drive'a, Dosyalar'a kaydet, yazdır…).
+
+const PDF_PX_PER_MM = 12; // ≈ 300 dpi
+const pdfOpts = () => {
+  const base = defaults().settings.pdf;
+  state.settings.pdf = { ...base, ...(state.settings.pdf || {}) };
+  return state.settings.pdf;
+};
+
+function pdfLayout() {
+  const o = pdfOpts();
+  const clampNum = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
+  const margin = clampNum(o.margin, 0, 40, 8);
+  const gap = clampNum(o.gap, 0, 20, 2);
+  const count = Math.round(clampNum(o.count, 1, 999, 1));
+  const layout = sheetLayout({ paper: o.paper, label: [state.doc.width, state.doc.height], margin, gap, orientation: o.orient });
+  const pages = o.paper === 'label' ? Array(count).fill(1) : pagesFor(layout, o.mode === 'count' ? count : 0);
+  return { o, layout, pages, count };
+}
+
+function syncPdfDialog() {
+  const { o, layout, pages } = pdfLayout();
+  const sheet = o.paper !== 'label';
+  for (const b of $('pdfPaper').children) b.setAttribute('aria-pressed', String(b.dataset.paper === o.paper));
+  for (const b of $('pdfOrient').children) b.setAttribute('aria-pressed', String(b.dataset.orient === o.orient));
+  for (const b of $('pdfMode').children) b.setAttribute('aria-pressed', String(b.dataset.mode === o.mode));
+  $('pdfOrientRow').hidden = !sheet;
+  $('pdfModeRow').hidden = !sheet;
+  $('pdfMarginRow').hidden = !sheet;
+  $('pdfGapRow').hidden = !sheet;
+  $('pdfCountRow').hidden = sheet && o.mode !== 'count';
+  $('pdfCountLabel').textContent = sheet ? 'Etiket sayısı' : 'Adet (her biri bir sayfa)';
+  if (document.activeElement !== $('pdfCount')) $('pdfCount').value = o.count;
+  if (document.activeElement !== $('pdfMargin')) $('pdfMargin').value = o.margin;
+  if (document.activeElement !== $('pdfGap')) $('pdfGap').value = o.gap;
+  $('pdfCut').checked = !!o.cut;
+
+  const total = pages.reduce((a, b) => a + b, 0);
+  const { width: w, height: hgt } = state.doc;
+  if (!pages.length) {
+    $('pdfInfo').textContent = `${w} × ${hgt} mm etiket ${PAPERS[o.paper].name} kağıda sığmıyor. Kenar boşluğunu azaltın ya da daha büyük bir kağıt seçin.`;
+  } else if (!sheet) {
+    $('pdfInfo').textContent = `${w} × ${hgt} mm boyutunda ${total} sayfa.`;
+  } else {
+    const dir = layout.orientation === 'landscape' ? 'yatay' : 'dikey';
+    $('pdfInfo').textContent = `${PAPERS[o.paper].name} ${dir}: ${layout.cols} sütun × ${layout.rows} satır, sayfada ${layout.perPage} etiket.`
+      + (pages.length > 1 ? ` ${pages.length} sayfa, toplam ${total} etiket.` : '');
+  }
+  $('pdfSave').disabled = !pages.length;
+  drawPdfPreview(layout, pages[0] || 0, o.cut);
+}
+
+// İlk sayfanın küçük önizlemesi: etiketler gerçek görünümleriyle.
+function drawPdfPreview(layout, n, cut) {
+  const canvas = $('pdfPreview');
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const box = 300;
+  const k = Math.min(box / layout.pageW, box / layout.pageH);
+  canvas.style.width = `${Math.round(layout.pageW * k)}px`;
+  canvas.style.height = `${Math.round(layout.pageH * k)}px`;
+  canvas.width = Math.round(layout.pageW * k * dpr);
+  canvas.height = Math.round(layout.pageH * k * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const thumb = document.createElement('canvas');
+  renderPreview(thumb, state.doc, state.doc.width * k * dpr * 1.5, 1);
+  const s = k * dpr;
+  ctx.imageSmoothingQuality = 'high';
+  for (let i = 0; i < n; i++) {
+    const { x, y } = layout.cells[i];
+    ctx.drawImage(thumb, x * s, y * s, state.doc.width * s, state.doc.height * s);
+    if (cut) {
+      ctx.save();
+      ctx.strokeStyle = '#8a959c';
+      ctx.lineWidth = Math.max(1, dpr * 0.6);
+      ctx.setLineDash([3 * dpr, 2 * dpr]);
+      ctx.strokeRect(x * s, y * s, state.doc.width * s, state.doc.height * s);
+      ctx.restore();
+    }
+  }
+}
+
+function pdfFileName() {
+  const o = pdfOpts();
+  const base = (linkedDesign()?.name || 'etiket').replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü _-]+/g, '').trim().replace(/\s+/g, '-') || 'etiket';
+  return `${base}-${state.doc.width}x${state.doc.height}${o.paper === 'label' ? '' : `-${PAPERS[o.paper].name}`}.pdf`;
+}
+
+async function buildPdf() {
+  const { o, layout, pages } = pdfLayout();
+  const img = renderExport(document.createElement('canvas'), state.doc, PDF_PX_PER_MM);
+  return makePdf({
+    image: { width: img.width, height: img.height, gray: toGrayBytes(img.rgba, img.width, img.height) },
+    label: [state.doc.width, state.doc.height],
+    layout,
+    pages,
+    cutLines: !!o.cut,
+    title: linkedDesign()?.name || 'Etiket',
+  });
+}
+
+const blobToBase64 = (blob) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).split(',')[1] || '');
+  r.onerror = () => reject(r.error);
+  r.readAsDataURL(blob);
+});
+
+async function savePdf() {
+  const btn = $('pdfSave');
+  btn.disabled = true;
+  try {
+    const blob = await buildPdf();
+    const name = pdfFileName();
+    if (isNativeApp()) {
+      // Android: dosya uygulamanın geçici klasörüne yazılır, paylaşma penceresi açılır.
+      const cap = window.Capacitor;
+      const plugin = (n) => (cap.registerPlugin ? cap.registerPlugin(n) : cap.Plugins[n]);
+      const { uri } = await plugin('Filesystem').writeFile({ path: name, data: await blobToBase64(blob), directory: 'CACHE' });
+      try {
+        await plugin('Share').share({ title: name, files: [uri], dialogTitle: 'PDF\'i kaydet ya da paylaş' });
+      } catch (err) {
+        if (!/cancel/i.test(err?.message || '')) throw err; // vazgeçmek hata değil
+      }
+      $('pdfInfo').textContent = `${name} hazır.`;
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = h('a', { href: url, download: name });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      $('pdfInfo').textContent = `${name} indirildi (${Math.max(1, Math.round(blob.size / 1024))} KB).`;
+    }
+    setStatus('PDF kaydedildi', 'ok');
+  } catch (err) {
+    log(`PDF hatası: ${err?.message || err}`);
+    $('pdfInfo').textContent = `PDF kaydedilemedi: ${err?.message || err}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function openPdfDialog() {
+  if (!state.doc.elements.length) return;
+  if (!$('pdfPaper').children.length) {
+    $('pdfPaper').replaceChildren(...Object.entries(PAPERS).map(([id, p]) =>
+      h('button', { type: 'button', 'data-paper': id }, p.name)));
+  }
+  syncPdfDialog();
+  $('pdfDialog').showModal();
+}
+
+$('btnPdf').addEventListener('click', openPdfDialog);
+$('pdfClose').addEventListener('click', () => $('pdfDialog').close());
+$('pdfSave').addEventListener('click', savePdf);
+for (const [seg, key, attr] of [['pdfPaper', 'paper', 'paper'], ['pdfOrient', 'orient', 'orient'], ['pdfMode', 'mode', 'mode']]) {
+  $(seg).addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    pdfOpts()[key] = b.dataset[attr];
+    syncPdfDialog();
+    persist();
+  });
+}
+for (const [id, key] of [['pdfCount', 'count'], ['pdfMargin', 'margin'], ['pdfGap', 'gap']]) {
+  $(id).addEventListener('input', () => {
+    if ($(id).value === '') return;
+    pdfOpts()[key] = Number($(id).value);
+    syncPdfDialog();
+    persist();
+  });
+  $(id).addEventListener('change', syncPdfDialog);
+}
+$('pdfCut').addEventListener('change', () => {
+  pdfOpts().cut = $('pdfCut').checked;
+  syncPdfDialog();
+  persist();
+});
 
 // ---------- Android uygulaması ----------
 // Uygulamada Web Bluetooth yoktur; Android'in Bluetooth'u aynı biçimde kullanılır ve
