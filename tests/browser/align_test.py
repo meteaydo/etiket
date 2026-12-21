@@ -43,6 +43,8 @@ try:
 
     # yeni metin ekle: solda (x = 3 mm) durur
     pg.locator('#btnAdd').click(); pg.wait_for_timeout(200); pg.locator('[data-add=text]').click(); pg.wait_for_timeout(400)
+    # yeni yazı yazmaya açılır; taşımak için önce yazmayı bitir (yazarken sürüklemek yazı seçer)
+    pg.locator('#btnEditDone').click(); pg.wait_for_timeout(300)
     t0 = sel_box(pg)
     assert t0['x'] < cx - 30, t0
     grab = (t0['x'] + t0['width'] / 2, t0['y'] + t0['height'] / 2)

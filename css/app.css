@@ -191,6 +191,10 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* Seçim çerçevesi yarı saydam: altındaki tasarım görünür kalır */
 .outlines i { position: absolute; border: 2px solid color-mix(in srgb, var(--led) 50%, transparent); border-radius: 2px; }
 .sel { position: absolute; border: 1px dashed transparent; border-radius: 2px; }
+/* Yazarken seçim çerçevesinin içi dokunuşları yazı alanına geçirir: dokunulan yere imleç gider,
+   basılı tutunca kelime seçilir. Köşedeki rozetler ve tutamaç çalışmaya devam eder. */
+body.editing-text .sel { pointer-events: none; }
+body.editing-text .sel > * { pointer-events: auto; }
 .sel.multi { border-color: color-mix(in srgb, var(--led) 50%, transparent); }
 .handle {
   position: absolute; left: var(--bx, 100%); top: var(--by, 100%);
@@ -682,7 +686,11 @@ h3.section { margin: 22px 0 0; font-size: 15px; }
   background: transparent; color: transparent; caret-color: var(--led);
   resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere;
   outline: none; box-shadow: none;
+  /* sahne seçilemez olsa da yazı alanında kelime seçimi (basılı tutma) çalışsın */
+  user-select: text; -webkit-user-select: text; -webkit-touch-callout: default;
 }
+/* basılı tutulan karakteri bulmak için anlık, görünmez kopya */
+.inline-mirror { color: transparent; background: transparent; pointer-events: auto; z-index: 50; user-select: text; }
 .inline-edit::selection { background: rgba(23, 71, 224, 0.28); color: transparent; }
 .inline-edit:focus, .inline-edit:focus-visible { outline: none; box-shadow: none; border: 0; }
 body.editing-text .outlines i { border-style: dashed; }

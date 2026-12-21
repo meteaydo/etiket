@@ -101,7 +101,8 @@ Arayüz önce telefon için tasarlandı: etiket üstte, ayarlar altta, sekmeler 
 açılır; yazı doğrudan etiketin üzerinde değişir. Sol alttaki onay rozeti ya da boş bir yere dokunmak
 yazmayı bitirir. **Ekle › Metin** yazıyı hemen yazmaya açar: "Yeni metin" seçili gelir, yazmaya
 başlayınca yerini yazılan alır. Bir yazıya **çift dokunmak** onu yazının tümü seçili olarak açar;
-yazarken kutuya çift dokunmak da tümünü seçer.
+yazarken kutuya çift dokunmak da tümünü seçer. Yazarken yazının bir yerine dokunmak imleci oraya
+koyar; bir kelimenin üstünde parmağı yarım saniye basılı tutmak o kelimeyi seçer.
 
 **Yazı kutusu:** kutu yazının kendisi kadardır; yazı uzadıkça genişler, kısaldıkça daralır. Köşedeki
 tutamaç kutuyu değil **yazı boyunu** değiştirir. Etiketin genişliğine sığmayan yazı kendiliğinden alt

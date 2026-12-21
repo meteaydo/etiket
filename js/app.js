@@ -877,6 +877,82 @@ editor.addEventListener('pointerup', (e) => {
   }
 });
 editor.addEventListener('dblclick', () => setTimeout(() => editor.select(), 0));
+
+// Basılı tutma: parmağın altındaki kelime seçilir (telefonun kendi seçimi çalışsa da aynı kelimeyi
+// seçer). Parmak kayarsa ya da erken kalkarsa sayılmaz; dokunmak imleci oraya koyar.
+// Dokunulan karakter, yazı alanının birebir aynı yerleşimli görünmez bir kopyasından bulunur.
+function caretIndexAt(x, y) {
+  const m = document.createElement('div');
+  m.className = 'inline-edit inline-mirror';
+  m.style.cssText = editor.style.cssText;
+  m.textContent = `${editor.value}\u200b`;
+  editor.after(m);
+  let index = null;
+  try {
+    if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (pos && m.contains(pos.offsetNode)) index = pos.offset;
+    }
+    if (index === null && document.caretRangeFromPoint) {
+      const r = document.caretRangeFromPoint(x, y);
+      if (r && m.contains(r.startContainer)) index = r.startOffset;
+    }
+  } finally {
+    m.remove();
+  }
+  return index === null ? null : Math.min(index, editor.value.length);
+}
+const WORD_CHAR = /[\p{L}\p{N}_'’-]/u;
+function selectWordAt(x, y) {
+  const i = caretIndexAt(x, y);
+  if (i === null) return false;
+  const v = editor.value;
+  let a = i;
+  let b = i;
+  while (a > 0 && WORD_CHAR.test(v[a - 1])) a--;
+  while (b < v.length && WORD_CHAR.test(v[b])) b++;
+  if (a === b) { // kelime arasındaki boşluk: soldaki kelime
+    while (a > 0 && !WORD_CHAR.test(v[a - 1])) a--;
+    b = a;
+    while (a > 0 && WORD_CHAR.test(v[a - 1])) a--;
+  }
+  if (a === b) return false;
+  editor.setSelectionRange(a, b);
+  return true;
+}
+let pressTimer = 0;
+let press = null;
+editor.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') return; // farede çift tıklama ve sürükleme zaten seçer
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(() => {
+    if (!press) return;
+    if (selectWordAt(press.x, press.y)) {
+      press.done = true;
+      navigator.vibrate?.(8);
+    }
+  }, 500);
+});
+editor.addEventListener('pointermove', (e) => {
+  if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8 && !press.done) {
+    clearTimeout(pressTimer);
+    press = null;
+  }
+});
+const endPress = (e) => {
+  if (!press || e.pointerId !== press.id) return;
+  clearTimeout(pressTimer);
+  const done = press.done;
+  press = null;
+  if (done) { // tarayıcı bırakınca imleci oraya koymasın: seçim kalsın
+    const [a, b] = [editor.selectionStart, editor.selectionEnd];
+    setTimeout(() => { if (editor.selectionStart === editor.selectionEnd) editor.setSelectionRange(a, b); }, 0);
+    editorTap = 0; // çift dokunuş sayılmasın
+  }
+};
+editor.addEventListener('pointerup', endPress);
+editor.addEventListener('pointercancel', endPress);
 editor.addEventListener('keydown', (e) => {
   e.stopPropagation(); // silme ve ok tuşları ögeyi değil yazıyı etkilesin
   if (e.key === 'Escape') stopEditing();

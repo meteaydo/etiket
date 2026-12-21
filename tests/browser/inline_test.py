@@ -122,6 +122,33 @@ with sync_playwright() as p:
     pg.touchscreen.tap(eb['x'] + eb['width'] / 2, eb['y'] + eb['height'] / 2); pg.wait_for_timeout(300)
     sel = pg.evaluate("(() => { const e = document.getElementById('inlineEdit'); return [e.selectionStart, e.selectionEnd]; })()")
     assert sel == [0, 5], sel
+    # dokunulan yere imleç gider (seçim çerçevesi dokunuşu kapmaz)
+    pg.wait_for_timeout(500); pg.keyboard.press('End'); pg.wait_for_timeout(100)
+    eb = pg.locator('#inlineEdit').bounding_box()
+    assert pg.evaluate(f"document.elementFromPoint({eb['x'] + eb['width'] / 2}, {eb['y'] + eb['height'] / 2}).id") == 'inlineEdit'
+    tb = pg.locator('#outlines i').first.bounding_box()  # yazının kendi kutusu (alan daha geniş olabilir)
+    pg.touchscreen.tap(tb['x'] + tb['width'] * 0.35, eb['y'] + eb['height'] / 2); pg.wait_for_timeout(300)
+    caret = pg.evaluate("(() => { const e = document.getElementById('inlineEdit'); return [e.selectionStart, e.selectionEnd]; })()")
+    assert caret[0] == caret[1] and 0 < caret[0] < 5, caret
+    pg.wait_for_timeout(500)
+    # basılı tutma: kelime seçilir
+    pg.keyboard.press('End'); pg.keyboard.type(' kavanozu'); pg.wait_for_timeout(200)
+    eb = pg.locator('#inlineEdit').bounding_box(); tb = pg.locator('#outlines i').first.bounding_box()
+    cdp = ctx.new_cdp_session(pg)
+    px, py = tb['x'] + tb['width'] * 0.8, eb['y'] + eb['height'] / 2
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': px, 'y': py, 'id': 1}]})
+    pg.wait_for_timeout(750)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(300)
+    word = pg.evaluate("(() => { const e = document.getElementById('inlineEdit'); return e.value.slice(e.selectionStart, e.selectionEnd); })()")
+    assert word == 'kavanozu', word
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': tb['x'] + tb['width'] * 0.12, 'y': py, 'id': 1}]})
+    pg.wait_for_timeout(750)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); pg.wait_for_timeout(300)
+    word = pg.evaluate("(() => { const e = document.getElementById('inlineEdit'); return e.value.slice(e.selectionStart, e.selectionEnd); })()")
+    assert word == 'Reçel', word
+    pg.keyboard.type('Bal'); pg.wait_for_timeout(200)
+    assert els(pg)[0]['text'] == 'Bal kavanozu', els(pg)[0]['text']
+    pg.keyboard.press('Control+a'); pg.keyboard.type('Reçel'); pg.wait_for_timeout(200)
     pg.locator('#btnEditDone').tap(); pg.wait_for_timeout(250)
     assert els(pg)[0]['text'] == 'Reçel'
     # ---- sonraki ögeler ilkinin altına eklenir; ilk öge yerinden oynamaz ----
