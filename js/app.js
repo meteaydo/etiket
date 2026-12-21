@@ -792,6 +792,8 @@ function positionEditor() {
   st.transformOrigin = b.rot ? `${(b.px - left) * k}px ${(b.py - b.y) * k}px` : '';
 }
 
+let lastElTap = null; // { id, t }: son dokunulan öge (çift dokunuşu tanımak için)
+
 // selectAll: var olan yazı seçili gelir, yazmaya başlayınca yerini yenisi alır.
 function startEditing(el, selectAll = false) {
   if (!el || el.type !== 'text' || !rendered) return;
@@ -863,6 +865,18 @@ editor.addEventListener('input', () => {
 });
 // Klavye kapanınca ya da başka yere dokununca düzenleme biter.
 editor.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== editor) stopEditing(); }, 0));
+// Yazarken kutuya çift dokunmak (çift tıklamak) yazının tümünü seçer; tarayıcının yalnızca
+// kelimeyi seçmesinin ardından uygulanır.
+let editorTap = 0;
+editor.addEventListener('pointerup', (e) => {
+  if (e.timeStamp - editorTap < 400) {
+    editorTap = 0;
+    setTimeout(() => editor.select(), 30);
+  } else {
+    editorTap = e.timeStamp;
+  }
+});
+editor.addEventListener('dblclick', () => setTimeout(() => editor.select(), 0));
 editor.addEventListener('keydown', (e) => {
   e.stopPropagation(); // silme ve ok tuşları ögeyi değil yazıyı etkilesin
   if (e.key === 'Escape') stopEditing();
@@ -1022,6 +1036,9 @@ overlay.addEventListener('pointerdown', (e) => {
     const el = hitTest(pt, touch, selection) || hitTest(pt, touch);
     const adding = multiMode || e.shiftKey || e.ctrlKey || e.metaKey;
     if (!el) return; // boş yer: dokunma ise seçim bırakılır, çift dokunma sığdırır (aşağıda)
+    // Aynı ögeye hızlıca ikinci dokunuş (çift dokunuş): yazının tümü seçili açılır.
+    const quick = !!lastElTap && lastElTap.id === el.id && e.timeStamp - lastElTap.t < 400;
+    lastElTap = { id: el.id, t: e.timeStamp };
     const was = isSelected(el.id);
     if (adding) {
       // Çoklu seçim: dokunulan birim seçime eklenir; zaten seçiliyse dokunuş onu çıkarır.
@@ -1032,8 +1049,9 @@ overlay.addEventListener('pointerdown', (e) => {
         setSelection([...new Set([...selection, ...unit])]);
       }
     } else if (was && el.type === 'text') {
-      // Seçili yazıya (tek başına ya da grubun içinde) yeniden dokunmak onu düzenlemeye açar.
-      base.tap = () => startEditing(el);
+      // Seçili yazıya (tek başına ya da grubun içinde) yeniden dokunmak onu düzenlemeye açar;
+      // çift dokunuşta yazının tümü seçili gelir (yazmaya başlayınca yerini yenisi alır).
+      base.tap = () => startEditing(el, quick);
     } else if (was) {
       // Seçili grubun (ya da çoklu seçimin) bir üyesine ikinci dokunuş yalnızca onu seçer.
       if (selection.length > 1) {
@@ -1570,7 +1588,9 @@ function addByType(type) {
   const y = Math.min(height - 6, 3 + (n % 4) * 4);
   if (type === 'text') {
     const el = { type, x: 3, y, size: 4, bold: false, align: 'center', font: 'inter', text: 'Yeni metin' };
-    addElement(el); // yalnızca eklenir; yazmak için yazıya bir kez daha dokunulur
+    addElement(el);
+    // Hemen yazılabilsin: "Yeni metin" seçili gelir, ilk harfle yerini yazılan alır.
+    startEditing(el, true);
   } else if (type === 'qr') {
     const size = Math.min(20, height - 6, width - 6);
     addElement({ type, x: snap((width - size) / 2), y: snap((height - size) / 2), size, text: 'https://example.com' });

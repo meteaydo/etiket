@@ -97,16 +97,33 @@ with sync_playwright() as p:
     pg.locator('#btnDesigns').evaluate("b => b.click()"); pg.wait_for_timeout(300)
     pg.locator('#designNew').evaluate("b => { b.click(); b.click(); }"); assert els(pg) == []
     assert pg.evaluate("document.getElementById('addDialog').open"); pg.locator('[data-add=text]').tap(); pg.wait_for_timeout(400)
-    # yeni yazı yalnızca eklenir ve seçilir: klavye açılmaz
-    assert active(pg) != 'inlineEdit' and pg.locator('#inlineEdit').is_hidden() and pg.inner_text('#sheetTitle') == 'Metin'
+    # yeni yazı hemen yazmaya açılır: "Yeni metin" seçili, ilk harfle yerini yazılan alır
+    assert active(pg) == 'inlineEdit' and pg.locator('#inlineEdit').is_visible()
     assert els(pg)[0]['text'] == 'Yeni metin'
-    (lambda bb: pg.touchscreen.tap(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2))(pg.locator('#outlines i').first.bounding_box()); pg.wait_for_timeout(300)
-    assert active(pg) == 'inlineEdit'; pg.keyboard.press('Control+a')
+    assert pg.evaluate("(() => { const e = document.getElementById('inlineEdit'); return [e.selectionStart, e.selectionEnd, e.value.length]; })()") == [0, 10, 10]
     pg.keyboard.type('Reçel'); r = els(pg); assert r[0]['text'] == 'Reçel' and r[0]['align'] == 'center'
     bx = pg.evaluate(BOX)[0]; print('ilk metin kutusu:', bx)
     assert abs(bx[0] + bx[2] / 2 - 20) < 0.2 and abs(bx[1] + bx[3] / 2 - 15) < 0.2, bx
     pg.screenshot(path=T+'n3_first_centered.png')
     pg.locator('#btnEditDone').tap(); pg.wait_for_timeout(250)
+    # ---- çift dokunuş: yazı düzenlemeye açılır, tümü seçili ----
+    pg.wait_for_timeout(500)
+    tap_label(pg, 0.5, 0.5); pg.wait_for_timeout(500)  # seçili değilse seçer
+    if active(pg) == 'inlineEdit': pg.locator('#btnEditDone').tap(); pg.wait_for_timeout(500)
+    ov_ = rect(pg, '#overlay'); cx_, cy_ = ov_['x'] + ov_['w'] * 0.5, ov_['y'] + ov_['h'] * 0.5
+    pg.touchscreen.tap(cx_, cy_); pg.wait_for_timeout(100); pg.touchscreen.tap(cx_, cy_); pg.wait_for_timeout(400)
+    assert active(pg) == 'inlineEdit'
+    sel = pg.evaluate("(() => { const e = document.getElementById('inlineEdit'); return [e.selectionStart, e.selectionEnd, e.value.length]; })()")
+    assert sel == [0, 5, 5], sel
+    # yazarken kutuya çift dokunmak da tümünü seçer
+    pg.evaluate("(() => { const e = document.getElementById('inlineEdit'); e.setSelectionRange(2, 2); })()")
+    eb = pg.locator('#inlineEdit').bounding_box()
+    pg.touchscreen.tap(eb['x'] + eb['width'] / 2, eb['y'] + eb['height'] / 2); pg.wait_for_timeout(100)
+    pg.touchscreen.tap(eb['x'] + eb['width'] / 2, eb['y'] + eb['height'] / 2); pg.wait_for_timeout(300)
+    sel = pg.evaluate("(() => { const e = document.getElementById('inlineEdit'); return [e.selectionStart, e.selectionEnd]; })()")
+    assert sel == [0, 5], sel
+    pg.locator('#btnEditDone').tap(); pg.wait_for_timeout(250)
+    assert els(pg)[0]['text'] == 'Reçel'
     # ---- sonraki ögeler ilkinin altına eklenir; ilk öge yerinden oynamaz ----
     y_before = els(pg)[0]['y']
     pg.locator('#btnAdd').tap(); pg.wait_for_timeout(200); pg.locator('[data-add=qr]').tap(); r = els(pg)
