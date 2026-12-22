@@ -293,8 +293,11 @@ etiket değişmez; Ayarlar'da yine 40 × 30 görünür ve yazdırırken tasarım
 **Yazdır** düğmesine basınca iki seçenek açılır: **Yazıcıya gönder** ve **PDF olarak kaydet…**. İkincisi seçilince etiket yazıcıya gönderilmeden PDF dosyası olarak kaydedilir (yazıcı bağlı olmasa da çalışır). Kağıt olarak **Tek etiket**
 (her sayfa etiket boyunda; adet kadar sayfa) ya da **A4, A5, A6** seçilebilir. Kağıt seçildiğinde etiketler
 ortalanmış bir ızgaraya dizilir: yön **Otomatik**te sayfaya en çok etiketi sığdıran yön seçilir; **Sayfayı
-doldur** tek bir dolu sayfa verir, **Belirli sayıda** gerektiği kadar sayfa açar. Kenar boşluğu (varsayılan
-8 mm) ve etiketler arası boşluk (2 mm) değiştirilebilir; **Kesim çizgisi** her etiketin çevresine ince kesikli
+doldur** tek bir dolu sayfa verir, **Belirli sayıda** gerektiği kadar sayfa açar. Sayfanın dört
+kenar boşluğu (**üst, alt, sol, sağ**; varsayılan 8 mm) ve etiketler arası boşluk (**yatay** ve **dikey**;
+varsayılan 2 mm) ayrı ayrı ayarlanır. **Yerleşim: Ortala** etiketleri kenar boşluklarının içinde ortalar;
+**Sol üst** ilk etiketi tam sol ve üst kenar boşluğuna koyar (hazır kesilmiş A4 etiket kâğıtları için:
+kâğıdın ölçülerini girince etiketler yerine oturur). **Kesim çizgisi** her etiketin çevresine ince kesikli
 bir çizgi çizer. Pencerenin üstünde ilk sayfanın önizlemesi ve sayfaya kaç etiket düştüğü görünür; önizleme iki parmakla (bilgisayarda Ctrl + tekerlek) yakınlaştırılır, çift dokunuş ya da Sığdır geri döndürür. Etiket yaklaşık
 300 dpi gri tonlu çizilir (yazıcıdaki gibi siyah-beyaz değildir), bu yüzden normal yazıcıda da net çıkar;
 etiket bir kez gömüldüğü için dolu bir A4 sayfası bile birkaç yüz KB'ı geçmez. Bilgisayarda dosya indirilir;

@@ -13,15 +13,24 @@ export const PAPERS = {
 
 // Etiketin kağıda dizilişi. Ölçüler mm; konumlar sayfanın sol üst köşesinden.
 // orientation: 'auto' (daha çok etiket sığan yön, eşitse dikey), 'portrait', 'landscape'.
-export function sheetLayout({ paper, label, margin = 8, gap = 2, orientation = 'auto' }) {
+// margin: bütün kenarlar için tek sayı ya da { top, right, bottom, left } (mm, sayfanın son
+// yönüne göre). gap: etiketler arası tek sayı ya da { x, y } (yatay, dikey).
+// align: 'center' ızgarayı kenar boşluklarının içinde ortalar; 'start' sol üst köşeye dayar
+// (hazır kesilmiş A4 etiket kâğıtlarında etiketler tam ölçüyle yerine oturur).
+export function sheetLayout({ paper, label, margin = 8, gap = 2, orientation = 'auto', align = 'center' }) {
   const [lw, lh] = label;
   if (paper === 'label' || !PAPERS[paper]?.size) {
     return { pageW: lw, pageH: lh, cols: 1, rows: 1, perPage: 1, cells: [{ x: 0, y: 0 }], orientation: 'label' };
   }
+  const m = typeof margin === 'number'
+    ? { top: margin, right: margin, bottom: margin, left: margin }
+    : { top: 8, right: 8, bottom: 8, left: 8, ...margin };
+  const gx = typeof gap === 'number' ? gap : (gap?.x ?? 2);
+  const gy = typeof gap === 'number' ? gap : (gap?.y ?? 2);
   const [a, b] = PAPERS[paper].size;
   const fit = (W, H) => {
-    const cols = Math.max(0, Math.floor((W - 2 * margin + gap) / (lw + gap) + 1e-9));
-    const rows = Math.max(0, Math.floor((H - 2 * margin + gap) / (lh + gap) + 1e-9));
+    const cols = Math.max(0, Math.floor((W - m.left - m.right + gx) / (lw + gx) + 1e-9));
+    const rows = Math.max(0, Math.floor((H - m.top - m.bottom + gy) / (lh + gy) + 1e-9));
     return { cols, rows, perPage: cols * rows };
   };
   const portrait = { pageW: a, pageH: b, orientation: 'portrait', ...fit(a, b) };
@@ -29,15 +38,16 @@ export function sheetLayout({ paper, label, margin = 8, gap = 2, orientation = '
   const pick = orientation === 'portrait' ? portrait
     : orientation === 'landscape' ? landscape
       : (landscape.perPage > portrait.perPage ? landscape : portrait);
-  const gridW = pick.cols * lw + Math.max(0, pick.cols - 1) * gap;
-  const gridH = pick.rows * lh + Math.max(0, pick.rows - 1) * gap;
-  const x0 = (pick.pageW - gridW) / 2;
-  const y0 = (pick.pageH - gridH) / 2;
+  const gridW = pick.cols * lw + Math.max(0, pick.cols - 1) * gx;
+  const gridH = pick.rows * lh + Math.max(0, pick.rows - 1) * gy;
+  const start = align === 'start';
+  const x0 = m.left + (start ? 0 : Math.max(0, pick.pageW - m.left - m.right - gridW) / 2);
+  const y0 = m.top + (start ? 0 : Math.max(0, pick.pageH - m.top - m.bottom - gridH) / 2);
   const cells = [];
   for (let r = 0; r < pick.rows; r++) {
-    for (let c = 0; c < pick.cols; c++) cells.push({ x: x0 + c * (lw + gap), y: y0 + r * (lh + gap) });
+    for (let c = 0; c < pick.cols; c++) cells.push({ x: x0 + c * (lw + gx), y: y0 + r * (lh + gy) });
   }
-  return { ...pick, cells };
+  return { ...pick, cells, margins: m, gapX: gx, gapY: gy };
 }
 
 // Kaç sayfa, her sayfada kaç etiket. count yoksa ya da 0 ise tek sayfa doldurulur.

@@ -128,7 +128,9 @@ try:
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
     pg.wait_for_timeout(200)
     pb = pg.locator('#pdfPreview').bounding_box()
-    assert pb['x'] > zb['x'] + 30 and pb['y'] > zb['y'] + 20, (zb, pb)
+    bw = pg.locator('#pdfPreviewBox').bounding_box()['width'] - 20
+    assert pb['y'] > zb['y'] + 20, (zb, pb)
+    if zb['width'] > bw + 30: assert pb['x'] > zb['x'] + 30, (zb, pb)  # kağıt kutudan genişse yana da kayar
     pg.locator('#pdfZoomReset').click(); pg.wait_for_timeout(300)
     rb = pg.locator('#pdfPreview').bounding_box()
     assert abs(rb['width'] - bb['width']) < 1 and pg.locator('#pdfZoomReset').is_hidden(), (bb, rb)
@@ -152,12 +154,38 @@ try:
     assert round(float(box.width)) == 595 and round(float(box.height)) == 420, box
     assert name.endswith('-A5.pdf'), name
 
+    # her kenar ve ara ayrı; sol üst yerleşim: ilk etiket tam kenar boşluğunda (PDF'te ölçülür)
+    pg.locator('#pdfPaper [data-paper=a4]').click(); pg.locator('#pdfOrient [data-orient=portrait]').click()
+    pg.locator('#pdfMode [data-mode=fill]').click()
+    for sel_, v in (('#pdfMt', '15'), ('#pdfMb', '20'), ('#pdfMl', '10'), ('#pdfMr', '5'), ('#pdfGx', '4'), ('#pdfGy', '1')):
+        pg.locator(sel_).fill(v); pg.wait_for_timeout(60)
+    pg.locator('#pdfAlign [data-align=start]').click(); pg.wait_for_timeout(200)
+    info = pg.locator('#pdfInfo').inner_text()
+    W_, H_ = pg.evaluate("(() => { const d = JSON.parse(localStorage.getItem('etiket-yazici.v1')).doc; return [d.width, d.height]; })()")
+    want = f'{int((210 - 15 + 4) // (W_ + 4))} sütun × {int((297 - 35 + 1) // (H_ + 1))} satır'
+    assert want in info, (want, info)
+    pg.locator('#pdfDialog').screenshot(path=T + 'pdf4_margins.png')
+    name, r = download(pg)
+    c = r.pages[0].get_contents().get_data().decode('latin1')
+    import re as _re
+    first = _re.search(r'q [\d.]+ 0 0 [\d.]+ ([\d.]+) ([\d.]+) cm /Im0 Do Q', c)
+    x_pt, y_pt = float(first.group(1)), float(first.group(2))
+    PT = 72 / 25.4
+    assert abs(x_pt / PT - 10) < 0.05 and abs((297 - y_pt / PT - H_) - 15) < 0.05, (x_pt / PT, 297 - y_pt / PT - H_)
+    st = pg.evaluate("JSON.parse(localStorage.getItem('etiket-yazici.v1')).settings.pdf")
+    assert st['margins'] == {'top': 15, 'right': 5, 'bottom': 20, 'left': 10} and st['gapX'] == 4 and st['gapY'] == 1 and st['align'] == 'start', st
+    pg.locator('#pdfAlign [data-align=center]').click()
+    for sel_, v in (('#pdfMt', '8'), ('#pdfMb', '8'), ('#pdfMl', '8'), ('#pdfMr', '8'), ('#pdfGx', '2'), ('#pdfGy', '2')):
+        pg.locator(sel_).fill(v); pg.wait_for_timeout(60)
+
     # sığmayan: çok büyük kenar boşluğu
     pg.locator('#pdfPaper [data-paper=a6]').click()
-    pg.locator('#pdfMargin').fill('40'); pg.wait_for_timeout(150)
+    for sel_ in ('#pdfMt', '#pdfMb', '#pdfMl', '#pdfMr'): pg.locator(sel_).fill('40')
+    pg.wait_for_timeout(150)
     assert 'sığmıyor' in pg.locator('#pdfInfo').inner_text()
     assert pg.locator('#pdfSave').is_disabled()
-    pg.locator('#pdfMargin').fill('8'); pg.wait_for_timeout(150)
+    for sel_ in ('#pdfMt', '#pdfMb', '#pdfMl', '#pdfMr'): pg.locator(sel_).fill('8')
+    pg.wait_for_timeout(150)
     assert pg.locator('#pdfSave').is_enabled()
 
     # tek etiket: 2 sayfa, sayfa etiket boyunda

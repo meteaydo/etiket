@@ -661,6 +661,14 @@ body.typing .dock.collapsed .sheet { display: flex; }
 }
 .pdf-mini { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 .pdf-mini .pdf-num { width: 58px; color: var(--ink); }
+.pdf-space[hidden] { display: none; }
+.pdf-row.pdf-top { align-items: flex-start; }
+.pdf-row.pdf-top .pdf-label { padding-top: 6px; }
+.pdf-label small { display: block; font-size: 11px; }
+/* kenar boşlukları: Üst Alt / Sol Sağ, etiketler arası: Yatay Dikey (2 sütun) */
+.pdf-quad { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+.pdf-quad .pdf-mini { justify-content: space-between; }
+.pdf-quad .pdf-num { width: 64px; }
 .pdf-check { cursor: pointer; font-size: 14px; }
 .pdf-check input { width: 22px; height: 22px; margin: 9px 0; accent-color: var(--led); }
 #pdfDialog.picker.calib, #cutsDialog.picker.calib { height: auto; max-height: min(92dvh, 720px); }

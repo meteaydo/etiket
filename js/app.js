@@ -94,7 +94,9 @@ function defaults() {
       printerName: '', // son bağlanılan yazıcının yayınladığı Bluetooth adı (seri numarası)
       printerNick: '', // kullanıcının yazıcıya verdiği ad
       // PDF olarak kaydetme: kağıt, yön, sayfayı doldur ya da belirli sayıda, boşluklar (mm), kesim çizgisi
-      pdf: { paper: 'a4', orient: 'auto', mode: 'fill', count: 10, margin: 8, gap: 2, cut: true, color: false },
+      // kenar boşlukları (üst, sağ, alt, sol) ve etiketler arası (yatay, dikey) mm; yerleşim: ortala / sol üst
+      pdf: { paper: 'a4', orient: 'auto', mode: 'fill', count: 10, margins: { top: 8, right: 8, bottom: 8, left: 8 },
+        gapX: 2, gapY: 2, align: 'center', cut: true, color: false },
       model: 'auto', // seçilen yazıcı modeli; 'auto' ise Bluetooth adından tanınır
       detected: '', // son bağlanılan yazıcının adından tanınan model
       flip: false, // baskıyı 180° çevir
@@ -3775,21 +3777,39 @@ const braveBlocked = (err) => isBrave
 // indirilir; Android uygulamasında paylaşma penceresi açılır (Drive'a, Dosyalar'a kaydet, yazdır…).
 
 const PDF_PX_PER_MM = 12; // ≈ 300 dpi
+// boşluk kutuları: [kimlik, okuma, yazma]
+const PDF_NUMS = [
+  ['pdfMt', (o) => o.margins.top, (o, v) => { o.margins.top = v; }],
+  ['pdfMb', (o) => o.margins.bottom, (o, v) => { o.margins.bottom = v; }],
+  ['pdfMl', (o) => o.margins.left, (o, v) => { o.margins.left = v; }],
+  ['pdfMr', (o) => o.margins.right, (o, v) => { o.margins.right = v; }],
+  ['pdfGx', (o) => o.gapX, (o, v) => { o.gapX = v; }],
+  ['pdfGy', (o) => o.gapY, (o, v) => { o.gapY = v; }],
+];
 const pdfOpts = () => {
   const base = defaults().settings.pdf;
-  state.settings.pdf = { ...base, ...(state.settings.pdf || {}) };
+  const old = state.settings.pdf || {};
+  // eski ayar: tek kenar boşluğu (margin) ve tek ara (gap)
+  if (!old.margins && old.margin != null) old.margins = { top: old.margin, right: old.margin, bottom: old.margin, left: old.margin };
+  if (old.gapX == null && old.gap != null) { old.gapX = old.gap; old.gapY = old.gap; }
+  delete old.margin;
+  delete old.gap;
+  state.settings.pdf = { ...base, ...old, margins: { ...base.margins, ...(old.margins || {}) } };
   return state.settings.pdf;
 };
 
 function pdfLayout() {
   const o = pdfOpts();
   const clampNum = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
-  const margin = clampNum(o.margin, 0, 40, 8);
-  const gap = clampNum(o.gap, 0, 20, 2);
+  const margin = {
+    top: clampNum(o.margins.top, 0, 80, 8), right: clampNum(o.margins.right, 0, 80, 8),
+    bottom: clampNum(o.margins.bottom, 0, 80, 8), left: clampNum(o.margins.left, 0, 80, 8),
+  };
+  const gap = { x: clampNum(o.gapX, 0, 40, 2), y: clampNum(o.gapY, 0, 40, 2) };
   const serial = hasSerial(state.doc) ? serialOf(state.doc) : null;
   // Sıra numarası varsa her numara bir etiket: adet numara sayısıdır.
   const count = serial ? serial.count : Math.round(clampNum(o.count, 1, 999, 1));
-  const layout = sheetLayout({ paper: o.paper, label: [state.doc.width, state.doc.height], margin, gap, orientation: o.orient });
+  const layout = sheetLayout({ paper: o.paper, label: [state.doc.width, state.doc.height], margin, gap, orientation: o.orient, align: o.align });
   const pages = o.paper === 'label' ? Array(count).fill(1) : pagesFor(layout, serial || o.mode === 'count' ? count : 0);
   return { o, layout, pages, count, serial, numbers: serial ? seriesNumbers(serial) : null };
 }
@@ -3812,8 +3832,8 @@ function syncPdfDialog() {
   $('pdfCountLabel').textContent = sheet ? 'Sayı' : 'Sayfa';
   $('pdfCount').setAttribute('aria-label', sheet ? 'Etiket sayısı' : 'Sayfa sayısı (her sayfada bir etiket)');
   if (document.activeElement !== $('pdfCount')) $('pdfCount').value = o.count;
-  if (document.activeElement !== $('pdfMargin')) $('pdfMargin').value = o.margin;
-  if (document.activeElement !== $('pdfGap')) $('pdfGap').value = o.gap;
+  for (const [id, v] of PDF_NUMS.map(([i, get]) => [i, get(o)])) if (document.activeElement !== $(id)) $(id).value = v;
+  for (const b of $('pdfAlign').children) b.setAttribute('aria-pressed', String(b.dataset.align === o.align));
   $('pdfCut').checked = !!o.cut;
 
   const total = pages.reduce((a, b) => a + b, 0);
@@ -3834,7 +3854,15 @@ function syncPdfDialog() {
   }
   if (hasImage && o.color && pages.length) $('pdfInfo').textContent += ' Fotoğraflar renkli basılır.';
   $('pdfSave').disabled = !pages.length;
+  // Pencere kaydırmadan sığsın: ayarlar sığmıyorsa önizleme kalan yere göre küçülür.
+  pdfZoom.limitH = null;
   drawPdfPreview(layout, pages[0] || 0, o.cut);
+  const body = $('pdfDialog').querySelector('.pdf-body');
+  const over = body.scrollHeight - body.clientHeight;
+  if ($('pdfDialog').open && over > 1) {
+    pdfZoom.limitH = $('pdfPreviewBox').offsetHeight - 20 - over;
+    drawPdfPreview(layout, pages[0] || 0, o.cut);
+  }
 }
 
 // İlk sayfanın önizlemesi: etiketler gerçek görünümleriyle. Kağıt, kutuya en-boy oranı
@@ -3844,7 +3872,8 @@ const pdfZoom = { s: 1, x: 0, y: 0, page: '', args: null, timer: 0, res: 1 };
 
 function pdfPreviewBox() {
   const box = $('pdfPreviewBox');
-  const maxH = Math.round(Math.min(280, Math.max(170, window.innerHeight * 0.3)));
+  const base = Math.round(Math.min(280, Math.max(170, window.innerHeight * 0.3)));
+  const maxH = Math.max(130, Math.min(base, pdfZoom.limitH ?? base));
   box.style.height = `${maxH + 20}px`;
   return { w: Math.max(120, box.clientWidth - 20), h: maxH };
 }
@@ -4157,15 +4186,29 @@ for (const [seg, key, attr] of [['pdfPaper', 'paper', 'paper'], ['pdfOrient', 'o
     persist();
   });
 }
-for (const [id, key] of [['pdfCount', 'count'], ['pdfMargin', 'margin'], ['pdfGap', 'gap']]) {
+$('pdfCount').addEventListener('input', () => {
+  if ($('pdfCount').value === '') return;
+  pdfOpts().count = Number($('pdfCount').value);
+  syncPdfDialog();
+  persist();
+});
+$('pdfCount').addEventListener('change', syncPdfDialog);
+for (const [id, , set] of PDF_NUMS) {
   $(id).addEventListener('input', () => {
     if ($(id).value === '') return;
-    pdfOpts()[key] = Number($(id).value);
+    set(pdfOpts(), Number($(id).value));
     syncPdfDialog();
     persist();
   });
   $(id).addEventListener('change', syncPdfDialog);
 }
+$('pdfAlign').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  pdfOpts().align = b.dataset.align;
+  syncPdfDialog();
+  persist();
+});
 $('pdfCut').addEventListener('change', () => {
   pdfOpts().cut = $('pdfCut').checked;
   syncPdfDialog();

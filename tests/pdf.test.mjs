@@ -36,6 +36,24 @@ const outDir = process.argv[2];
   assert.deepEqual(Object.keys(PAPERS), ['label', 'a4', 'a5', 'a6']);
 }
 {
+  // her kenar ayrı, ara yatay/dikey ayrı; sol üst yerleşimde ilk etiket tam kenar boşluğunda
+  const m = { top: 15, right: 5, bottom: 20, left: 10 };
+  const p = sheetLayout({ paper: 'a4', label: [50, 30], margin: m, gap: { x: 4, y: 1 }, orientation: 'portrait', align: 'start' });
+  assert.equal(p.cols, Math.floor((210 - 15 + 4) / 54));  // 3
+  assert.equal(p.rows, Math.floor((297 - 35 + 1) / 31));  // 8
+  assert.deepEqual(p.cells[0], { x: 10, y: 15 });
+  assert.equal(p.cells[1].x - p.cells[0].x, 54);
+  assert.equal(p.cells[p.cols].y - p.cells[0].y, 31);
+  for (const c of p.cells) assert.ok(c.x + 50 <= 210 - 5 + 1e-9 && c.y + 30 <= 297 - 20 + 1e-9);
+  // ortala: kenar boşluklarının içinde ortalanır (sol ile sağ arasındaki pay eşit)
+  const q = sheetLayout({ paper: 'a4', label: [50, 30], margin: m, gap: { x: 4, y: 1 }, orientation: 'portrait' });
+  const gridW = q.cols * 50 + (q.cols - 1) * 4;
+  assert.ok(Math.abs((q.cells[0].x - 10) - (210 - 5 - (q.cells[0].x + gridW))) < 1e-9);
+  // eski çağrı (tek sayı) aynı sonucu verir
+  assert.deepEqual(sheetLayout({ paper: 'a5', label: [40, 30], margin: 6, gap: 3 }).cells,
+    sheetLayout({ paper: 'a5', label: [40, 30], margin: { top: 6, right: 6, bottom: 6, left: 6 }, gap: { x: 3, y: 3 } }).cells);
+}
+{
   const p = sheetLayout({ paper: 'a4', label: [50, 30], orientation: 'portrait' });
   assert.deepEqual(pagesFor(p, 0), [24]);
   assert.deepEqual(pagesFor(p, 50), [24, 24, 2]);
