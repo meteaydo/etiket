@@ -255,13 +255,21 @@ function drawBarcode(ctx, el) {
   return { x, y, w: off.width, h: off.height };
 }
 
-function drawImageEl(ctx, el, onReady, smooth) {
+function drawImageEl(ctx, el, onReady, smooth, doc) {
   const x = dots(el.x);
   const y = dots(el.y);
   const w = Math.max(8, dots(el.w));
   const h = Math.max(8, dots(el.h));
   const img = loadImage(el.src, onReady);
   if (!img) return drawPlaceholder(ctx, { x, y, w, h }, 'yükleniyor');
+  // Renkli çıktı (PDF): fotoğraf yazıcının siyah-beyaz nokta deseni yerine kendi renkleriyle ve
+  // tam çözünürlüğüyle çizilir. Yazıcıya giden veri bundan etkilenmez.
+  if (doc && doc.color) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, x, y, w, h);
+    return { x, y, w, h };
+  }
 
   const key = `${el.src.length}:${el.src.slice(-48)}|${w}|${h}|${el.mode}|${el.level}`;
   let mono = monoCache.get(key);
@@ -1019,7 +1027,7 @@ function drawElement(ctx, el, onAssetReady, smooth, doc) {
   if (el.type === 'text') return drawText(ctx, el, onAssetReady, doc);
   if (el.type === 'qr') return drawQr(ctx, { ...el, text: serialText(el.text, doc) });
   if (el.type === 'barcode') return drawBarcode(ctx, { ...el, text: serialText(el.text, doc) });
-  if (el.type === 'image') return drawImageEl(ctx, el, onAssetReady, smooth);
+  if (el.type === 'image') return drawImageEl(ctx, el, onAssetReady, smooth, doc);
   if (el.type === 'icon') return drawIconEl(ctx, el);
   if (el.type === 'border') return drawBorderEl(ctx, el);
   return null;

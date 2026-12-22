@@ -114,6 +114,12 @@ export async function makePdf({ image, images, label, layout, pages, cutLines = 
   add(null);
   const imageIds = [];
   for (const img of list) {
+    if (img.jpeg) { // renkli: JPEG olduğu gibi gömülür (fotoğrafta dosya küçük kalır)
+      imageIds.push(add([str(`<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} `
+        + `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.jpeg.length} >>\nstream\n`),
+      img.jpeg, str('\nendstream')]));
+      continue;
+    }
     const data = await deflate(img.gray);
     imageIds.push(add([str(`<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} `
       + `/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${data.length} >>\nstream\n`),

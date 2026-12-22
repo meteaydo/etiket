@@ -94,7 +94,7 @@ function defaults() {
       printerName: '', // son bağlanılan yazıcının yayınladığı Bluetooth adı (seri numarası)
       printerNick: '', // kullanıcının yazıcıya verdiği ad
       // PDF olarak kaydetme: kağıt, yön, sayfayı doldur ya da belirli sayıda, boşluklar (mm), kesim çizgisi
-      pdf: { paper: 'a4', orient: 'auto', mode: 'fill', count: 10, margin: 8, gap: 2, cut: true },
+      pdf: { paper: 'a4', orient: 'auto', mode: 'fill', count: 10, margin: 8, gap: 2, cut: true, color: false },
       model: 'auto', // seçilen yazıcı modeli; 'auto' ise Bluetooth adından tanınır
       detected: '', // son bağlanılan yazıcının adından tanınan model
       flip: false, // baskıyı 180° çevir
@@ -3801,6 +3801,10 @@ function syncPdfDialog() {
   for (const b of $('pdfOrient').children) b.setAttribute('aria-pressed', String(b.dataset.orient === o.orient));
   for (const b of $('pdfMode').children) b.setAttribute('aria-pressed', String(b.dataset.mode === o.mode));
   const { serial } = pdfLayout();
+  // Renkli çıktı yalnızca resim varken anlamlı: fotoğraf kendi renkleriyle, yazılar siyah
+  const hasImage = state.doc.elements.some((el) => el.type === 'image');
+  $('pdfColorRow').hidden = !hasImage;
+  for (const b of $('pdfColor').children) b.setAttribute('aria-pressed', String((b.dataset.color === 'color') === !!o.color));
   $('pdfOrientRow').hidden = !sheet;
   $('pdfModeRow').hidden = !sheet || !!serial;
   $('pdfSpaceRow').hidden = !sheet;
@@ -3828,6 +3832,7 @@ function syncPdfDialog() {
     $('pdfInfo').textContent = `No ${formatNo(nums[0], serial.digits)}–${formatNo(nums.at(-1), serial.digits)} (${nums.length} etiket). `
       + $('pdfInfo').textContent;
   }
+  if (hasImage && o.color && pages.length) $('pdfInfo').textContent += ' Fotoğraflar renkli basılır.';
   $('pdfSave').disabled = !pages.length;
   drawPdfPreview(layout, pages[0] || 0, o.cut);
 }
@@ -3871,13 +3876,14 @@ function drawPdfPreview(layout, n, cut) {
   const s = (canvas.width / layout.pageW); // tuval noktası / mm
   const thumbW = Math.min(4096, state.doc.width * s * 1.5);
   const thumb = document.createElement('canvas');
-  renderPreview(thumb, state.doc, thumbW, 1);
+  const colorDoc = pdfUsesColor() ? { ...state.doc, color: true } : state.doc;
+  renderPreview(thumb, colorDoc, thumbW, 1);
   // Sıra numarasında her etiket kendi numarasıyla görünür (ilk sayfa)
   const nums = hasSerial(state.doc) ? seriesNumbers(serialOf(state.doc)) : null;
   ctx.imageSmoothingQuality = 'high';
   for (let i = 0; i < n; i++) {
     const { x, y } = layout.cells[i];
-    if (nums && i > 0) renderPreview(thumb, { ...state.doc, no: nums[i] }, thumbW, 1);
+    if (nums && i > 0) renderPreview(thumb, { ...colorDoc, no: nums[i] }, thumbW, 1);
     ctx.drawImage(thumb, x * s, y * s, state.doc.width * s, state.doc.height * s);
     if (cut) {
       ctx.save();
@@ -3995,6 +4001,11 @@ function zoomPdfAt(s, m, from = pdfZoom) {
   window.addEventListener('resize', () => { if ($('pdfDialog').open && pdfZoom.args) drawPdfPreview(...pdfZoom.args); });
 }
 
+// Renkli PDF: seçiliyse ve etikette resim varsa
+function pdfUsesColor() {
+  return !!pdfOpts().color && state.doc.elements.some((el) => el.type === 'image');
+}
+
 function pdfFileName() {
   const o = pdfOpts();
   const base = (linkedDesign()?.name || 'etiket').replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü _-]+/g, '').trim().replace(/\s+/g, '-') || 'etiket';
@@ -4004,13 +4015,19 @@ function pdfFileName() {
 async function buildPdf() {
   const { o, layout, pages, numbers } = pdfLayout();
   const canvas = document.createElement('canvas');
-  const grab = (doc) => {
-    const img = renderExport(canvas, doc, PDF_PX_PER_MM);
-    return { width: img.width, height: img.height, gray: toGrayBytes(img.rgba, img.width, img.height) };
+  const color = pdfUsesColor();
+  const grab = async (doc) => {
+    const img = renderExport(canvas, color ? { ...doc, color: true } : doc, PDF_PX_PER_MM);
+    if (!color) return { width: img.width, height: img.height, gray: toGrayBytes(img.rgba, img.width, img.height) };
+    // renkli: JPEG (yüksek kalite). Etiketin zemini zaten beyaz çizilir.
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.93));
+    return { width: img.width, height: img.height, jpeg: new Uint8Array(await blob.arrayBuffer()) };
   };
+  const images = [];
+  if (numbers) for (const no of numbers) images.push(await grab({ ...state.doc, no }));
   return makePdf({
-    image: numbers ? null : grab(state.doc),
-    images: numbers ? numbers.map((no) => grab({ ...state.doc, no })) : null,
+    image: numbers ? null : await grab(state.doc),
+    images: numbers ? images : null,
     label: [state.doc.width, state.doc.height],
     layout,
     pages,
@@ -4124,6 +4141,13 @@ $('menuPrint').addEventListener('click', () => { closePrintMenu(); print(); });
 $('menuPdf').addEventListener('click', () => { closePrintMenu(); openPdfDialog(); });
 $('pdfClose').addEventListener('click', () => $('pdfDialog').close());
 $('pdfSave').addEventListener('click', savePdf);
+$('pdfColor').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  pdfOpts().color = b.dataset.color === 'color';
+  syncPdfDialog();
+  persist();
+});
 for (const [seg, key, attr] of [['pdfPaper', 'paper', 'paper'], ['pdfOrient', 'orient', 'orient'], ['pdfMode', 'mode', 'mode']]) {
   $(seg).addEventListener('click', (e) => {
     const b = e.target.closest('button');

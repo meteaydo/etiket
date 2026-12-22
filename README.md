@@ -299,6 +299,9 @@ bir çizgi çizer. Pencerenin üstünde ilk sayfanın önizlemesi ve sayfaya ka�
 300 dpi gri tonlu çizilir (yazıcıdaki gibi siyah-beyaz değildir), bu yüzden normal yazıcıda da net çıkar;
 etiket bir kez gömüldüğü için dolu bir A4 sayfası bile birkaç yüz KB'ı geçmez. Bilgisayarda dosya indirilir;
 Android uygulamasında paylaşma penceresi açılır (Drive'a, Dosyalar'a kaydet, e-postayla gönder, yazdır…).
+Etikette resim varsa pencerede **Renk** seçeneği çıkar: **Siyah-beyaz** yazıcıdaki görünümdür;
+**Renkli**de fotoğraflar kendi renkleri ve tam çözünürlükleriyle basılır (normal renkli yazıcı için),
+yazılar, çerçeveler ve simgeler siyah kalır. Renkli PDF'te etiket JPEG olarak gömülür, dosya küçük kalır.
 Seçimler bir sonraki sefer için hatırlanır.
 
 ### Simge kütüphanesi
